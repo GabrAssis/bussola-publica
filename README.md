@@ -1,0 +1,215 @@
+# 🧭 Bússola Pública: inteligência legislativa automatizada
+
+> Um pipeline que lê a Câmara dos Deputados todo dia às 6h, classifica cada proposição por tema com IA,
+> resume o que importa em linguagem de executivo e manda para o cliente. Hoje esse trabalho é feito por dois analistas lendo o site.
+
+**Projeto Integrador · Fase 1 · Pós em Engenharia de Dados e IA (Xperiun)**
+Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenAI · n8n · GitHub Actions
+
+---
+
+## 1. O problema
+
+A **Bússola Pública** (consultoria fictícia) vende um relatório semanal de inteligência legislativa por **R$ 15 mil/mês por cliente**.
+Dois analistas montam esse relatório lendo o site da Câmara à mão. O resultado tem cinco problemas:
+
+| Gargalo | Consequência |
+|---|---|
+| Não há banco de dados, só planilhas pessoais | Nada é reaproveitado e o histórico se perde |
+| Classificação por tema inconsistente | "Tecnologia" para um analista, "inovação financeira" para outro; as métricas não batem |
+| Alertas dependem da memória do analista | Um projeto que entra na sexta à noite só chega ao cliente pelo jornal de segunda |
+| Nenhum indicador medido | Ninguém sabe quantas proposições por tema entram por semana |
+| Não escala | Cada cliente novo exige mais horas de analista |
+
+**O problema não é falta de dado** (a API da Câmara é aberta e gratuita). **É falta de engenharia de dados.**
+
+## 2. A solução
+
+```mermaid
+flowchart LR
+    subgraph Fonte
+        API[(API Dados Abertos<br/>Câmara dos Deputados)]
+    end
+    subgraph "Pipeline (GitHub Actions)"
+        E[02 · Extração<br/>requests + paginação<br/>+ retry]
+        R[(JSON bruto<br/>data/raw)]
+        T[03 · Transformação<br/>Pandas + validações]
+        IA[04 · Camada de IA<br/>embeddings + LLM]
+    end
+    subgraph "Supabase (PostgreSQL + pgvector)"
+        DB[(Modelo estrela<br/>fatos + dimensões)]
+        V[Views de negócio<br/>top 5 · KPIs]
+    end
+    subgraph "n8n Cloud"
+        C[⏰ 06:00 diário] -->|workflow_dispatch| E
+        AL[🚨 Alerta tema crítico]
+        WK[📬 Radar semanal<br/>segunda 08:00]
+    end
+    API --> E --> R --> T --> DB
+    DB --> IA --> DB
+    DB --> V --> AL & WK
+    AL & WK --> CLI[📧 Cliente / diretoria]
+```
+
+| Etapa | O que faz | Onde |
+|---|---|---|
+| 1 · Exploração | Volumes por tipo, formato das respostas, campos usados × ignorados | [`notebooks/01_exploracao_api.ipynb`](notebooks/01_exploracao_api.ipynb) |
+| 2 · Extração | `requests`, paginação seguindo `links.next` num `while`, retry com backoff, 404 tratado, JSON bruto salvo **antes** do transform | [`notebooks/02_extracao.ipynb`](notebooks/02_extracao.ipynb) |
+| 3 · Transformação e carga | `pd.json_normalize`, validações (obrigatórios, datas, valores, duplicados), upsert idempotente no Postgres | [`notebooks/03_transformacao_carga.ipynb`](notebooks/03_transformacao_carga.ipynb) |
+| 4 · IA | Tema por embeddings + similaridade de cosseno, desempate por LLM nos casos ambíguos, score de relevância, resumo executivo, custo medido | [`notebooks/04_camada_ia.ipynb`](notebooks/04_camada_ia.ipynb) |
+| 5 · Automação | n8n dispara o pipeline às 06h, alerta tema crítico e envia o radar semanal | [`n8n/`](n8n/) · [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) |
+| Indicadores | Proposições por tema/semana, partidos, deputados mais ativos, cota parlamentar | [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb) |
+
+Todo o código Python está em **notebooks comentados**: cada bloco de código tem antes uma célula explicando o que faz e por quê.
+O [`pipeline.py`](pipeline.py) executa os notebooks em ordem e registra cada execução no banco. Os notebooks são o código de produção, sem cópia em outro lugar.
+
+## 3. Resultados
+
+**Carga de 30 dias (16/11 a 14/12/2026) no Supabase:**
+
+| Tabela | Linhas | | Qualidade de dados | |
+|---|---:|---|---|---:|
+| proposições (PL, PLP, PEC, MPV, PDL) | **535** | | deputados repetidos na API (1 linha por mandato) | 230 deduplicados |
+| votações do Plenário | **322** | | despesas com documento ≤ 0 | 4 rejeitadas |
+| votos nominais | **15.878** | | despesas com sinal invertido pela API | 98% normalizadas |
+| despesas da cota parlamentar | **8.646** | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
+| deputados · partidos · autores | 649 · 21 · 808 | | | |
+
+**Custo da camada de IA para os 30 dias: US$ 0,011** (cerca de 6 centavos de real). Medido na tabela `ia_custos`:
+
+| Etapa | Itens | Custo (US$) |
+|---|---:|---:|
+| Embeddings das proposições (`text-embedding-3-small`) | 535 | 0,0015 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 170 | ~0,0045 |
+| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 | 69 | ~0,0055 |
+
+> Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
+> Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
+> A correção foi o desempate híbrido descrito na seção 5.
+
+**Proposições por tema, por semana (classificação por IA):**
+
+![Proposições por tema](docs/img/kpi_tema_semana.png)
+
+**19% das proposições normativas (101 de 535) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
+Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
+
+**O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA):
+
+| # | Proposição | Tema | Relevância | Resumo executivo (IA) |
+|---|---|---|---:|---|
+| 1 | [MPV 1407/2026](https://www.camara.leg.br/propostas-legislativas/2664602) | Tributário e Fiscal | 87 | **O que muda:** aumenta a fatia das entidades esportivas na arrecadação das loterias e destina parte ao turismo. **Status:** MP em regime de urgência. |
+| 2 | [PEC 26/2026](https://www.camara.leg.br/propostas-legislativas/2664325) | Tributário e Fiscal | 73 | **O que muda:** transparência salarial, fundo de investimentos e mecanismos de contenção de despesas. |
+| 3 | [PL 6155/2026](https://www.camara.leg.br/propostas-legislativas/2662639) | Tributário e Fiscal | 73 | **O que muda:** cria a CIDE-Digital, contribuição para grandes empresas da economia digital. **Quem é afetado:** plataformas de intermediação e exploração de dados. |
+| 4 | [PLP 337/2026](https://www.camara.leg.br/propostas-legislativas/2662753) | Tributário e Fiscal | 65 | **O que muda:** ajusta IBS e CBS para produtores rurais e cooperativas. |
+| 5 | [PLP 340/2026](https://www.camara.leg.br/propostas-legislativas/2663695) | Tributário e Fiscal | 65 | **O que muda:** gestão fiscal, uso de créditos tributários e proteção ao financiamento de ciência e inovação. |
+
+Mais indicadores (partidos nas votações, deputados mais ativos, cota parlamentar por tipo) estão em [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb).
+
+<!-- PRINTS: banco no Supabase, execução do n8n, e-mail recebido -->
+
+## 4. Modelo de dados
+
+Modelo estrela simples. **Fatos** registram eventos com IDs e números; **dimensões** guardam o cadastro.
+
+```mermaid
+erDiagram
+    partidos ||--o{ deputados : "id_partido"
+    deputados ||--o{ votos : "id_deputado"
+    deputados ||--o{ despesas : "id_deputado"
+    deputados ||--o{ proposicao_autores : "id_deputado (nulo se autor é órgão)"
+    proposicoes ||--o{ proposicao_autores : "id_proposicao"
+    proposicoes ||--|| proposicao_embeddings : "vector(1536)"
+    temas ||--o{ proposicoes : "id_tema (IA)"
+    votacoes ||--o{ votos : "id_votacao"
+```
+
+| Tabela | Tipo | Grão | Colunas principais |
+|---|---|---|---|
+| `partidos` | dimensão | 1 partido | `id_partido` PK, `sigla`, `nome` |
+| `deputados` | dimensão | 1 deputado da legislatura 57 | `id_deputado` PK, `nome`, `sigla_partido`, `id_partido` FK, `sigla_uf` |
+| `temas` | dimensão | 1 tema da taxonomia oficial | `id_tema` PK, `nome`, `descricao`, `critico`, `embedding vector(1536)` |
+| `proposicoes` | fato | 1 proposição (PL, PLP, PEC, MPV, PDL) | `id_proposicao` PK, `sigla_tipo`, `ementa`, `data_apresentacao`, `situacao`, `regime`, **`id_tema` FK, `tema_similaridade`, `tema_margem`, `tema_metodo`, `relevancia`, `resumo_executivo`** |
+| `proposicao_autores` | ponte N:N | 1 autor × proposição | `id_proposicao` FK, `ordem`, `nome_autor`, `tipo_autor`, `id_deputado` FK |
+| `proposicao_embeddings` | apoio IA | 1 proposição | `id_proposicao` PK/FK, `modelo`, `embedding vector(1536)` |
+| `votacoes` | fato | 1 votação do Plenário | `id_votacao` PK, `data`, `descricao`, `aprovacao`, `id_proposicao_objeto` |
+| `votos` | fato | 1 deputado × votação nominal | (`id_votacao`, `id_deputado`) PK, `tipo_voto`, `sigla_partido` (na data do voto) |
+| `despesas` | fato | 1 documento da cota parlamentar | `id_despesa` PK (hash), `id_deputado` FK, `ano`, `mes`, `tipo_despesa`, `valor_documento`, `valor_liquido`, `valor_liquido_api` |
+| `pipeline_execucoes` · `dq_rejeicoes` · `ia_custos` | operação | 1 execução / regra / chamada | status, linhas carregadas, rejeições de qualidade, tokens e custo em US$ |
+
+**Views de negócio:** `vw_proposicoes_semana`, `vw_top5_email`, `vw_kpi_tema_semana`, `vw_partido_votacoes`, `vw_deputado_atividade`.
+DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`sql/02_temas_e_views.sql`](sql/02_temas_e_views.sql).
+
+## 5. Decisões e por quê
+
+| Decisão | Por quê |
+|---|---|
+| **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~90% das proposições eram requerimentos e indicações, sem efeito regulatório. O filtro corta ruído e custo de IA |
+| **Votações só do Plenário** | É onde se decide. Das 322 votações em 30 dias, só ~11% são nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
+| **JSON bruto salvo antes do transform** | Se o transform quebra, reprocessamos com `pipeline.py --pular-extracao` sem chamar a API de novo |
+| **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias: nada duplica e a situação das proposições é atualizada |
+| **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria. Documento com valor ≤ 0 continua rejeitado |
+| **Partido na data do voto** no fato `votos` | Para analisar "como o partido X votou", vale o partido no dia, não o atual |
+| **Embeddings para classificar** (e não pedir o tema ao LLM) | São consistentes (mesmo texto, mesmo tema), custam frações de centavo, a **margem** mede a dúvida e o vetor fica salvo no pgvector para busca semântica futura |
+| **Desempate híbrido por LLM** | O teste com 10 proposições mostrou acordos internacionais caindo em "Trabalho" com margem de 0,003. Quando a margem fica abaixo de 0,03, o LLM escolhe entre os **3 temas mais próximos**, sem poder inventar tema |
+| **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. Resumir homenagem a município seria "teatro de IA" |
+| **Relevância por regra transparente** | Tipo (PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10) + urgência (+20) + tema crítico (+25) + confiança da IA (até +15). O cliente entende por que algo está no topo |
+| **n8n Cloud + GitHub Actions** | O n8n Cloud não executa Python; ele dispara o Actions via API às 06h, espera, confere o status no banco e envia os e-mails |
+| **RLS ligado em todas as tabelas** | O Supabase expõe o schema `public` via REST; sem policy, nada sai pela chave pública |
+
+## 6. Prompts da camada de IA
+
+**Resumo executivo**, com `gpt-4o-mini`, `temperature=0.2` e `max_tokens=220`:
+```text
+[system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
+Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
+
+[user] Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro,
+sem juridiquês, começando cada linha pelo rótulo indicado:
+O que muda: o efeito prático da proposta.
+Quem é afetado: setores, empresas ou públicos impactados.
+Status: em que pé está e o que observar a seguir.
+Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+
+Proposição: {identificacao} | Tema (classificado por IA): {tema}
+Situação atual: {situacao} | Regime: {regime} | Ementa: {ementa}
+```
+
+**Desempate de tema**, com `temperature=0` e `max_tokens=20`, só quando a margem é menor que 0,03:
+```text
+Ementa de uma proposição legislativa brasileira: {ementa}
+Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
+Responda APENAS com o nome exato de uma das opções.
+```
+
+**Embeddings:** `text-embedding-3-small` sobre `ementa + keywords` (proposições) e `"nome: descrição"` (temas).
+
+## 7. Como rodar
+
+```bash
+git clone https://github.com/GabrAssis/bussola-publica.git && cd bussola-publica
+python -m venv .venv && .venv/Scripts/activate        # Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+python -m ipykernel install --user --name python3
+cp .env.example .env                                   # preencha DATABASE_URL e OPENAI_API_KEY
+```
+
+| Comando | O que faz |
+|---|---|
+| `python pipeline.py --dias 7 --amostra 10` | Primeira execução: 7 dias de dados e IA em só 10 proposições (mede o custo) |
+| `python pipeline.py --dias 30` | Carga completa de 30 dias |
+| `python pipeline.py --pular-extracao` | Reprocessa o último JSON bruto sem chamar a API |
+| `jupyter notebook notebooks/` | Roda etapa por etapa, lendo as explicações |
+
+O banco nasce do repositório: o notebook 03 aplica `sql/*.sql`, e todos os scripts são idempotentes.
+
+**Automação:** importe os dois JSON de [`n8n/`](n8n/) no n8n e crie três credenciais: Postgres (Supabase), Gmail e Header Auth `Authorization: Bearer <token GitHub com Actions: write>`.
+No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
+
+## 8. Próximos passos
+
+- **Mais fontes:** Senado Federal e Diário Oficial da União, para acompanhar a norma até virar lei.
+- **Perfil por cliente:** cada cliente escolhe seus temas críticos, e o alerta passa a ser personalizado.
+- **Busca semântica:** "me mostre proposições parecidas com esta" usando os vetores já salvos no pgvector.
+- **Dashboard** (Metabase ou Looker Studio) sobre as views.
+- **A mesma arquitetura em dado privado:** contratos, PDFs e e-mails internos de uma empresa. Muda a fonte, e o ETL com classificação semântica continua igual.
