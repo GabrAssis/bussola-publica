@@ -28,6 +28,12 @@ Dois analistas montam esse relatório lendo o site da Câmara à mão. O resulta
 
 ## 2. A solução
 
+![Diagrama do pipeline feito no Excalidraw](docs/img/diagrama-pipeline.png)
+
+Diagrama feito no **Excalidraw**: o arquivo editável é [`docs/diagrama-pipeline.excalidraw`](docs/diagrama-pipeline.excalidraw) (abra em [excalidraw.com](https://excalidraw.com) pelo menu *Abrir*). Ele é gerado por [`scripts/gerar_diagrama_excalidraw.py`](scripts/gerar_diagrama_excalidraw.py).
+
+<details><summary>Mesmo fluxo em Mermaid (texto, renderizado pelo GitHub)</summary>
+
 ```mermaid
 flowchart LR
     subgraph Fonte
@@ -53,6 +59,8 @@ flowchart LR
     DB --> V --> AL & WK
     AL & WK --> CLI[📧 Cliente / diretoria]
 ```
+
+</details>
 
 | Etapa | O que faz | Onde |
 |---|---|---|
@@ -84,6 +92,14 @@ postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.po
 Funciona em qualquer cliente Postgres (DBeaver, psql, pgAdmin, Metabase). O usuário `leitor` **só tem permissão de SELECT**:
 não pode inserir, alterar, apagar nem criar objetos. A sessão é somente leitura, as consultas param em 15 segundos e há no máximo 5 conexões.
 Criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). Os dados são públicos, da API da Câmara.
+
+> **Por que uma conexão de leitura, e não o link do painel do Supabase?**
+> O plano gratuito do Supabase não tem convite "somente leitura" para o painel: todo membro convidado pode alterar e apagar tabelas.
+> Por isso o acesso para avaliação é feito em duas camadas, as duas sem risco de alteração:
+> 1. **Usuário `leitor` no próprio Postgres** (a linha acima): só `SELECT`, sessão somente leitura, com limite de tempo e de conexões. Dá para abrir em qualquer cliente SQL e consultar todas as tabelas.
+> 2. **[Dashboard público](https://gabrassis.github.io/bussola-publica/#dashboard)**: lê o banco ao vivo pela chave pública do Supabase, mas só as views `dash_*`. As tabelas ficam bloqueadas por RLS.
+>
+> No dia da apresentação, o painel do Supabase (Table Editor e SQL Editor) é mostrado ao vivo pela conta do autor.
 
 ```sql
 select * from vw_top5_email;                                  -- o que vai no e-mail desta semana

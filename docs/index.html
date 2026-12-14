@@ -484,6 +484,8 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
           </svg>
         </div>
         <p>O <b>n8n Cloud</b> não executa Python. Por isso ele <i>dispara</i> o GitHub Actions pela API (<code>workflow_dispatch</code>), espera 5 minutos, confere em <code>pipeline_execucoes</code> se a execução deu certo e então consulta as views para montar os e-mails. Se o pipeline falha, ele avisa por e-mail. O cron do próprio Actions (06:30) é a rede de segurança caso o n8n esteja fora do ar.</p>
+        <p><b>Diagrama no Excalidraw</b> (arquivo editável: <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/diagrama-pipeline.excalidraw" target="_blank" rel="noopener">docs/diagrama-pipeline.excalidraw</a>):</p>
+        <div class="shot" style="background:#fff;padding:8px"><img src="img/diagrama-pipeline.png" alt="Diagrama do pipeline feito no Excalidraw" loading="lazy" style="width:100%;height:auto"></div>
       </section>
 
       <section id="d-etapas">
@@ -628,6 +630,7 @@ python pipeline.py --dias 30               # carga completa
 python pipeline.py --pular-extracao        # reprocessa o último JSON bruto, sem API
 python scripts/exportar_portal.py          # atualiza a fotografia e o dicionário deste portal</pre>
         <p>Para consultar o banco sem instalar nada além de um cliente Postgres, use a connection string do usuário <code>leitor</code> que está no <a href="https://github.com/GabrAssis/bussola-publica#readme" target="_blank">README</a>.</p>
+        <p><b>Por que não um link do painel do Supabase?</b> O plano gratuito não tem convite "somente leitura" para o painel: todo membro convidado pode alterar e apagar tabelas. Por isso o acesso de avaliação tem duas camadas sem risco de alteração: o usuário <code>leitor</code>, que só consulta, e este dashboard, que lê ao vivo só as views <code>dash_*</code>, com as tabelas protegidas por RLS.</p>
       </section>
 
       <section id="d-limites">
