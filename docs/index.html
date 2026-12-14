@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bússola Pública · Inteligência legislativa automatizada</title>
+<meta name="description" content="Pipeline de dados com IA que monitora a Câmara dos Deputados: apresentação, dashboard ao vivo, documentação, dicionário do banco e glossário.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0f1c; --bg-2:#0e1526; --card:#151b2b; --card-2:#1b2337; --line:#263049;
+  --text:#eef1f7; --text-2:#a9b3c7; --text-3:#7b869c;
+  --gold:#f2b544; --gold-2:#ffd27a;
+  --series-1:#338ced; --series-2:#e76624;
+  --good:#0aac23; --critical:#dc3c3d; --warning:#fbb315;
+  --radius:16px; --header:64px;
+  --serif:'Fraunces',Georgia,serif; --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0a0f1c}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:var(--gold-2);text-decoration:none} a:hover{text-decoration:underline}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:#0c1220;border:1px solid var(--line);padding:1px 6px;border-radius:6px;color:#ffd9a0}
+
+/* ── fundo vivo ── */
+.aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora::before,.aurora::after{content:"";position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(90px);opacity:.22;animation:drift 26s ease-in-out infinite alternate}
+.aurora::before{background:radial-gradient(circle,#2c5cff 0,transparent 60%);top:-30vmax;left:-20vmax}
+.aurora::after{background:radial-gradient(circle,#f2b544 0,transparent 62%);bottom:-35vmax;right:-25vmax;animation-delay:-9s;opacity:.14}
+.grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
+@keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.15)}}
+
+/* ── header e abas ── */
+header{position:fixed;top:0;left:0;right:0;height:var(--header);z-index:50;display:flex;align-items:center;gap:28px;padding:0 28px;background:rgba(10,15,28,.72);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:800;font-size:20px;letter-spacing:.2px;white-space:nowrap}
+.logo .needle{width:30px;height:30px;animation:needle 6s ease-in-out infinite}
+@keyframes needle{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(18deg)}}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav.tabs button{background:none;border:0;color:var(--text-2);font:500 14.5px var(--sans);padding:9px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:.2s}
+nav.tabs button:hover{color:var(--text);background:rgba(255,255,255,.05)}
+nav.tabs button[aria-selected=true]{color:#111;background:var(--gold);font-weight:600}
+.header-right{margin-left:auto;display:flex;gap:10px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--text-2);white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
+.pill.live .dot{background:var(--good);box-shadow:0 0 0 0 rgba(10,172,35,.7);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(10,172,35,0)}100%{box-shadow:0 0 0 0 rgba(10,172,35,0)}}
+
+main{position:relative;z-index:1;height:100%;padding-top:var(--header)}
+.panel{display:none;height:calc(100vh - var(--header));overflow-y:auto;scroll-behavior:smooth}
+.panel.active{display:block}
+.wrap{max-width:1180px;margin:0 auto;padding:48px 28px 96px}
+
+/* ── reveal ── */
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.reveal.in{opacity:1;transform:none}
+.reveal.d1{transition-delay:.12s}.reveal.d2{transition-delay:.24s}.reveal.d3{transition-delay:.36s}.reveal.d4{transition-delay:.48s}.reveal.d5{transition-delay:.6s}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+
+/* ── slides ── */
+#apresentacao{scroll-snap-type:y mandatory}
+.slide{min-height:calc(100vh - var(--header));scroll-snap-align:start;display:flex;align-items:center;position:relative}
+.slide .wrap{width:100%;padding-top:40px;padding-bottom:40px}
+.kicker{font:600 12.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+h1.hero{font-family:var(--serif);font-weight:800;font-size:clamp(40px,6.2vw,84px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 22px}
+h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.015em;margin:10px 0 18px}
+.grad{background:linear-gradient(92deg,var(--gold-2),var(--gold) 40%,#ff8a5c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,1.6vw,21px);color:var(--text-2);max-width:760px}
+.slide-num{position:absolute;bottom:24px;right:32px;font:600 13px var(--mono);color:var(--text-3)}
+.dots{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:10px}
+.dots button{width:10px;height:10px;border-radius:50%;border:1px solid var(--text-3);background:transparent;cursor:pointer;transition:.25s}
+.dots button.on{background:var(--gold);border-color:var(--gold);transform:scale(1.35)}
+.scroll-hint{margin-top:42px;color:var(--text-3);font-size:13px;display:flex;align-items:center;gap:8px}
+.scroll-hint span{display:inline-block;animation:bob 1.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:34px}
+.stat{background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:22px 22px 18px;position:relative;overflow:hidden}
+.stat::after{content:"";position:absolute;inset:auto -40% -60% auto;width:140px;height:140px;background:radial-gradient(circle,rgba(242,181,68,.18),transparent 70%)}
+.stat .n{font-family:var(--serif);font-weight:800;font-size:clamp(34px,3.4vw,48px);line-height:1;color:var(--text)}
+.stat .l{color:var(--text-2);font-size:14px;margin-top:8px}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:transform .3s,border-color .3s}
+.card:hover{transform:translateY(-4px);border-color:#3a4766}
+.card .ic{font-size:26px;margin-bottom:10px}
+.card h4{font-size:16.5px;margin-bottom:6px}
+.card p{color:var(--text-2);font-size:14.5px}
+.quote{margin-top:34px;font-family:var(--serif);font-style:italic;font-size:clamp(22px,2.4vw,32px);line-height:1.25;border-left:3px solid var(--gold);padding-left:22px}
+
+/* fluxo animado */
+.flow{display:grid;grid-template-columns:repeat(7,1fr);gap:0;margin-top:40px;align-items:stretch}
+.node{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 12px;text-align:center;position:relative;z-index:1}
+.node .e{font-size:26px}.node b{display:block;font-size:14px;margin:6px 0 4px}.node small{color:var(--text-2);font-size:12.2px;line-height:1.35;display:block}
+.node.hl{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 10px 40px -10px rgba(242,181,68,.45)}
+.flow .link{position:relative;display:flex;align-items:center}
+.flow-row{display:flex;align-items:stretch;gap:0;margin-top:40px}
+.flow-row .node{flex:1}
+.pipe{width:46px;flex:none;align-self:center;height:4px;position:relative;background:repeating-linear-gradient(90deg,var(--gold) 0 8px,transparent 8px 16px);background-size:32px 4px;animation:flowx 1s linear infinite;opacity:.85}
+@keyframes flowx{to{background-position:32px 0}}
+.badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.badge{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(242,181,68,.1);border:1px solid rgba(242,181,68,.35);color:var(--gold-2)}
+
+.two{display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:start;margin-top:26px}
+.ai-steps{display:flex;flex-direction:column;gap:12px}
+.ai-step{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ai-step .k{font:700 13px var(--mono);color:#111;background:var(--gold);border-radius:8px;padding:4px 8px;flex:none}
+.ai-step p{color:var(--text-2);font-size:14.5px}.ai-step b{color:var(--text)}
+.mail{background:#f7f5ef;color:#1f2430;border-radius:14px;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);transform:rotate(1.2deg);transition:transform .5s}
+.mail:hover{transform:rotate(0) scale(1.01)}
+.mail .bar{background:#e9e5da;padding:10px 14px;font-size:12.5px;color:#5c6270;display:flex;gap:8px;align-items:center}
+.mail .bar i{width:10px;height:10px;border-radius:50%;background:#e0695a;display:inline-block}.mail .bar i:nth-child(2){background:#e8b44a}.mail .bar i:nth-child(3){background:#5fbf6e}
+.mail .body{padding:18px 20px}
+.mail h5{font-family:var(--serif);font-size:19px;margin-bottom:2px}
+.mail .tag{font:700 11px var(--sans);letter-spacing:.06em;color:#c53030;text-transform:uppercase}
+.mail .pt{white-space:pre-line;font-size:13.8px;line-height:1.5;margin-top:6px}
+
+.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}
+.shot{background:var(--card);border:1px dashed #3a4766;border-radius:14px;min-height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--text-3);font-size:13.5px;text-align:center;padding:10px}
+.shot img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:#111;font-weight:600;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-size:14.5px;transition:.2s}
+.btn:hover{background:var(--gold-2);text-decoration:none;transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+
+/* ── dashboard ── */
+.dash-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:22px}
+.dash-head h2{font-family:var(--serif);font-size:34px;line-height:1.1}
+.status-line{color:var(--text-2);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.status{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:3px 10px;border-radius:999px}
+.status.ok{color:#7ee38d;background:rgba(10,172,35,.12)}.status.err{color:#ff9a9a;background:rgba(220,60,61,.14)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi .v{font-family:var(--serif);font-weight:800;font-size:26px;line-height:1.15;white-space:nowrap}
+.kpi .t{color:var(--text-2);font-size:13.5px;margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 14px;min-width:0}
+.box.full{grid-column:1/-1}
+.box h3{font-size:16.5px;margin-bottom:2px}
+.box .sub{color:var(--text-2);font-size:13.5px;margin-bottom:14px}
+.ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:transparent;border:1px solid var(--line);color:var(--text-2);font:500 12.8px var(--sans);padding:5px 11px;border-radius:999px;cursor:pointer}
+.chip.on{background:var(--text);color:#111;border-color:var(--text)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--text-2);margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bars{display:flex;flex-direction:column;gap:2px}
+.brow{display:grid;grid-template-columns:minmax(120px,38%) 1fr 64px;align-items:center;gap:10px;padding:4px 6px;border-radius:8px;cursor:default}
+.brow:hover{background:rgba(255,255,255,.04)}
+.brow .lb{font-size:13.2px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .track{height:14px;position:relative}
+.brow .fill{height:100%;border-radius:0 4px 4px 0;width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.brow .val{font:600 12.8px var(--mono);color:var(--text-2);text-align:right}
+.brow img{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:7px}
+details.tbl{margin-top:10px;font-size:13px;color:var(--text-2)}
+details.tbl summary{cursor:pointer;color:var(--text-3)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--text-2);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+td.num,th.num{text-align:right;font-family:var(--mono)}
+.props{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.prop{background:var(--bg-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:.25s}
+.prop:hover{border-color:#3a4766;transform:translateY(-2px)}
+.prop .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.prop .tema{font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.prop .tema.crit{color:#ffb38a}
+.prop .rel{font:700 12px var(--mono);background:rgba(242,181,68,.14);color:var(--gold-2);padding:2px 8px;border-radius:999px}
+.prop h4{font-size:16px;margin:6px 0}
+.prop .txt{white-space:pre-line;font-size:13.6px;color:var(--text-2);line-height:1.5}
+.tip{position:fixed;z-index:100;pointer-events:none;background:#0b1120;border:1px solid #3a4766;border-radius:10px;padding:8px 11px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;max-width:320px}
+.tip b{display:block;margin-bottom:2px}
+
+/* ── documentação ── */
+.doc{display:grid;grid-template-columns:230px 1fr;gap:40px}
+.toc{position:sticky;top:24px;align-self:start;font-size:14px}
+.toc a{display:block;color:var(--text-2);padding:6px 10px;border-left:2px solid var(--line)}
+.toc a:hover,.toc a.on{color:var(--text);border-left-color:var(--gold);text-decoration:none}
+.doc section{padding-bottom:34px;margin-bottom:34px;border-bottom:1px solid var(--line)}
+.doc h2{font-family:var(--serif);font-size:30px;margin-bottom:12px}
+.doc h3{font-size:18px;margin:20px 0 8px}
+.doc p,.doc li{color:#cfd6e4;font-size:15.5px}
+.doc ul,.doc ol{padding-left:22px;margin:8px 0}.doc li{margin:4px 0}
+.doc table{margin:12px 0}
+pre{background:#0b1120;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:13px/1.6 var(--mono);color:#d7deea;margin:10px 0;white-space:pre-wrap}
+.callout{background:rgba(242,181,68,.08);border:1px solid rgba(242,181,68,.3);border-radius:12px;padding:14px 16px;margin:14px 0;font-size:15px}
+.arch{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:14px 0;overflow-x:auto}
+.arch svg{min-width:860px;width:100%;height:auto}
+.arch .flowline{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-24}}
+
+/* ── banco ── */
+.search{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);color:var(--text);padding:11px 14px;border-radius:12px;font:15px var(--sans);outline:none}
+.search:focus{border-color:var(--gold)}
+.db-legend{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 22px}
+.tbcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+.tbcard summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.tbcard summary::-webkit-details-marker{display:none}
+.tbcard summary .nm{font:600 16px var(--mono)}
+.tbcard summary .ds{color:var(--text-2);font-size:14px;flex:1 1 380px}
+.tbcard summary .rows{font:600 12.5px var(--mono);color:var(--text-3)}
+.tbcard .inner{padding:0 20px 16px}
+.kind{font:700 10.5px var(--sans);letter-spacing:.08em;padding:3px 8px;border-radius:6px;text-transform:uppercase}
+.kind.FATO{background:rgba(51,140,237,.16);color:#8fc2ff}.kind.DIMENSÃO{background:rgba(242,181,68,.16);color:var(--gold-2)}
+.kind.PONTE{background:rgba(152,135,239,.18);color:#c3b8ff}.kind.APOIO{background:rgba(0,168,136,.16);color:#6fe3c9}
+.kind.OPERAÇÃO{background:rgba(255,255,255,.08);color:var(--text-2)}.kind.VIEW{background:rgba(231,102,36,.16);color:#ffb38a}
+.k{font:700 10px var(--mono);padding:1px 5px;border-radius:4px;margin-left:6px}
+.k.pk{background:var(--gold);color:#111}.k.fk{background:#2c4a7a;color:#cfe3ff}
+
+/* ── glossário ── */
+.gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:20px}
+.term{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.term h4{font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.term h4 small{font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.term p{color:var(--text-2);font-size:14.5px;margin-top:6px}
+.term p em{color:var(--gold-2);font-style:normal}
+.letters{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+
+footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
+@media (max-width:900px){
+  .flow-row{flex-direction:column}.pipe{width:4px;height:26px;background:repeating-linear-gradient(180deg,var(--gold) 0 8px,transparent 8px 16px);animation:none}
+  .two,.grid2,.doc{grid-template-columns:1fr}.toc{display:none}.shots{grid-template-columns:1fr}.dots{display:none}
+  header{gap:12px;padding:0 14px}.header-right{display:none}
+}
+</style>
+</head>
+<body>
+<div class="aurora"></div><div class="grid-bg"></div>
+
+<header>
+  <div class="logo">
+    <svg class="needle" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="#f2b544" stroke-width="2"/><path d="M16 5 L19.5 16 L16 27 L12.5 16 Z" fill="#f2b544"/><path d="M16 16 L19.5 16 L16 27 L12.5 16 Z" fill="#eef1f7"/><circle cx="16" cy="16" r="2" fill="#0a0f1c"/></svg>
+    Bússola Pública
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="apresentacao" aria-selected="true">Apresentação</button>
+    <button role="tab" data-tab="dashboard" aria-selected="false">Dashboard ao vivo</button>
+    <button role="tab" data-tab="documentacao" aria-selected="false">Documentação</button>
+    <button role="tab" data-tab="banco" aria-selected="false">Banco de dados</button>
+    <button role="tab" data-tab="glossario" aria-selected="false">Glossário</button>
+  </nav>
+  <div class="header-right">
+    <span class="pill" id="fontePill"><span class="dot"></span><span id="fonteTxt">carregando…</span></span>
+    <a class="pill" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">GitHub ↗</a>
+  </div>
+</header>
+
+<main>
+<!-- ═══════════════════════ APRESENTAÇÃO ═══════════════════════ -->
+<section class="panel active" id="apresentacao" role="tabpanel">
+  <div class="dots" id="dots"></div>
+
+  <!-- 1 · Problema -->
+  <div class="slide" data-slide>
+    <div class="wrap">
+      <div class="kicker reveal">Projeto Integrador · Engenharia de Dados & IA</div>
+      <h1 class="hero reveal d1">513 deputados decidem.<br><span class="grad">Quem está lendo?</span></h1>
+      <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil/mês por cliente</b>. Hoje, isso significa dois analistas lendo o site da Câmara o dia inteiro.</p>
+      <div class="stats">
+        <div class="stat reveal d2"><div class="n" data-count="513">0</div><div class="l">deputados votando pautas que afetam empresas</div></div>
+        <div class="stat reveal d3"><div class="n" data-count="7561">0</div><div class="l">proposições apresentadas em apenas 30 dias</div></div>
+        <div class="stat reveal d4"><div class="n">R$ <span data-count="15">0</span> mil</div><div class="l">por mês, por cliente, por um relatório manual</div></div>
+        <div class="stat reveal d5"><div class="n" data-count="2">0</div><div class="l">analistas e planilhas pessoais. Não escala.</div></div>
+      </div>
+      <div class="scroll-hint reveal d5"><span>↓</span> role, ou use as setas do teclado</div>
+    </div><div class="slide-num">01 / 06</div>
+  </div>
+
+  <!-- 2 · Dor -->
+  <div class="slide" data-slide>
+    <div class="wrap">
+      <div class="kicker reveal">O problema</div>
+      <h2 class="title reveal d1">Não falta dado.<br><span class="grad">Falta engenharia de dados.</span></h2>
+      <p class="lead reveal d2">Votos, proposições e cada centavo da cota parlamentar estão numa API aberta e gratuita. Mesmo assim, o processo da consultoria é este:</p>
+      <div class="cards">
+        <div class="card reveal d1"><div class="ic">🗂️</div><h4>Sem banco de dados</h4><p>Planilhas no desktop de cada analista. O histórico se perde.</p></div>
+        <div class="card reveal d2"><div class="ic">🏷️</div><h4>Tema inconsistente</h4><p>"Tecnologia" para um, "inovação financeira" para outro. As métricas não batem.</p></div>
+        <div class="card reveal d3"><div class="ic">🧠</div><h4>Alerta na memória</h4><p>Um projeto da sexta à noite chega ao cliente pelo jornal de segunda.</p></div>
+        <div class="card reveal d4"><div class="ic">📉</div><h4>Nada é medido</h4><p>Quantas proposições por tema por semana? Ninguém sabe.</p></div>
+        <div class="card reveal d5"><div class="ic">🐢</div><h4>Não escala</h4><p>Cada cliente novo exige mais horas de leitura.</p></div>
+      </div>
+    </div><div class="slide-num">02 / 06</div>
+  </div>
+
+  <!-- 3 · Solução -->
+  <div class="slide" data-slide>
+    <div class="wrap">
+      <div class="kicker reveal">A solução</div>
+      <h2 class="title reveal d1">Um pipeline que <span class="grad">acorda às 6h</span> e trabalha sozinho.</h2>
+      <p class="lead reveal d2">Da API da Câmara ao e-mail do cliente, sem ninguém apertar um botão. Uma execução diária leva <b>~75 segundos</b>.</p>
+      <div class="flow-row reveal d3">
+        <div class="node"><div class="e">🏛️</div><b>API da Câmara</b><small>proposições, votos, despesas</small></div><div class="pipe"></div>
+        <div class="node"><div class="e">🐍</div><b>Extração</b><small>requests · paginação · retry</small></div><div class="pipe"></div>
+        <div class="node"><div class="e">📦</div><b>JSON bruto</b><small>salvo antes de transformar</small></div><div class="pipe"></div>
+        <div class="node"><div class="e">🧹</div><b>Pandas</b><small>validação · deduplicação</small></div><div class="pipe"></div>
+        <div class="node hl"><div class="e">🐘</div><b>Supabase</b><small>Postgres + pgvector</small></div><div class="pipe"></div>
+        <div class="node hl"><div class="e">✨</div><b>IA</b><small>tema · relevância · resumo</small></div><div class="pipe"></div>
+        <div class="node"><div class="e">📬</div><b>n8n</b><small>alerta diário · radar semanal</small></div>
+      </div>
+      <div class="badges reveal d4">
+        <span class="badge">⏰ n8n dispara às 06:00</span><span class="badge">☁️ roda no GitHub Actions</span>
+        <span class="badge">🔁 carga idempotente</span><span class="badge">🧪 regras de qualidade medidas</span><span class="badge">🔐 nenhuma chave no código</span>
+      </div>
+    </div><div class="slide-num">03 / 06</div>
+  </div>
+
+  <!-- 4 · IA -->
+  <div class="slide" data-slide>
+    <div class="wrap">
+      <div class="kicker reveal">IA aplicada, não decorativa</div>
+      <h2 class="title reveal d1">Cada proposição chega <span class="grad">classificada e resumida.</span></h2>
+      <div class="two">
+        <div class="ai-steps">
+          <div class="ai-step reveal d1"><span class="k">A</span><p><b>Tema por embeddings.</b> A ementa vira um vetor de 1.536 números e é comparada a <b>15 temas oficiais</b> por similaridade de cosseno. A classificação é a mesma para todos e auditável.</p></div>
+          <div class="ai-step reveal d2"><span class="k">A+</span><p><b>Desempate híbrido.</b> Quando a IA fica em dúvida (margem &lt; 0,03), um LLM escolhe entre os 3 temas mais próximos. Isso aconteceu em <b id="nDesempate">170</b> das <b id="nProps">535</b> proposições.</p></div>
+          <div class="ai-step reveal d3"><span class="k">B</span><p><b>Resumo executivo</b> em 3 linhas (o que muda · quem é afetado · status), <b>só</b> para tema crítico e top da semana. É o que vai no e-mail.</p></div>
+          <div class="ai-step reveal d4"><span class="k">$</span><p><b>Custo medido em cada execução.</b> Uma carga de 30 dias custa <b>US$ 0,011</b>. Testei com 10 proposições antes de liberar para todas.</p></div>
+        </div>
+        <div class="mail reveal d3" id="mailCard">
+          <div class="bar"><i></i><i></i><i></i>&nbsp; 🧭 Radar semanal · top 5 da semana</div>
+          <div class="body" id="mailBody"></div>
+        </div>
+      </div>
+    </div><div class="slide-num">04 / 06</div>
+  </div>
+
+  <!-- 5 · Demo -->
+  <div class="slide" data-slide>
+    <div class="wrap">
+      <div class="kicker reveal">Demo · dados reais de 30 dias</div>
+      <h2 class="title reveal d1">O banco está <span class="grad">no ar e se atualiza sozinho.</span></h2>
+      <div class="stats">
+        <div class="stat reveal d1"><div class="n" data-count="535" data-key="proposicoes">0</div><div class="l">proposições normativas classificadas</div></div>
+        <div class="stat reveal d2"><div class="n" data-count="15878" data-key="votos">0</div><div class="l">votos nominais no Plenário</div></div>
+        <div class="stat reveal d3"><div class="n" data-count="9723" data-key="despesas">0</div><div class="l">despesas da cota parlamentar</div></div>
+        <div class="stat reveal d4"><div class="n"><span data-count="19">0</span>%</div><div class="l">eram outorgas de rádio e TV: ruído que a IA separou sozinha</div></div>
+      </div>
+      <div class="shots reveal d4">
+        <div class="shot"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Print do workflow n8n (docs/img/n8n-workflow.png)'}))"></div>
+        <div class="shot"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Print do e-mail recebido (docs/img/email-radar.png)'}))"></div>
+      </div>
+      <div style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap" class="reveal d5">
+        <button class="btn" data-goto="dashboard">Abrir o dashboard ao vivo →</button>
+        <a class="btn ghost" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">Ver o código no GitHub ↗</a>
+      </div>
+    </div><div class="slide-num">05 / 06</div>
+  </div>
+
+  <!-- 6 · Próximos passos -->
+  <div class="slide" data-slide>
+    <div class="wrap">
+      <div class="kicker reveal">Impacto e próximos passos</div>
+      <h2 class="title reveal d1">O alerta cai de <span class="grad">3 dias para 3 segundos.</span></h2>
+      <div class="cards">
+        <div class="card reveal d1"><div class="ic">🏛️</div><h4>Mais fontes</h4><p>Senado e Diário Oficial: acompanhar a norma até virar lei.</p></div>
+        <div class="card reveal d2"><div class="ic">🎯</div><h4>Perfil por cliente</h4><p>Cada cliente escolhe seus temas críticos e recebe o seu alerta.</p></div>
+        <div class="card reveal d3"><div class="ic">🔎</div><h4>Busca semântica</h4><p>"Mostre proposições parecidas com esta", com os vetores que já estão no pgvector.</p></div>
+        <div class="card reveal d4"><div class="ic">🏢</div><h4>A mesma máquina, dado privado</h4><p>Contratos, PDFs e e-mails internos de uma empresa. Muda a fonte, o motor é o mesmo.</p></div>
+      </div>
+      <p class="quote reveal d5">"Encare como se o CEO estivesse esperando o seu commit na sexta-feira." O pipeline já roda sozinho, todo dia, às 6h.</p>
+    </div><div class="slide-num">06 / 06</div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
+<section class="panel" id="dashboard" role="tabpanel">
+  <div class="wrap">
+    <div class="dash-head">
+      <div>
+        <div class="kicker">Direto do banco (Supabase)</div>
+        <h2>Radar legislativo</h2>
+        <div class="status-line" id="statusLine"></div>
+      </div>
+      <button class="btn ghost" id="btnRefresh">↻ Atualizar</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2">
+      <div class="box full">
+        <h3>Proposições mais relevantes</h3>
+        <div class="sub">Tema e resumo gerados por IA. Relevância = tipo da norma + urgência + tema crítico + confiança da classificação.</div>
+        <div class="ctrl" id="topFilter"></div>
+        <div class="props" id="topList"></div>
+      </div>
+
+      <div class="box">
+        <h3>Proposições por tema</h3>
+        <div class="sub">Classificação automática por embeddings e desempate por LLM</div>
+        <div class="ctrl" id="temaCtrl"><button class="chip on" data-k="qtd">30 dias</button><button class="chip" data-k="qtd_7d">Últimos 7 dias</button></div>
+        <div class="legend"><span><i style="background:var(--series-2)"></i>Tema crítico</span><span><i style="background:var(--series-1)"></i>Demais temas</span></div>
+        <div class="bars" id="chartTemas"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblTemas"></div></details>
+      </div>
+
+      <div class="box">
+        <h3>Como cada partido votou</h3>
+        <div class="sub">% de votos "Sim" nas votações nominais do Plenário (partidos com 100 votos ou mais)</div>
+        <div class="bars" id="chartPartidos"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblPartidos"></div></details>
+      </div>
+
+      <div class="box">
+        <h3>Deputados mais ativos</h3>
+        <div class="sub">Proposições normativas de autoria no período</div>
+        <div class="bars" id="chartDeputados"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblDeputados"></div></details>
+      </div>
+
+      <div class="box">
+        <h3>Para onde vai a cota parlamentar</h3>
+        <div class="sub">Gasto líquido por tipo de despesa (R$)</div>
+        <div class="bars" id="chartDespesas"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblDespesas"></div></details>
+      </div>
+
+      <div class="box">
+        <h3>Saúde do pipeline</h3>
+        <div class="sub">Últimas execuções registradas em <code>pipeline_execucoes</code></div>
+        <div id="tblExec"></div>
+      </div>
+
+      <div class="box">
+        <h3>Custo da IA</h3>
+        <div class="sub">Acumulado de todas as execuções, calculado pelos tokens reais (<code>ia_custos</code>)</div>
+        <div id="tblCustos"></div>
+      </div>
+    </div>
+    <footer id="dashFoot"></footer>
+  </div>
+</section>
+
+<!-- ═══════════════════════ DOCUMENTAÇÃO ═══════════════════════ -->
+<section class="panel" id="documentacao" role="tabpanel">
+  <div class="wrap doc">
+    <nav class="toc" id="toc">
+      <a href="#d-visao">Visão geral</a><a href="#d-arq">Arquitetura</a><a href="#d-etapas">Etapas do pipeline</a>
+      <a href="#d-qualidade">Qualidade de dados</a><a href="#d-ia">Camada de IA e prompts</a><a href="#d-auto">Automação</a>
+      <a href="#d-seg">Segurança</a><a href="#d-decisoes">Decisões e por quê</a><a href="#d-rodar">Como rodar</a><a href="#d-limites">Limitações</a>
+    </nav>
+    <div>
+      <section id="d-visao">
+        <div class="kicker">Documentação técnica</div>
+        <h2>Visão geral</h2>
+        <p>A <b>Bússola Pública</b> é um pipeline de ETL com IA que captura diariamente dados abertos da Câmara dos Deputados (proposições, votações, votos, despesas da cota, deputados e partidos), valida e modela esses dados num PostgreSQL na nuvem, classifica cada proposição por tema, calcula a relevância e resume o que importa. O resultado chega por e-mail ao cliente e fica disponível neste portal.</p>
+        <table><tr><th>Peça</th><th>Tecnologia</th><th>Onde está</th></tr>
+          <tr><td>Código (ETL + IA)</td><td>Python, requests, Pandas, SQLAlchemy, psycopg, OpenAI</td><td><a href="https://github.com/GabrAssis/bussola-publica/tree/main/notebooks" target="_blank">notebooks/</a> (comentados bloco a bloco)</td></tr>
+          <tr><td>Orquestração</td><td>pipeline.py executa os notebooks em ordem</td><td><a href="https://github.com/GabrAssis/bussola-publica/blob/main/pipeline.py" target="_blank">pipeline.py</a></td></tr>
+          <tr><td>Banco</td><td>Supabase (PostgreSQL 17 + pgvector)</td><td><a href="https://github.com/GabrAssis/bussola-publica/tree/main/sql" target="_blank">sql/</a></td></tr>
+          <tr><td>Execução na nuvem</td><td>GitHub Actions</td><td><a href="https://github.com/GabrAssis/bussola-publica/blob/main/.github/workflows/pipeline.yml" target="_blank">.github/workflows/pipeline.yml</a></td></tr>
+          <tr><td>Agendamento e e-mails</td><td>n8n Cloud</td><td><a href="https://github.com/GabrAssis/bussola-publica/tree/main/n8n" target="_blank">n8n/</a></td></tr>
+          <tr><td>Portal (este site)</td><td>HTML + JS puro, lê o Supabase via REST</td><td><a href="https://github.com/GabrAssis/bussola-publica/tree/main/docs" target="_blank">docs/</a></td></tr>
+        </table>
+      </section>
+
+      <section id="d-arq">
+        <h2>Arquitetura</h2>
+        <div class="arch">
+          <svg viewBox="0 -40 980 340" font-family="Inter,sans-serif" font-size="13">
+            <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#f2b544"/></marker></defs>
+            <g fill="#1b2337" stroke="#3a4766">
+              <rect x="10" y="40" width="130" height="64" rx="12"/><rect x="190" y="40" width="130" height="64" rx="12"/>
+              <rect x="370" y="40" width="130" height="64" rx="12"/><rect x="550" y="40" width="150" height="64" rx="12" stroke="#f2b544"/>
+              <rect x="550" y="190" width="150" height="64" rx="12" stroke="#f2b544"/><rect x="770" y="40" width="200" height="64" rx="12"/>
+              <rect x="770" y="190" width="200" height="64" rx="12"/><rect x="190" y="190" width="310" height="64" rx="12" stroke-dasharray="5 5"/>
+            </g>
+            <g fill="#eef1f7" font-weight="600" text-anchor="middle">
+              <text x="75" y="68">API da Câmara</text><text x="255" y="68">02 · Extração</text><text x="435" y="68">03 · Transformação</text>
+              <text x="625" y="68">Supabase</text><text x="625" y="218">04 · Camada de IA</text><text x="870" y="68">n8n Cloud</text>
+              <text x="870" y="218">E-mail do cliente</text><text x="345" y="218">GitHub Actions (executa 02→03→04)</text>
+            </g>
+            <g fill="#a9b3c7" text-anchor="middle" font-size="11.5">
+              <text x="75" y="88">dados abertos v2</text><text x="255" y="88">requests · JSON bruto</text><text x="435" y="88">Pandas · validações</text>
+              <text x="625" y="88">Postgres + pgvector</text><text x="625" y="238">embeddings · LLM</text><text x="870" y="88">06:00 diário · seg 08:00</text>
+              <text x="870" y="238">alerta crítico · top 5</text><text x="345" y="238">disparado pelo n8n via workflow_dispatch</text>
+            </g>
+            <g stroke="#f2b544" stroke-width="2" fill="none" marker-end="url(#ah)">
+              <path class="flowline" d="M140 72 H186"/><path class="flowline" d="M320 72 H366"/><path class="flowline" d="M500 72 H546"/>
+              <path class="flowline" d="M610 104 V186"/><path class="flowline" d="M645 186 V108"/><path class="flowline" d="M700 72 H766" />
+              <path class="flowline" d="M870 104 V186"/><path class="flowline" d="M770 60 C 600 -40, 300 -40, 260 36"/>
+            </g>
+            <text x="520" y="-26" fill="#f2b544" font-size="11.5" text-anchor="middle">n8n dispara o pipeline às 06:00</text>
+            <text x="740" y="64" fill="#a9b3c7" font-size="11" text-anchor="middle">consulta</text>
+          </svg>
+        </div>
+        <p>O <b>n8n Cloud</b> não executa Python. Por isso ele <i>dispara</i> o GitHub Actions pela API (<code>workflow_dispatch</code>), espera 5 minutos, confere em <code>pipeline_execucoes</code> se a execução deu certo e então consulta as views para montar os e-mails. Se o pipeline falha, ele avisa por e-mail. O cron do próprio Actions (06:30) é a rede de segurança caso o n8n esteja fora do ar.</p>
+      </section>
+
+      <section id="d-etapas">
+        <h2>Etapas do pipeline</h2>
+        <h3>1 · Exploração da API <small class="mono">01_exploracao_api.ipynb</small></h3>
+        <p>"Curiosidade primeiro, código depois." Contamos o volume por tipo antes de codar: em 30 dias foram 7.561 proposições, <b>~90% requerimentos e indicações</b>. Decidimos os campos usados e ignorados e encontramos as armadilhas documentadas na seção de qualidade.</p>
+        <h3>2 · Extração <small class="mono">02_extracao.ipynb</small></h3>
+        <ul>
+          <li><b>Paginação</b>: um <code>while</code> segue o link <code>rel="next"</code> até ele acabar (100 itens por página).</li>
+          <li><b>Erros</b>: timeout, erro de conexão, HTTP 429 e 5xx → até 5 tentativas com espera exponencial (2, 4, 8, 16 s). HTTP 404 → "sem dados" (votação simbólica não tem lista de votos).</li>
+          <li><b>Paralelismo educado</b>: 6 chamadas simultâneas para detalhes, autores, votos e despesas. Uma falha isolada é registrada e não derruba a execução.</li>
+          <li><b>JSON bruto salvo antes de transformar</b> em <code>data/raw/AAAA-MM-DD/</code>. Para reprocessar sem chamar a API: <code>python pipeline.py --pular-extracao</code>.</li>
+        </ul>
+        <h3>3 · Transformação e carga <small class="mono">03_transformacao_carga.ipynb</small></h3>
+        <ul>
+          <li><code>pd.json_normalize</code> transforma o JSON aninhado em tabela, com colunas garantidas mesmo em dia sem sessão (lista vazia).</li>
+          <li>Validações com contagem de rejeições (ver seção de qualidade).</li>
+          <li><b>Upsert idempotente</b> (<code>INSERT … ON CONFLICT DO UPDATE</code>): rodar de novo não duplica nada e atualiza a situação das proposições. A ordem respeita as chaves: dimensões antes dos fatos.</li>
+          <li>O schema nasce do repositório: os scripts <code>sql/0*.sql</code> são aplicados a cada execução e todos são idempotentes.</li>
+        </ul>
+        <h3>4 · Camada de IA <small class="mono">04_camada_ia.ipynb</small></h3>
+        <p>Detalhada na seção de IA. Processa só o que ainda não foi processado (incremental).</p>
+        <h3>5 · Automação <small class="mono">n8n/ · .github/workflows/</small></h3>
+        <p>Detalhada na seção de automação.</p>
+      </section>
+
+      <section id="d-qualidade">
+        <h2>Qualidade de dados</h2>
+        <p>Cada regra remove as linhas inválidas e <b>registra quantas removeu</b> na tabela <code>dq_rejeicoes</code>. A qualidade fica medida, não escondida.</p>
+        <table>
+          <tr><th>Regra</th><th>Onde</th><th>O que aconteceu nos dados reais</th></tr>
+          <tr><td>Campos obrigatórios não nulos</td><td>todas as tabelas</td><td>Nenhuma rejeição na carga de 30 dias.</td></tr>
+          <tr><td>Datas entre 05/10/1988 e o fim da janela</td><td>proposições, votações, despesas</td><td>Nenhuma rejeição.</td></tr>
+          <tr><td>Valor do documento &gt; 0</td><td>despesas</td><td>4 documentos rejeitados.</td></tr>
+          <tr><td>Valor líquido ≤ valor do documento</td><td>despesas</td><td>Garante que não se reembolsa mais do que a nota.</td></tr>
+          <tr><td>Deduplicação por chave</td><td>todas</td><td>230 linhas repetidas de deputados (a API devolve uma linha por período de mandato).</td></tr>
+          <tr><td>Integridade referencial</td><td>votos, despesas, autores</td><td>Voto ou despesa de deputado fora da dimensão é rejeitado. Autor que não é deputado fica com FK nula.</td></tr>
+        </table>
+        <div class="callout"><b>A armadilha das despesas negativas.</b> O guia sugere filtrar <code>valor &lt; 0</code>. Ao aplicar a regra, <b>98% das despesas</b> cairiam. Investigando (inclusive em meses de 2025), vimos que a API publica <code>valorLiquido = −valorDocumento</code>. É uma <i>convenção de sinal</i>, não dado inválido. Decisão: gravar o valor absoluto em <code>valor_liquido</code> (com <code>CHECK ≥ 0</code>) e manter o original em <code>valor_liquido_api</code> para auditoria.</div>
+        <div class="callout"><b>Votações simbólicas.</b> Das 322 votações do Plenário em 30 dias, só 35 foram nominais. As demais respondem 404 em <code>/votos</code>, o que é esperado. O 404 é tratado como "sem dados", não como falha.</div>
+      </section>
+
+      <section id="d-ia">
+        <h2>Camada de IA e prompts</h2>
+        <h3>A · Classificação temática por embeddings</h3>
+        <ol>
+          <li>Cada tema da taxonomia (<code>temas</code>, versionada em <code>sql/02_temas_e_views.sql</code>) vira um embedding de <code>"nome: descrição"</code>. A descrição traz o vocabulário legislativo (ICMS, CLT, LGPD…), o que separa melhor os temas.</li>
+          <li>Cada proposição vira um embedding de <code>ementa + keywords</code> (<code>text-embedding-3-small</code>, 1.536 dimensões), salvo no <b>pgvector</b>.</li>
+          <li>A <b>similaridade de cosseno</b> com cada tema é calculada de uma vez (<code>P @ M.T</code> com vetores normalizados). O tema é o de maior similaridade.</li>
+          <li>A <b>margem</b> (1º − 2º colocado) mede a dúvida da classificação.</li>
+        </ol>
+        <h3>A+ · Desempate por LLM (híbrido)</h3>
+        <p>O teste com 10 proposições mostrou um acordo internacional de serviços aéreos caindo em "Trabalho" com margem 0,003. Quando a <b>margem é menor que 0,03</b>, um LLM escolhe <b>entre os 3 temas mais próximos</b> (temperatura 0). Uma resposta fora da lista é descartada. O método fica gravado em <code>tema_metodo</code>. O teste também revelou dois temas que faltavam: <i>Relações Exteriores e Acordos</i> e <i>Radiodifusão</i>. Este último sozinho reúne 19% das proposições, que são renovações de rádio e TV.</p>
+<pre>Ementa de uma proposição legislativa brasileira:
+{ementa}
+
+Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
+Responda APENAS com o nome exato de uma das opções.</pre>
+        <h3>Relevância (regra transparente)</h3>
+        <table><tr><th>Componente</th><th class="num">Pontos</th></tr>
+          <tr><td>Tipo: PEC · MPV · PLP · PL · PDL</td><td class="num">40 · 35 · 30 · 20 · 10</td></tr>
+          <tr><td>Regime de urgência</td><td class="num">+20</td></tr>
+          <tr><td>Tema crítico (Tributário, Tecnologia, Trabalho)</td><td class="num">+25</td></tr>
+          <tr><td>Confiança da classificação (similaridade × 15)</td><td class="num">até +15</td></tr>
+        </table>
+        <h3>B · Resumo executivo</h3>
+        <p><code>gpt-4o-mini</code>, <code>temperature=0.2</code>, <code>max_tokens=220</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
+<pre>[system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
+Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
+
+[user] Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro,
+sem juridiquês, começando cada linha pelo rótulo indicado:
+O que muda: o efeito prático da proposta.
+Quem é afetado: setores, empresas ou públicos impactados.
+Status: em que pé está e o que observar a seguir.
+Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+
+Proposição: {identificacao}
+Tema (classificado por IA): {tema}
+Situação atual: {situacao} | Regime: {regime}
+Ementa: {ementa}</pre>
+        <h3>Controle de custo</h3>
+        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A carga de 30 dias custou <b>US$ 0,011</b>; a execução diária custa frações de centavo.</p>
+      </section>
+
+      <section id="d-auto">
+        <h2>Automação</h2>
+        <table><tr><th>Workflow</th><th>Quando</th><th>O que faz</th></tr>
+          <tr><td><b>Pipeline diário + alerta crítico</b><br><small class="mono">n8n/01_pipeline_diario_alerta.json</small></td><td>Todo dia, 06:00</td><td>Dispara o GitHub Actions (janela de 3 dias) → espera 5 min → confere o status em <code>pipeline_execucoes</code> → se deu certo, busca as proposições novas de tema crítico e envia o alerta. Se não há nenhuma, não envia. Se o pipeline falhou, envia o aviso de falha.</td></tr>
+          <tr><td><b>Radar semanal</b><br><small class="mono">n8n/02_radar_semanal_email.json</small></td><td>Segunda, 08:00</td><td>Consulta <code>vw_top5_email</code> e o volume por tema e envia o e-mail executivo com as 5 mais relevantes, com resumo da IA.</td></tr>
+          <tr><td><b>GitHub Actions</b><br><small class="mono">.github/workflows/pipeline.yml</small></td><td>Disparo do n8n + cron 06:30 (segurança)</td><td>Instala dependências, roda <code>pipeline.py</code> e guarda como artefato o JSON bruto e os notebooks executados (14 dias).</td></tr>
+        </table>
+        <p>Credenciais do n8n: Postgres com o usuário <code>leitor</code> (o n8n só consulta), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
+      </section>
+
+      <section id="d-seg">
+        <h2>Segurança</h2>
+        <ul>
+          <li><b>Nenhuma chave no código.</b> Localmente, as chaves ficam no <code>.env</code> (ignorado pelo <code>.gitignore</code>); no Actions, em <i>Secrets</i>; no n8n, em <i>Credentials</i>. O histórico do Git foi varrido antes do primeiro push.</li>
+          <li><b>RLS ligado em todas as tabelas.</b> O Supabase expõe o schema <code>public</code> pela API REST. Sem policy, a chave pública não lê nenhuma tabela.</li>
+          <li><b>Chave pública só lê views agregadas</b> <code>dash_*</code>, com dados que já são públicos na API da Câmara. É assim que este dashboard funciona sem servidor.</li>
+          <li><b>Usuário <code>leitor</code></b> para avaliadores: só <code>SELECT</code>, sessão somente leitura, limite de 15 s por consulta e 5 conexões.</li>
+          <li><b>Token do GitHub com escopo mínimo:</b> dispara o pipeline e não consegue alterar o código (testado: HTTP 403).</li>
+          <li><b>Limite de gasto</b> configurado na OpenAI, caso a chave vaze.</li>
+        </ul>
+      </section>
+
+      <section id="d-decisoes">
+        <h2>Decisões e por quê</h2>
+        <table>
+          <tr><th>Decisão</th><th>Por quê</th></tr>
+          <tr><td>Filtrar PL, PLP, PEC, MPV, PDL</td><td>~90% do volume são requerimentos sem efeito regulatório. O filtro corta ruído e custo de IA.</td></tr>
+          <tr><td>Só votações do Plenário</td><td>É onde se decide. Votações de comissão são numerosas e quase nunca nominais.</td></tr>
+          <tr><td>Partido na data do voto em <code>votos</code></td><td>Para "como o partido votou", vale o partido no dia, não o atual. A dimensão guarda o atual.</td></tr>
+          <tr><td>Dimensão com a legislatura inteira</td><td>Licenciados e suplentes votam e gastam; sem eles, voto e despesa ficariam órfãos.</td></tr>
+          <tr><td>Hash determinístico em <code>despesas</code></td><td>A API não tem id único. O hash garante que recarregar não duplique.</td></tr>
+          <tr><td>Embeddings em vez de perguntar o tema ao LLM</td><td>São consistentes, baratos, medem a dúvida (margem) e o vetor reaproveitável fica no pgvector.</td></tr>
+          <tr><td>LLM só no empate e no resumo do que importa</td><td>Custo e valor: a IA aparece onde muda a saída (e-mail, alerta).</td></tr>
+          <tr><td>Notebooks como código de produção</td><td>O código é explicado bloco a bloco, e o mesmo arquivo roda no Actions (sem duplicar em .py).</td></tr>
+          <tr><td>n8n Cloud → GitHub Actions</td><td>O n8n Cloud não roda Python. O Actions é gratuito, guarda os logs e os artefatos.</td></tr>
+          <tr><td>Portal estático no GitHub Pages</td><td>Não há servidor para manter. O dashboard lê as views direto do Supabase e cai para uma fotografia local se estiver offline.</td></tr>
+        </table>
+      </section>
+
+      <section id="d-rodar">
+        <h2>Como rodar</h2>
+<pre>git clone https://github.com/GabrAssis/bussola-publica.git && cd bussola-publica
+python -m venv .venv && .venv\Scripts\activate          # Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+python -m ipykernel install --user --name python3
+copy .env.example .env                                   # preencha DATABASE_URL e OPENAI_API_KEY
+
+python pipeline.py --dias 7 --amostra 10   # 1ª vez: 7 dias, IA só em 10 (mede custo)
+python pipeline.py --dias 30               # carga completa
+python pipeline.py --pular-extracao        # reprocessa o último JSON bruto, sem API
+python scripts/exportar_portal.py          # atualiza a fotografia e o dicionário deste portal</pre>
+        <p>Para consultar o banco sem instalar nada além de um cliente Postgres, use a connection string do usuário <code>leitor</code> que está no <a href="https://github.com/GabrAssis/bussola-publica#readme" target="_blank">README</a>.</p>
+      </section>
+
+      <section id="d-limites">
+        <h2>Limitações conhecidas</h2>
+        <ul>
+          <li>A IA lê a <b>ementa</b>, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.</li>
+          <li>A classificação não foi auditada manualmente em amostra grande. As de margem baixa são o ponto de partida para revisão humana.</li>
+          <li>A execução diária reprocessa 3 dias: mudanças de situação em proposições mais antigas só entram numa recarga maior.</li>
+          <li>As despesas seguem o mês de competência da cota, e não a data do documento.</li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ BANCO DE DADOS ═══════════════════════ -->
+<section class="panel" id="banco" role="tabpanel">
+  <div class="wrap">
+    <div class="kicker">Dicionário de dados</div>
+    <h2 class="title" style="font-size:40px">Todas as tabelas e colunas</h2>
+    <p class="lead" style="font-size:17px">Gerado a partir dos comentários do próprio banco (<code>COMMENT ON</code> em <code>sql/05_comentarios.sql</code>), então a documentação e o banco nunca se desencontram. Modelo estrela: <b>fatos</b> registram eventos (com IDs e números) e <b>dimensões</b> guardam o cadastro.</p>
+    <div class="arch" style="margin-top:22px">
+      <svg viewBox="0 0 980 330" font-family="JetBrains Mono,monospace" font-size="12.5">
+        <g stroke="#4a5a80" stroke-width="1.6" fill="none">
+          <path d="M150 70 H330"/><path d="M450 70 H520 V160 H560"/><path d="M450 85 H500 V250 H560"/><path d="M390 100 V150"/>
+          <path d="M150 250 H330"/><path d="M620 115 V135"/>
+        </g>
+        <g font-weight="600">
+          <rect x="30" y="45" width="120" height="50" rx="10" fill="#2a2414" stroke="#f2b544"/><text x="90" y="75" fill="#ffd27a" text-anchor="middle">partidos</text>
+          <rect x="330" y="45" width="120" height="55" rx="10" fill="#2a2414" stroke="#f2b544"/><text x="390" y="77" fill="#ffd27a" text-anchor="middle">deputados</text>
+          <rect x="30" y="225" width="120" height="50" rx="10" fill="#2a2414" stroke="#f2b544"/><text x="90" y="255" fill="#ffd27a" text-anchor="middle">temas</text>
+          <rect x="330" y="150" width="120" height="50" rx="10" fill="#221f36" stroke="#9887ef"/><text x="390" y="171" fill="#c3b8ff" text-anchor="middle">proposicao_</text><text x="390" y="187" fill="#c3b8ff" text-anchor="middle">autores</text>
+          <rect x="330" y="225" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="390" y="255" fill="#8fc2ff" text-anchor="middle">proposicoes</text>
+          <rect x="560" y="135" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="620" y="165" fill="#8fc2ff" text-anchor="middle">votos</text>
+          <rect x="560" y="225" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="620" y="255" fill="#8fc2ff" text-anchor="middle">despesas</text>
+          <rect x="560" y="65" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="620" y="95" fill="#8fc2ff" text-anchor="middle">votacoes</text>
+          <rect x="790" y="135" width="170" height="50" rx="10" fill="#10261f" stroke="#00a888"/><text x="875" y="165" fill="#6fe3c9" text-anchor="middle">proposicao_embeddings</text>
+          <rect x="790" y="225" width="170" height="70" rx="10" fill="#1b2130" stroke="#5b6680"/><text x="875" y="250" fill="#a9b3c7" text-anchor="middle">pipeline_execucoes</text><text x="875" y="267" fill="#a9b3c7" text-anchor="middle">dq_rejeicoes</text><text x="875" y="284" fill="#a9b3c7" text-anchor="middle">ia_custos</text>
+        </g>
+        <g fill="#7b869c" font-size="10.5" font-family="Inter,sans-serif">
+          <text x="240" y="63" text-anchor="middle">id_partido</text><text x="240" y="243" text-anchor="middle">id_tema</text>
+          <text x="398" y="128">id_deputado</text><text x="505" y="155">id_deputado</text><text x="300" y="180">N:N</text><text x="640" y="318">id_proposicao (1:1)</text>
+          <text x="626" y="128">id_votacao</text>
+        </g>
+        <path d="M450 250 C 520 320, 760 320, 790 170" stroke="#4a5a80" stroke-width="1.6" fill="none"/>
+        <path d="M390 200 V225" stroke="#4a5a80" stroke-width="1.6"/>
+      </svg>
+    </div>
+    <div class="db-legend" id="dbLegend"></div>
+    <input class="search" id="dbSearch" placeholder="Buscar tabela ou coluna… (ex.: relevancia, partido)">
+    <div id="dbList" style="margin-top:18px"></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ GLOSSÁRIO ═══════════════════════ -->
+<section class="panel" id="glossario" role="tabpanel">
+  <div class="wrap">
+    <div class="kicker">Para quem não é da área</div>
+    <h2 class="title" style="font-size:40px">Glossário</h2>
+    <p class="lead" style="font-size:17px">Os termos técnicos e legislativos deste projeto, explicados sem jargão e com o exemplo de onde aparecem aqui.</p>
+    <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <input class="search" id="glSearch" placeholder="Buscar termo…">
+      <div class="ctrl" id="glCats" style="margin:0"></div>
+    </div>
+    <div class="gl-grid" id="glList"></div>
+  </div>
+</section>
+</main>
+
+<div class="tip" id="tip"></div>
+
+<script src="data/snapshot.js"></script>
+<script src="data/dicionario.js"></script>
+<script>
+/* ───────── Configuração do banco ao vivo ─────────
+   A chave publicável do Supabase é PÚBLICA por definição: ela só lê as views dash_*
+   (RLS bloqueia todas as tabelas). Se a consulta ao vivo falhar, o portal usa a
+   fotografia em data/snapshot.js (gerada por scripts/exportar_portal.py). */
+const SUPABASE_URL = "https://ygmxadoicyedbgsxktod.supabase.co";
+const SUPABASE_KEY = "";   // sb_publishable_...
+const VIEWS = ["dash_resumo","dash_temas","dash_tema_semana","dash_top","dash_partidos","dash_deputados","dash_despesas","dash_execucoes","dash_custos"];
+
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+const fmt = (n, d=0) => Number(n ?? 0).toLocaleString("pt-BR", {minimumFractionDigits:d, maximumFractionDigits:d});
+const brl = n => "R$ " + (n >= 1e6 ? fmt(n/1e6, 1) + " mi" : n >= 1e3 ? fmt(n/1e3, 0) + " mil" : fmt(n));
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let DATA = null, FONTE = "snapshot";
+
+/* ───────── Abas ───────── */
+function abrir(tab){
+  $$("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  $$(".panel").forEach(p => p.classList.toggle("active", p.id === tab));
+  $("#dots").style.display = tab === "apresentacao" ? "" : "none";
+  history.replaceState(null, "", "#" + tab);
+  observar();
+  if (tab === "dashboard") animarBarras();
+}
+$$("nav.tabs button").forEach(b => b.onclick = () => abrir(b.dataset.tab));
+$$("[data-goto]").forEach(b => b.onclick = () => abrir(b.dataset.goto));
+
+/* ───────── Reveal + contadores ───────── */
+function contar(el){
+  if (el.dataset.done) return; el.dataset.done = 1;
+  const alvo = +el.dataset.count, t0 = performance.now(), dur = 1400;
+  const passo = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(Math.round(alvo * e)); if (p < 1) requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+let io;
+function observar(){
+  io && io.disconnect();
+  const root = $(".panel.active");
+  io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){
+    e.target.classList.add("in"); $$("[data-count]", e.target).forEach(contar);
+    if (e.target.matches("[data-count]")) contar(e.target);
+  }}), {root, threshold:.18});
+  $$(".reveal, .stat, [data-count]", root).forEach(el => io.observe(el));
+}
+
+/* ───────── Navegação dos slides ───────── */
+const slides = $$("[data-slide]"), pres = $("#apresentacao");
+slides.forEach((s, i) => { const b = document.createElement("button"); b.title = "Slide " + (i+1);
+  b.onclick = () => s.scrollIntoView({behavior:"smooth"}); $("#dots").appendChild(b); });
+const marcaSlide = () => { const i = Math.round(pres.scrollTop / pres.clientHeight);
+  $$("#dots button").forEach((b, j) => b.classList.toggle("on", j === i)); };
+pres.addEventListener("scroll", marcaSlide); marcaSlide();
+document.addEventListener("keydown", e => {
+  if (!pres.classList.contains("active") || e.target.matches("input")) return;
+  const i = Math.round(pres.scrollTop / pres.clientHeight);
+  if (["ArrowDown","PageDown","ArrowRight"," "].includes(e.key)) { e.preventDefault(); slides[Math.min(i+1, slides.length-1)].scrollIntoView({behavior:"smooth"}); }
+  if (["ArrowUp","PageUp","ArrowLeft"].includes(e.key)) { e.preventDefault(); slides[Math.max(i-1, 0)].scrollIntoView({behavior:"smooth"}); }
+});
+
+/* ───────── Dados: ao vivo → fotografia ───────── */
+async function carregar(){
+  if (SUPABASE_KEY) {
+    try {
+      const h = {apikey: SUPABASE_KEY};
+      const rs = await Promise.all(VIEWS.map(v => fetch(`${SUPABASE_URL}/rest/v1/${v}?select=*`, {headers:h})
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+      DATA = Object.fromEntries(VIEWS.map((v, i) => [v, rs[i]]));
+      FONTE = "ao vivo"; return;
+    } catch (e) { console.warn("Banco ao vivo indisponível, usando fotografia:", e); }
+  }
+  DATA = window.SNAPSHOT; FONTE = "snapshot";
+}
+
+/* ───────── Tooltip ───────── */
+const tip = $("#tip");
+function dica(el, html){
+  el.addEventListener("mousemove", e => { tip.innerHTML = html; tip.style.opacity = 1;
+    const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 10); tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px"; });
+  el.addEventListener("mouseleave", () => tip.style.opacity = 0);
+}
+
+/* ───────── Barras horizontais ───────── */
+function barras(alvo, itens, {cor = () => "var(--series-1)", rotulo, valor, fmtVal = v => fmt(v), extra = () => "", foto}){
+  const max = Math.max(...itens.map(valor), 1);
+  alvo.innerHTML = "";
+  itens.forEach(it => {
+    const row = document.createElement("div"); row.className = "brow";
+    row.innerHTML = `<div class="lb">${foto ? `<img src="${esc(foto(it))}" alt="" loading="lazy">` : ""}${esc(rotulo(it))}</div>
+      <div class="track"><div class="fill" data-w="${100 * valor(it) / max}" style="background:${cor(it)}"></div></div>
+      <div class="val">${fmtVal(valor(it))}</div>`;
+    dica(row, `<b>${esc(rotulo(it))}</b>${fmtVal(valor(it))}${extra(it)}`);
+    alvo.appendChild(row);
+  });
+  requestAnimationFrame(animarBarras);
+}
+function animarBarras(){ $$(".panel.active .fill").forEach(f => f.style.width = f.dataset.w + "%"); }
+function tabela(alvo, cols, linhas){
+  alvo.innerHTML = `<table><tr>${cols.map(c => `<th class="${c.num ? "num" : ""}">${c.t}</th>`).join("")}</tr>${
+    linhas.map(l => `<tr>${cols.map(c => `<td class="${c.num ? "num" : ""}">${c.f(l)}</td>`).join("")}</tr>`).join("")}</table>`;
+}
+
+/* ───────── Dashboard ───────── */
+function render(){
+  const R = DATA.dash_resumo[0] || {};
+  const vivo = FONTE === "ao vivo";
+  $("#fontePill").classList.toggle("live", vivo);
+  $("#fonteTxt").textContent = vivo ? "banco ao vivo" : "fotografia do banco";
+  const ok = R.ultima_execucao_status === "sucesso";
+  const quando = R.ultima_execucao_em ? new Date(R.ultima_execucao_em).toLocaleString("pt-BR") : "—";
+  $("#statusLine").innerHTML = `<span class="status ${ok ? "ok" : "err"}">${ok ? "✔ Última execução: sucesso" : "✖ Última execução: " + esc(R.ultima_execucao_status)}</span>
+    <span>${quando}</span><span>·</span><span>Dados de ${new Date(R.janela_inicio + "T12:00").toLocaleDateString("pt-BR")} a ${new Date(R.janela_fim + "T12:00").toLocaleDateString("pt-BR")}</span>
+    <span>·</span><span>Fonte: ${vivo ? "Supabase ao vivo" : "fotografia de " + esc(window.SNAPSHOT._gerado_em).replace("T", " ")}</span>`;
+
+  const kp = [[fmt(R.proposicoes), "proposições normativas"], [fmt(R.criticas), "em temas críticos"], [fmt(R.votacoes), "votações no Plenário"],
+              [fmt(R.votos), "votos nominais"], [brl(R.gasto_cota), "gasto da cota parlamentar"], ["US$ " + fmt(R.custo_ia_usd, 3), "custo total da IA"]];
+  $("#kpis").innerHTML = kp.map(([v, t]) => `<div class="kpi"><div class="v">${v}</div><div class="t">${t}</div></div>`).join("");
+  $$("[data-key]").forEach(el => { const v = R[el.dataset.key]; if (v) el.dataset.count = v; });
+
+  // top proposições
+  const top = DATA.dash_top;
+  const temasTop = [...new Set(top.map(t => t.tema))];
+  let filtro = "Todos";
+  const desenhaTop = () => {
+    const lista = top.filter(t => filtro === "Todos" || t.tema === filtro).slice(0, 12);
+    $("#topList").innerHTML = lista.map(t => `<div class="prop"><div class="top"><span class="tema ${t.critico ? "crit" : ""}">${t.critico ? "▲ " : ""}${esc(t.tema)}</span><span class="rel">${fmt(t.relevancia)}</span></div>
+      <h4><a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.identificacao)}</a> <small style="color:var(--text-3);font-weight:400">${new Date(t.data + "T12:00").toLocaleDateString("pt-BR")}</small></h4>
+      <div class="txt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
+  };
+  $("#topFilter").innerHTML = ["Todos", ...temasTop].map(t => `<button class="chip ${t === "Todos" ? "on" : ""}">${esc(t)}</button>`).join("");
+  $$("#topFilter .chip").forEach(c => c.onclick = () => { filtro = c.textContent; $$("#topFilter .chip").forEach(x => x.classList.toggle("on", x === c)); desenhaTop(); });
+  desenhaTop();
+
+  // temas
+  let chave = "qtd";
+  const desenhaTemas = () => {
+    const t = [...DATA.dash_temas].sort((a, b) => b[chave] - a[chave]);
+    barras($("#chartTemas"), t, {rotulo: x => x.tema, valor: x => +x[chave], cor: x => x.critico ? "var(--series-2)" : "var(--series-1)",
+      extra: x => `<br>${x.critico ? "Tema crítico · " : ""}similaridade média ${fmt(x.similaridade_media, 2)} · ${fmt(x.desempate_llm)} decididas por LLM`});
+    tabela($("#tblTemas"), [{t:"Tema", f:x => esc(x.tema)}, {t:"Crítico", f:x => x.critico ? "sim" : "—"}, {t:"30 dias", num:1, f:x => fmt(x.qtd)},
+      {t:"7 dias", num:1, f:x => fmt(x.qtd_7d)}, {t:"Desempate LLM", num:1, f:x => fmt(x.desempate_llm)}], t);
+  };
+  $$("#temaCtrl .chip").forEach(c => c.onclick = () => { chave = c.dataset.k; $$("#temaCtrl .chip").forEach(x => x.classList.toggle("on", x === c)); desenhaTemas(); });
+  desenhaTemas();
+
+  // partidos
+  const p = [...DATA.dash_partidos].sort((a, b) => b.pct_sim - a.pct_sim);
+  barras($("#chartPartidos"), p, {rotulo: x => x.partido, valor: x => +x.pct_sim, fmtVal: v => fmt(v, 1) + "%",
+    extra: x => `<br>${fmt(x.votos)} votos · ${fmt(x.pct_nao, 1)}% Não`});
+  tabela($("#tblPartidos"), [{t:"Partido", f:x => esc(x.partido)}, {t:"Votos", num:1, f:x => fmt(x.votos)}, {t:"% Sim", num:1, f:x => fmt(x.pct_sim, 1)}, {t:"% Não", num:1, f:x => fmt(x.pct_nao, 1)}], p);
+
+  // deputados
+  const d = DATA.dash_deputados;
+  barras($("#chartDeputados"), d, {rotulo: x => `${x.nome} (${x.partido}-${x.uf})`, valor: x => +x.proposicoes, foto: x => x.url_foto});
+  tabela($("#tblDeputados"), [{t:"Deputado", f:x => esc(x.nome)}, {t:"Partido", f:x => esc(x.partido)}, {t:"UF", f:x => esc(x.uf)}, {t:"Proposições", num:1, f:x => fmt(x.proposicoes)}], d);
+
+  // despesas: top 8 + Outros
+  const ds = [...DATA.dash_despesas].sort((a, b) => b.total - a.total);
+  const ds8 = ds.slice(0, 8);
+  if (ds.length > 8) ds8.push({tipo_despesa: "Outros", total: ds.slice(8).reduce((s, x) => s + +x.total, 0), documentos: ds.slice(8).reduce((s, x) => s + +x.documentos, 0)});
+  const cap = s => s.charAt(0) + s.slice(1).toLowerCase();
+  barras($("#chartDespesas"), ds8, {rotulo: x => cap(x.tipo_despesa), valor: x => +x.total, fmtVal: brl, extra: x => `<br>${fmt(x.documentos)} documentos`});
+  tabela($("#tblDespesas"), [{t:"Tipo", f:x => esc(cap(x.tipo_despesa))}, {t:"Total (R$)", num:1, f:x => fmt(x.total)}, {t:"Documentos", num:1, f:x => fmt(x.documentos)}], ds);
+
+  // execuções
+  tabela($("#tblExec"), [{t:"#", num:1, f:x => x.id}, {t:"Início", f:x => new Date(x.iniciado_em).toLocaleString("pt-BR")},
+    {t:"Status", f:x => x.status === "sucesso" ? '<span class="status ok">✔ sucesso</span>' : x.status === "erro" ? '<span class="status err">✖ erro</span>' : esc(x.status)},
+    {t:"Duração", num:1, f:x => x.segundos ? x.segundos + " s" : "—"}, {t:"Proposições", num:1, f:x => x.proposicoes ?? "—"}], DATA.dash_execucoes.slice(0, 8));
+
+  // custos
+  const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", resumo_executivo:"Resumo executivo (LLM)"};
+  const cs = DATA.dash_custos;
+  tabela($("#tblCustos"), [{t:"Etapa", f:x => nomes[x.etapa] || esc(x.etapa)}, {t:"Modelo", f:x => `<span class="mono">${esc(x.modelo)}</span>`}, {t:"Itens", num:1, f:x => fmt(x.itens)}, {t:"US$", num:1, f:x => fmt(x.custo_usd, 4)}],
+    [...cs, {etapa:"<b>Total</b>", modelo:"", itens: cs.reduce((s, x) => s + +x.itens, 0), custo_usd: cs.reduce((s, x) => s + +x.custo_usd, 0)}]);
+
+  $("#dashFoot").textContent = "Fonte: API de Dados Abertos da Câmara dos Deputados · processado pelo pipeline Bússola Pública";
+
+  // slide 4: e-mail com o top 3 real
+  $("#mailBody").innerHTML = top.slice(0, 3).map(t => `<div style="padding:10px 0;border-bottom:1px solid #e4dfd2">
+    <div class="tag">${esc(t.tema)} · relevância ${fmt(t.relevancia)}</div><h5>${esc(t.identificacao)}</h5><div class="pt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
+  const tot = DATA.dash_temas.reduce((s, x) => s + +x.qtd, 0), desemp = DATA.dash_temas.reduce((s, x) => s + +x.desempate_llm, 0);
+  $("#nProps").textContent = fmt(tot); $("#nDesempate").textContent = fmt(desemp);
+}
+
+/* ───────── Banco de dados (dicionário) ───────── */
+function renderBanco(){
+  const D = window.DICIONARIO, ordem = {"DIMENSÃO":1, "FATO":2, "PONTE":3, "APOIO":4, "OPERAÇÃO":5, "VIEW":6};
+  const tipoDe = o => o.tipo === "view" ? "VIEW" : (o.descricao || "").split(" ")[0].replace("·", "").trim() || "OPERAÇÃO";
+  const objs = D.objetos.map(o => ({...o, k: tipoDe(o), cols: D.colunas.filter(c => c.objeto === o.nome)}))
+                        .sort((a, b) => (ordem[a.k] || 9) - (ordem[b.k] || 9) || a.nome.localeCompare(b.nome));
+  const cont = {}; objs.forEach(o => cont[o.k] = (cont[o.k] || 0) + 1);
+  $("#dbLegend").innerHTML = Object.keys(ordem).filter(k => cont[k]).map(k => `<span class="kind ${k}">${k} · ${cont[k]}</span>`).join("");
+  const desenha = q => {
+    q = (q || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    $("#dbList").innerHTML = objs.filter(o => !q || norm(o.nome + o.descricao).includes(q) || o.cols.some(c => norm(c.coluna + c.descricao).includes(q)))
+      .map(o => `<details class="tbcard" ${q ? "open" : ""}><summary><span class="kind ${o.k}">${o.k}</span><span class="nm">${esc(o.nome)}</span>
+        <span class="ds">${esc((o.descricao || "").replace(/^[A-ZÇÃÉÍ ]+ · /, ""))}</span><span class="rows">${o.linhas != null ? fmt(o.linhas) + " linhas" : "view"}</span></summary>
+        <div class="inner"><table><tr><th>Coluna</th><th>Tipo</th><th>Nulo?</th><th>Descrição</th></tr>${o.cols.map(c => `<tr style="${q && norm(c.coluna + c.descricao).includes(q) ? "background:rgba(242,181,68,.08)" : ""}">
+          <td class="mono">${esc(c.coluna)}${c.pk ? '<span class="k pk">PK</span>' : ""}${c.fk ? `<span class="k fk">FK → ${esc(c.fk)}</span>` : ""}</td>
+          <td class="mono" style="color:var(--text-2)">${esc(c.tipo)}</td><td>${c.nulo ? "sim" : "não"}</td><td>${esc(c.descricao || "—")}</td></tr>`).join("")}</table></div></details>`).join("")
+      || `<p style="color:var(--text-2)">Nada encontrado.</p>`;
+  };
+  $("#dbSearch").oninput = e => desenha(e.target.value); desenha("");
+}
+
+/* ───────── Glossário ───────── */
+const GLOSSARIO = [
+ ["Negócio","Proposição","Qualquer proposta apresentada na Câmara para virar lei ou norma. Aqui acompanhamos 5 tipos: PL, PLP, PEC, MPV e PDL."],
+ ["Negócio","PL · Projeto de Lei","Proposta de lei \"comum\" (ordinária). É o tipo mais frequente: <em>PL 6155/2026</em> cria a CIDE-Digital."],
+ ["Negócio","PLP · Projeto de Lei Complementar","Lei que detalha temas que a Constituição exige, como regras de impostos. Precisa de mais votos para passar."],
+ ["Negócio","PEC · Proposta de Emenda à Constituição","Muda a própria Constituição. É a mais difícil de aprovar e a de maior impacto, por isso vale mais pontos na relevância."],
+ ["Negócio","MPV · Medida Provisória","Norma editada pelo Presidente da República que já vale na hora e precisa ser confirmada pelo Congresso. Tem urgência por natureza."],
+ ["Negócio","PDL · Projeto de Decreto Legislativo","Ato do Congresso para assuntos específicos, como aprovar acordos internacionais ou renovar concessões de rádio e TV."],
+ ["Negócio","Ementa","O \"resumo oficial\" de uma proposição, em uma ou duas frases. É o texto que a nossa IA lê."],
+ ["Negócio","Regime de urgência","Atalho que faz a proposição pular etapas e ser votada mais rápido. Sinal de atenção para o cliente."],
+ ["Negócio","Plenário","A reunião de todos os deputados, onde as votações principais acontecem."],
+ ["Negócio","Votação nominal × simbólica","Na nominal, cada deputado registra seu voto no painel e sabemos quem votou o quê. Na simbólica, o presidente só verifica a maioria, sem lista."],
+ ["Negócio","Cota parlamentar (CEAP)","Verba mensal que cada deputado pode usar com passagens, combustível, escritório etc. Cada gasto é publicado com a nota fiscal."],
+ ["Negócio","Legislatura","O período de 4 anos de um mandato da Câmara. A atual é a 57ª (2023–2027)."],
+ ["Negócio","Relações Governamentais (RelGov)","Área das empresas que acompanha o que o governo e o Congresso decidem e que afeta o negócio. É o cliente da Bússola Pública."],
+ ["Negócio","Tema crítico","Tema que os clientes mais precisam acompanhar (Tributário, Tecnologia, Trabalho). Recebe resumo da IA e entra no alerta."],
+ ["Negócio","Relevância","Nota de 0 a 100 que ordena o que importa: tipo da norma + urgência + tema crítico + confiança da IA."],
+ ["Dados","API","Uma \"porta\" que um sistema abre para outros programas pegarem dados automaticamente. A Câmara oferece uma API gratuita."],
+ ["Dados","Endpoint","Um endereço específico da API, como <em>/proposicoes</em> ou <em>/deputados</em>. Cada um entrega um tipo de dado."],
+ ["Dados","JSON","Formato de texto que as APIs usam para enviar dados, organizado em pares \"nome: valor\"."],
+ ["Dados","Paginação","A API entrega no máximo 100 itens por vez, como páginas de um livro. O programa pede a página seguinte até acabar."],
+ ["Dados","Dado bruto","O dado exatamente como veio da fonte, antes de qualquer limpeza. Guardamos uma cópia para poder refazer o processo sem baixar de novo."],
+ ["Dados","ETL","Extrair, Transformar e Carregar: pegar o dado da fonte, limpar e organizar, e gravar no banco."],
+ ["Dados","Pipeline","A sequência automática de etapas que leva o dado da fonte até o resultado final, como uma linha de montagem."],
+ ["Dados","Pandas","Biblioteca do Python para manipular tabelas, como um Excel programável."],
+ ["Dados","Qualidade de dados","Regras que verificam se o dado faz sentido (data válida, valor positivo, sem duplicatas). Aqui contamos quantas linhas cada regra barrou."],
+ ["Dados","Deduplicação","Remover registros repetidos. A API, por exemplo, devolve o mesmo deputado várias vezes."],
+ ["Dados","Idempotente","Uma operação que pode ser repetida sem efeito colateral: rodar o pipeline duas vezes não duplica nada."],
+ ["Banco","Banco de dados","Lugar organizado onde os dados ficam guardados em tabelas, prontos para serem consultados."],
+ ["Banco","PostgreSQL","Um dos bancos de dados mais usados no mundo, gratuito e de código aberto."],
+ ["Banco","Supabase","Serviço que hospeda um PostgreSQL na nuvem, com painel web. Aqui ele é o nosso banco."],
+ ["Banco","Tabela fato","Tabela que registra acontecimentos (um voto, uma despesa, uma proposição). Guarda números e códigos."],
+ ["Banco","Tabela dimensão","Tabela de cadastro que dá contexto aos fatos (quem é o deputado, qual o partido, qual o tema)."],
+ ["Banco","Chave primária (PK)","O \"CPF\" de cada linha: um código único que a identifica."],
+ ["Banco","Chave estrangeira (FK)","Um campo que aponta para a chave primária de outra tabela, ligando as duas (o voto aponta para o deputado)."],
+ ["Banco","View","Uma consulta salva no banco que funciona como uma tabela pronta. O dashboard lê views."],
+ ["Banco","Upsert","\"Insere se não existe, atualiza se já existe.\" É o que torna a carga idempotente."],
+ ["Banco","RLS (Row Level Security)","Trava do banco que decide quem pode ver quais linhas. Aqui ela fecha todas as tabelas para o público."],
+ ["IA","IA generativa / LLM","Modelo de linguagem (como o GPT) que lê e escreve texto. Aqui ele resume proposições e desempata temas."],
+ ["IA","Embedding","A IA transforma um texto numa lista de 1.536 números que representam o seu significado. Textos parecidos viram números parecidos."],
+ ["IA","Similaridade de cosseno","Uma conta que mede o quanto dois embeddings \"apontam para o mesmo lado\". Quanto mais perto de 1, mais parecidos são os textos."],
+ ["IA","Margem","A diferença entre o tema mais parecido e o segundo. Margem pequena quer dizer que a IA ficou em dúvida."],
+ ["IA","Desempate híbrido","Quando a margem é pequena, um LLM escolhe entre os 3 temas mais próximos. É barato e só acontece onde há dúvida."],
+ ["IA","Prompt","A instrução escrita que enviamos ao LLM. Os nossos prompts estão na documentação."],
+ ["IA","Token","Pedaço de texto (mais ou menos 3/4 de uma palavra) que os modelos usam para medir e cobrar o uso."],
+ ["IA","pgvector","Extensão do PostgreSQL que guarda embeddings e faz buscas por significado."],
+ ["IA","Teatro de IA","Usar IA só para enfeitar, sem mudar o resultado. Aqui a IA define o que vai no e-mail e no alerta."],
+ ["Automação","n8n","Ferramenta visual de automação. Aqui ela agenda o pipeline às 6h e envia os e-mails."],
+ ["Automação","Workflow","Uma sequência de passos automáticos montada no n8n (ex.: disparar → esperar → consultar → enviar)."],
+ ["Automação","GitHub","Site que guarda o código e todo o seu histórico de mudanças."],
+ ["Automação","Commit","Um \"ponto de salvamento\" do código com a descrição do que mudou. O histórico conta a evolução do projeto."],
+ ["Automação","GitHub Actions","Computadores do GitHub que executam o nosso pipeline na nuvem, sem depender de um PC ligado."],
+ ["Automação","Cron / agendamento","Regra de horário para algo rodar sozinho (ex.: \"todo dia às 06:00\")."],
+ ["Automação","Secret / .env","Lugar protegido para senhas e chaves. Elas nunca entram no código público."],
+ ["Automação","Token de acesso","Uma \"chave\" com permissões limitadas. O do n8n só consegue disparar o pipeline, nada mais."],
+].map(([cat, termo, txt]) => ({cat, termo, txt}));
+function renderGlossario(){
+  const cats = ["Todos", ...new Set(GLOSSARIO.map(g => g.cat))]; let cat = "Todos";
+  $("#glCats").innerHTML = cats.map(c => `<button class="chip ${c === "Todos" ? "on" : ""}">${c}</button>`).join("");
+  const norm = s => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const desenha = () => { const q = norm($("#glSearch").value);
+    $("#glList").innerHTML = GLOSSARIO.filter(g => (cat === "Todos" || g.cat === cat) && (!q || norm(g.termo + g.txt).includes(q)))
+      .sort((a, b) => a.termo.localeCompare(b.termo, "pt-BR"))
+      .map(g => `<div class="term"><h4>${g.termo}<small>${g.cat}</small></h4><p>${g.txt}</p></div>`).join("") || `<p style="color:var(--text-2)">Nada encontrado.</p>`; };
+  $$("#glCats .chip").forEach(c => c.onclick = () => { cat = c.textContent; $$("#glCats .chip").forEach(x => x.classList.toggle("on", x === c)); desenha(); });
+  $("#glSearch").oninput = desenha; desenha();
+}
+
+/* ───────── TOC da documentação ───────── */
+const docPanel = $("#documentacao");
+docPanel.addEventListener("scroll", () => { let atual = "";
+  $$("#documentacao section[id]").forEach(s => { if (s.getBoundingClientRect().top < 160) atual = s.id; });
+  $$("#toc a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + atual)); });
+$$("#toc a").forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute("href")).scrollIntoView({behavior:"smooth"}); });
+
+/* ───────── Início ───────── */
+$("#btnRefresh").onclick = async () => { await carregar(); render(); animarBarras(); };
+(async () => {
+  await carregar(); render(); renderBanco(); renderGlossario();
+  const h = location.hash.slice(1); abrir(["apresentacao","dashboard","documentacao","banco","glossario"].includes(h) ? h : "apresentacao");
+})();
+</script>
+</body>
+</html>
