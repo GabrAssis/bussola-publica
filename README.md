@@ -9,6 +9,13 @@ Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenA
 **🌐 Portal do projeto: https://gabrassis.github.io/bussola-publica/**
 Apresentação executiva (6 slides), dashboard lendo o banco ao vivo, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
 
+> **Para quem vai avaliar, os atalhos:**
+> [apresentação executiva](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
+> [dashboard ao vivo](https://gabrassis.github.io/bussola-publica/#dashboard) ·
+> [como acessar o banco (somente leitura)](#-como-acessar-o-banco-somente-leitura) ·
+> [workflows do n8n](n8n/) e [prints da execução](#automação-rodando-n8n-14122026) ·
+> [diagrama, modelo, decisões e prompts](#2-a-solução)
+
 ---
 
 ## 1. O problema
@@ -84,22 +91,42 @@ O [dashboard do portal](https://gabrassis.github.io/bussola-publica/#dashboard) 
 
 ![Modelo das tabelas no portal](docs/img/banco-modelo.png)
 
-### 🔎 Consulte o banco você mesmo (somente leitura)
+### 🔎 Como acessar o banco (somente leitura)
+
+O banco é um PostgreSQL no Supabase. Há **duas formas de acessar**, as duas só de leitura: ninguém consegue alterar ou apagar dados por elas.
+
+**Forma 1: sem instalar nada (navegador).**
+Abra o **[dashboard ao vivo](https://gabrassis.github.io/bussola-publica/#dashboard)**. Ele consulta o banco na hora em que a página abre e mostra as proposições, os temas, as votações, as despesas e a saúde do pipeline.
+A aba **[Banco de dados](https://gabrassis.github.io/bussola-publica/#banco)** do mesmo portal lista todas as tabelas e colunas, com a quantidade de linhas de cada uma.
+
+**Forma 2: SQL direto nas tabelas (qualquer cliente Postgres: DBeaver, pgAdmin, psql, Metabase).**
+Crie uma conexão PostgreSQL com estes dados:
+
+| Campo | Valor |
+|---|---|
+| Host | `aws-2-us-east-1.pooler.supabase.com` |
+| Porta | `5432` |
+| Banco (database) | `postgres` |
+| Usuário | `leitor.ygmxadoicyedbgsxktod` |
+| Senha | `leitura-oioza7t46ph2` |
+| SSL | `require` |
+
+Ou, numa linha só (psql, Metabase, Python):
 
 ```
-postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.pooler.supabase.com:5432/postgres
+postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
-Funciona em qualquer cliente Postgres (DBeaver, psql, pgAdmin, Metabase). O usuário `leitor` **só tem permissão de SELECT**:
-não pode inserir, alterar, apagar nem criar objetos. A sessão é somente leitura, as consultas param em 15 segundos e há no máximo 5 conexões.
-Criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). Os dados são públicos, da API da Câmara.
 
-> **Por que uma conexão de leitura, e não o link do painel do Supabase?**
-> O plano gratuito do Supabase não tem convite "somente leitura" para o painel: todo membro convidado pode alterar e apagar tabelas.
-> Por isso o acesso para avaliação é feito em duas camadas, as duas sem risco de alteração:
-> 1. **Usuário `leitor` no próprio Postgres** (a linha acima): só `SELECT`, sessão somente leitura, com limite de tempo e de conexões. Dá para abrir em qualquer cliente SQL e consultar todas as tabelas.
-> 2. **[Dashboard público](https://gabrassis.github.io/bussola-publica/#dashboard)**: lê o banco ao vivo pela chave pública do Supabase, mas só as views `dash_*`. As tabelas ficam bloqueadas por RLS.
->
-> No dia da apresentação, o painel do Supabase (Table Editor e SQL Editor) é mostrado ao vivo pela conta do autor.
+No DBeaver: *Nova conexão → PostgreSQL*, preencha a tabela acima e clique em *Testar conexão*. As tabelas ficam em `postgres → Schemas → public`.
+
+O usuário `leitor` **só tem permissão de SELECT** em todas as tabelas e views: não pode inserir, alterar, apagar nem criar objetos.
+A sessão é somente leitura, cada consulta para em 15 segundos e há no máximo 5 conexões ao mesmo tempo.
+Ele é criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
+
+> **Por que não um link do painel do Supabase?** O plano gratuito do Supabase não tem convite "somente leitura" para o painel: quem é convidado pode alterar e apagar tabelas.
+> Por isso o acesso de avaliação é por essas duas formas, que não permitem alteração.
+
+Consultas para começar:
 
 ```sql
 select * from vw_top5_email;                                  -- o que vai no e-mail desta semana
