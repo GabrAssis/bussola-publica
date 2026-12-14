@@ -35,19 +35,21 @@ SQL_ALERTA = """select p.identificacao, t.nome as tema, round(p.relevancia) as r
        coalesce(p.resumo_executivo, p.ementa) as texto, p.situacao,
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from proposicoes p join temas t using (id_tema)
-where t.critico and p.atualizado_em >= now() - interval '1 day'
-  and p.data_apresentacao >= now() - interval '3 days'
+where t.critico
+  and p.criado_em >= now() - interval '20 hours'   -- entrou no banco nesta execução: cada proposição é avisada uma vez só
+  and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '3 days'
 order by p.relevancia desc limit 15;"""
 
 JS_ALERTA = r"""// Monta o HTML do alerta com as proposições de tema crítico que entraram desde ontem
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML
 const itens = $input.all().map(i => i.json).filter(r => r.identificacao);
 if (itens.length === 0) return [];           // nada crítico hoje → não envia e-mail
 const linhas = itens.map(r => `
   <tr><td style="padding:12px;border-bottom:1px solid #e2e8f0">
-    <div style="font-size:12px;color:#c53030;font-weight:bold">${r.tema.toUpperCase()} · relevância ${r.relevancia}</div>
-    <div style="font-size:16px;font-weight:bold;margin:4px 0"><a href="${r.link}">${r.identificacao}</a></div>
-    <div style="white-space:pre-line;font-size:14px">${r.texto}</div>
-    <div style="font-size:12px;color:#718096;margin-top:4px">Situação: ${r.situacao || 'não informada'}</div>
+    <div style="font-size:12px;color:#c53030;font-weight:bold">${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>
+    <div style="font-size:16px;font-weight:bold;margin:4px 0"><a href="${esc(r.link)}">${esc(r.identificacao)}</a></div>
+    <div style="white-space:pre-line;font-size:14px">${esc(r.texto)}</div>
+    <div style="font-size:12px;color:#718096;margin-top:4px">Situação: ${esc(r.situacao || 'não informada')}</div>
   </td></tr>`).join('');
 const html = `<div style="CSS">
   <h2 style="margin-bottom:0">🧭 Bússola Pública — Alerta de tema crítico</h2>
@@ -55,6 +57,12 @@ const html = `<div style="CSS">
   <table style="width:100%;border-collapse:collapse">${linhas}</table>
   <p style="font-size:12px;color:#a0aec0">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;
 return [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html } }];""".replace("CSS", CSS)
+
+# Status da execução DISPARADA AGORA (começou nos últimos 30 min). Sem execução recente → 'nao_iniciada',
+# para nunca aprovar o alerta olhando a execução de ontem.
+SQL_STATUS = """select coalesce((select status from pipeline_execucoes
+                 where iniciado_em >= now() - interval '30 minutes' order by id desc limit 1),
+                'nao_iniciada') as status;"""
 
 n_cron = node("Todo dia 06:00", "n8n-nodes-base.scheduleTrigger", [0, 300],
               {"rule": {"interval": [{"field": "days", "triggerAtHour": 6}]}}, 1.2)
@@ -70,7 +78,7 @@ n_dispara = node("Dispara pipeline (GitHub Actions)", "n8n-nodes-base.httpReques
 n_espera = node("Espera o pipeline (5 min)", "n8n-nodes-base.wait", [480, 300], {"amount": 5, "unit": "minutes"}, 1.1)
 n_status = node("Última execução do pipeline", "n8n-nodes-base.postgres", [720, 300], {
     "operation": "executeQuery",
-    "query": "select status, finalizado_em, linhas from pipeline_execucoes order by id desc limit 1;",
+    "query": SQL_STATUS,
     "options": {}}, 2.5, PG)
 n_ok = node("Pipeline OK?", "n8n-nodes-base.if", [960, 300], {
     "conditions": {"options": {"caseSensitive": True, "typeValidation": "loose"},
@@ -107,19 +115,20 @@ SQL_TOP5 = """select identificacao, tema, critico, round(relevancia) as relevanc
 from vw_top5_email;"""
 SQL_KPI = """select t.nome as tema, count(*) as qtd
 from proposicoes p join temas t using (id_tema)
-where p.data_apresentacao >= now() - interval '7 days'
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days'
 group by 1 order by 2 desc;"""
 JS_SEMANAL = r"""// Junta o top 5 com o volume por tema da semana num e-mail executivo
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML
 const top = $('Top 5 da semana').all().map(i => i.json);
 const kpi = $('Volume por tema').all().map(i => i.json);
 const total = kpi.reduce((s, r) => s + Number(r.qtd), 0);
 const cards = top.map((r, i) => `
   <tr><td style="padding:14px;border-bottom:1px solid #e2e8f0">
-    <div style="font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold">#${i + 1} · ${r.tema.toUpperCase()} · relevância ${r.relevancia}</div>
-    <div style="font-size:16px;font-weight:bold;margin:4px 0"><a href="${r.link}">${r.identificacao}</a></div>
-    <div style="white-space:pre-line;font-size:14px">${r.texto}</div>
+    <div style="font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>
+    <div style="font-size:16px;font-weight:bold;margin:4px 0"><a href="${esc(r.link)}">${esc(r.identificacao)}</a></div>
+    <div style="white-space:pre-line;font-size:14px">${esc(r.texto)}</div>
   </td></tr>`).join('');
-const barras = kpi.map(r => `<tr><td style="font-size:13px;padding:2px 8px 2px 0">${r.tema}</td>
+const barras = kpi.map(r => `<tr><td style="font-size:13px;padding:2px 8px 2px 0">${esc(r.tema)}</td>
   <td><div style="background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / kpi[0].qtd)}px"></div></td>
   <td style="font-size:13px;padding-left:6px">${r.qtd}</td></tr>`).join('');
 const html = `<div style="CSS">
@@ -127,7 +136,7 @@ const html = `<div style="CSS">
   <p style="color:#718096;margin-top:4px">${total} proposições normativas entraram na Câmara nos últimos 7 dias. Estas são as 5 mais relevantes.</p>
   <table style="width:100%;border-collapse:collapse">${cards}</table>
   <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>
-  <p style="font-size:12px;color:#a0aec0">Relevância = tipo da norma + urgência + tema crítico + confiança da IA · fonte: API de Dados Abertos da Câmara</p></div>`;
+  <p style="font-size:12px;color:#a0aec0">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;
 return [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];""".replace("CSS", CSS)
 
 s_cron = node("Segunda 08:00", "n8n-nodes-base.scheduleTrigger", [0, 300],

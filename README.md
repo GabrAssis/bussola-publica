@@ -112,8 +112,11 @@ postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.po
 
 No DBeaver: *Nova conexão → PostgreSQL*, preencha a tabela acima e clique em *Testar conexão*. As tabelas ficam em `postgres → Schemas → public`.
 
-O usuário `leitor` **só tem permissão de SELECT** em todas as tabelas e views: não pode inserir, alterar, apagar nem criar objetos.
-A sessão é somente leitura, cada consulta para em 15 segundos e há no máximo 5 conexões ao mesmo tempo.
+O usuário `leitor` **só tem permissão de SELECT** em todas as tabelas e views: não pode inserir, alterar nem apagar dados, nem criar tabelas no banco.
+A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 5 conexões ao mesmo tempo.
+Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
+tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Nenhum dos dois altera os dados do projeto; o limite de
+5 conexões segura abuso. É um risco aceito para um banco de dados públicos.
 Ele é criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
 
 > **Por que não um link do painel do Supabase?** O plano gratuito do Supabase não tem convite "somente leitura" para o painel: quem é convidado pode alterar e apagar tabelas.
@@ -217,13 +220,17 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~90% das proposições eram requerimentos e indicações, sem efeito regulatório. O filtro corta ruído e custo de IA |
 | **Votações só do Plenário** | É onde se decide. Das 322 votações em 30 dias, só ~11% são nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
 | **JSON bruto salvo antes do transform** | Se o transform quebra, reprocessamos com `pipeline.py --pular-extracao` sem chamar a API de novo |
-| **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias: nada duplica e a situação das proposições é atualizada |
+| **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
+| **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro (combinação verificada como única na API). As duplicatas foram apagadas e os 30 dias recarregados |
 | **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria. Documento com valor ≤ 0 continua rejeitado |
 | **Partido na data do voto** no fato `votos` | Para analisar "como o partido X votou", vale o partido no dia, não o atual |
 | **Embeddings para classificar** (e não pedir o tema ao LLM) | São consistentes (mesmo texto, mesmo tema), custam frações de centavo, a **margem** mede a dúvida e o vetor fica salvo no pgvector para busca semântica futura |
 | **Desempate híbrido por LLM** | O teste com 10 proposições mostrou acordos internacionais caindo em "Trabalho" com margem de 0,003. Quando a margem fica abaixo de 0,03, o LLM escolhe entre os **3 temas mais próximos**, sem poder inventar tema |
-| **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. Resumir homenagem a município seria "teatro de IA" |
-| **Relevância por regra transparente** | Tipo (PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10) + urgência (+20) + tema crítico (+25) + confiança da IA (até +15). O cliente entende por que algo está no topo |
+| **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. O ranking do top 20 é calculado **só dentro dos últimos 7 dias**. Resumir homenagem a município seria "teatro de IA" |
+| **Taxonomia versionada e reclassificação** | Mudou a descrição de um tema em `sql/02`? O embedding daquele tema é zerado, gerado de novo e **todas** as proposições são reclassificadas, reaproveitando os vetores do pgvector (sem novo custo de embedding). Também dá para forçar com `pipeline.py --reclassificar` |
+| **Alerta uma vez só** | O alerta usa `criado_em` (quando a proposição entrou no banco, que o upsert não altera), e o n8n só olha a execução disparada naquela manhã |
+| **Falha da API não some** | Chamadas que falham mesmo após novas tentativas vão para `dq_rejeicoes`. Acima de 5% em qualquer etapa, a execução para com status `erro` e o n8n manda o e-mail de falha |
+| **Relevância por regra transparente** | Tipo (PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10) + urgência (+20) + tema crítico (+25) + similaridade com o tema × 15 (na prática, 5 a 10 pontos). O cliente entende por que algo está no topo |
 | **n8n Cloud + GitHub Actions** | O n8n Cloud não executa Python; ele dispara o Actions via API às 06h, espera, confere o status no banco e envia os e-mails |
 | **RLS ligado em todas as tabelas** | O Supabase expõe o schema `public` via REST; sem policy, nada sai pela chave pública |
 
@@ -269,9 +276,10 @@ cp .env.example .env                                   # preencha DATABASE_URL e
 | `python pipeline.py --dias 7 --amostra 10` | Primeira execução: 7 dias de dados e IA em só 10 proposições (mede o custo) |
 | `python pipeline.py --dias 30` | Carga completa de 30 dias |
 | `python pipeline.py --pular-extracao` | Reprocessa o último JSON bruto sem chamar a API |
+| `python pipeline.py --reclassificar` | Reclassifica o tema de todas as proposições contra a taxonomia atual |
 | `jupyter notebook notebooks/` | Roda etapa por etapa, lendo as explicações |
 
-O banco nasce do repositório: o notebook 03 aplica `sql/*.sql`, e todos os scripts são idempotentes.
+O banco nasce do repositório: o `pipeline.py` aplica `sql/*.sql` antes de registrar a execução (por isso até a primeira fica em `pipeline_execucoes`), e todos os scripts são idempotentes.
 
 **Automação:** importe os dois JSON de [`n8n/`](n8n/) no n8n e crie três credenciais: Postgres (Supabase), Gmail e Header Auth `Authorization: Bearer <token GitHub com Actions: write>`.
 No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
@@ -284,7 +292,17 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 | `python scripts/gerar_n8n.py n8n` | Os 2 JSON de workflow do n8n, com credenciais e e-mail de exemplo |
 | `python scripts/exportar_portal.py` | Os dados do portal (`docs/data/`): cópia das views do dashboard e dicionário do banco |
 
-## 8. Próximos passos
+## 8. Limitações conhecidas
+
+- A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
+- A classificação não foi auditada manualmente em amostra grande. As de margem baixa (`tema_margem`) são o ponto de partida para revisão humana.
+- A execução diária reprocessa 3 dias: mudança de situação em proposição mais antiga só entra numa recarga maior.
+- **Votações × proposições:** a tabela `votacoes` guarda as votações do Plenário no período, mas a API não liga cada votação a uma proposição de forma simples. Por isso não há chave estrangeira entre as duas e o projeto não responde "como cada partido votou na proposição X".
+- As despesas seguem o mês de competência da cota, e não a data do documento.
+- O histórico do Git tem commits próximos no tempo: o projeto foi construído em sessões concentradas. Os commits não foram reescritos depois.
+- O diagrama da arquitetura está em **Mermaid** (renderiza no próprio GitHub e versiona como texto). Uma versão em Excalidraw foi testada e descartada por legibilidade.
+
+## 9. Próximos passos
 
 - **Mais fontes:** Senado Federal e Diário Oficial da União, para acompanhar a norma até virar lei.
 - **Perfil por cliente:** cada cliente escolhe seus temas críticos, e o alerta passa a ser personalizado.

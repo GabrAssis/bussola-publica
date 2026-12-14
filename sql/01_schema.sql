@@ -60,6 +60,13 @@ create table if not exists proposicoes (
     atualizado_em     timestamptz not null default now()
 );
 create index if not exists ix_prop_data on proposicoes (data_apresentacao);
+-- criado_em: quando a proposição ENTROU no banco (o upsert não mexe nela, ao contrário de atualizado_em).
+-- É o que o alerta do n8n usa, para cada proposição crítica ser avisada uma única vez.
+alter table proposicoes add column if not exists criado_em timestamptz;
+update proposicoes set criado_em = least(atualizado_em, data_apresentacao at time zone 'America/Sao_Paulo')
+where criado_em is null;
+alter table proposicoes alter column criado_em set default now();
+alter table proposicoes alter column criado_em set not null;
 create index if not exists ix_prop_tema on proposicoes (id_tema);
 
 create table if not exists proposicao_embeddings (

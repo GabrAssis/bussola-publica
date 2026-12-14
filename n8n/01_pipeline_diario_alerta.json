@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "e96c1533-6d78-4cfd-bffa-5c2459c8cc26",
+      "id": "edb312ab-16d8-4163-87a0-95ced410d7a0",
       "name": "Todo dia 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -41,7 +41,7 @@
         "jsonBody": "{\"ref\": \"main\", \"inputs\": {\"dias\": \"3\"}}",
         "options": {}
       },
-      "id": "671cab05-8846-4326-9094-4fb2b5ee8682",
+      "id": "d5ffb528-e054-4ba2-9a4a-0168837d4660",
       "name": "Dispara pipeline (GitHub Actions)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -61,7 +61,7 @@
         "amount": 5,
         "unit": "minutes"
       },
-      "id": "368b0620-5b41-4e93-926e-340b35ebe0dc",
+      "id": "f1fd8a51-96df-4707-b0f7-436645078648",
       "name": "Espera o pipeline (5 min)",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -73,10 +73,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select status, finalizado_em, linhas from pipeline_execucoes order by id desc limit 1;",
+        "query": "select coalesce((select status from pipeline_execucoes\n                 where iniciado_em >= now() - interval '30 minutes' order by id desc limit 1),\n                'nao_iniciada') as status;",
         "options": {}
       },
-      "id": "c0f85703-dbea-4f7e-92f5-c8253e25aaaf",
+      "id": "da9964fb-f5fd-4dd7-85ab-f09e951ddd03",
       "name": "Última execução do pipeline",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -112,7 +112,7 @@
         },
         "options": {}
       },
-      "id": "0e1ec5ff-89e4-4667-9216-e65b424c7cfc",
+      "id": "72635196-7daf-48d3-954e-ecbcdbc8b084",
       "name": "Pipeline OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -124,10 +124,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,\n       coalesce(p.resumo_executivo, p.ementa) as texto, p.situacao,\n       'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link\nfrom proposicoes p join temas t using (id_tema)\nwhere t.critico and p.atualizado_em >= now() - interval '1 day'\n  and p.data_apresentacao >= now() - interval '3 days'\norder by p.relevancia desc limit 15;",
+        "query": "select p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,\n       coalesce(p.resumo_executivo, p.ementa) as texto, p.situacao,\n       'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link\nfrom proposicoes p join temas t using (id_tema)\nwhere t.critico\n  and p.criado_em >= now() - interval '20 hours'   -- entrou no banco nesta execução: cada proposição é avisada uma vez só\n  and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '3 days'\norder by p.relevancia desc limit 15;",
         "options": {}
       },
-      "id": "5bef0c4f-5fee-4b87-813a-d776863fac33",
+      "id": "eb584ea4-b803-4a00-8843-c25d9b61cffd",
       "name": "Busca proposições críticas",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -144,9 +144,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Monta o HTML do alerta com as proposições de tema crítico que entraram desde ontem\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nif (itens.length === 0) return [];           // nada crítico hoje → não envia e-mail\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${r.tema.toUpperCase()} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${r.link}\">${r.identificacao}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${r.texto}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${r.situacao || 'não informada'}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html } }];"
+        "jsCode": "// Monta o HTML do alerta com as proposições de tema crítico que entraram desde ontem\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nif (itens.length === 0) return [];           // nada crítico hoje → não envia e-mail\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${esc(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${esc(r.situacao || 'não informada')}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html } }];"
       },
-      "id": "5d4352d0-2567-4d89-a85d-85a7c5deb4f4",
+      "id": "3a8bb413-6af1-409c-9c9b-880e2daa05e7",
       "name": "Monta e-mail de alerta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -164,7 +164,7 @@
           "appendAttribution": false
         }
       },
-      "id": "c82a525c-7826-45c3-8df8-e126f057f3ba",
+      "id": "363d51d3-884e-44f6-885a-e534b6199e28",
       "name": "Envia alerta",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -188,7 +188,7 @@
           "appendAttribution": false
         }
       },
-      "id": "419b2efa-1875-4384-8275-949944b3bc65",
+      "id": "6ae255cc-dc54-4d2b-95b8-718e5c7ac2a9",
       "name": "Avisa falha do pipeline",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

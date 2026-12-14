@@ -351,7 +351,7 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
   <div class="slide" data-slide>
     <div class="wrap">
       <div class="kicker reveal">Impacto e próximos passos</div>
-      <h2 class="title reveal d1">O alerta cai de <span class="grad">3 dias para 3 segundos.</span></h2>
+      <h2 class="title reveal d1">O alerta cai de <span class="grad">3 dias para a manhã seguinte.</span></h2>
       <div class="cards">
         <div class="card reveal d1"><div class="ic">🏛️</div><h4>Mais fontes</h4><p>Senado e Diário Oficial: acompanhar a norma até virar lei.</p></div>
         <div class="card reveal d2"><div class="ic">🎯</div><h4>Perfil por cliente</h4><p>Cada cliente escolhe seus temas críticos e recebe o seu alerta.</p></div>
@@ -379,7 +379,7 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
     <div class="grid2">
       <div class="box full">
         <h3>Proposições mais relevantes</h3>
-        <div class="sub">Tema e resumo gerados por IA. Relevância = tipo da norma + urgência + tema crítico + confiança da classificação.</div>
+        <div class="sub">Tema e resumo gerados por IA. Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema.</div>
         <div class="ctrl" id="topFilter"></div>
         <div class="props" id="topList"></div>
       </div>
@@ -501,7 +501,7 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
         <ul>
           <li><code>pd.json_normalize</code> transforma o JSON aninhado em tabela, com colunas garantidas mesmo em dia sem sessão (lista vazia).</li>
           <li>Validações com contagem de rejeições (ver seção de qualidade).</li>
-          <li><b>Upsert idempotente</b> (<code>INSERT … ON CONFLICT DO UPDATE</code>): rodar de novo não duplica nada e atualiza a situação das proposições. A ordem respeita as chaves: dimensões antes dos fatos.</li>
+          <li><b>Upsert idempotente</b> (<code>INSERT … ON CONFLICT DO UPDATE</code>) sobre chaves estáveis: rodar de novo não duplica e atualiza a situação das proposições. A ordem respeita as chaves: dimensões antes dos fatos.</li>
           <li>O schema nasce do repositório: os scripts <code>sql/0*.sql</code> são aplicados a cada execução e todos são idempotentes.</li>
         </ul>
         <h3>4 · Camada de IA <small class="mono">04_camada_ia.ipynb</small></h3>
@@ -547,7 +547,7 @@ Responda APENAS com o nome exato de uma das opções.</pre>
           <tr><td>Tipo: PEC · MPV · PLP · PL · PDL</td><td class="num">40 · 35 · 30 · 20 · 10</td></tr>
           <tr><td>Regime de urgência</td><td class="num">+20</td></tr>
           <tr><td>Tema crítico (Tributário, Tecnologia, Trabalho)</td><td class="num">+25</td></tr>
-          <tr><td>Confiança da classificação (similaridade × 15)</td><td class="num">até +15</td></tr>
+          <tr><td>Similaridade com o tema (0 a 1) × 15</td><td class="num">5 a 10, na prática</td></tr>
         </table>
         <h3>B · Resumo executivo</h3>
         <p><code>gpt-4o-mini</code>, <code>temperature=0.2</code>, <code>max_tokens=220</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
@@ -592,7 +592,8 @@ Ementa: {ementa}</pre>
           <li><b>Nenhuma chave no código.</b> Localmente, as chaves ficam no <code>.env</code> (ignorado pelo <code>.gitignore</code>); no Actions, em <i>Secrets</i>; no n8n, em <i>Credentials</i>. O histórico do Git foi varrido antes do primeiro push.</li>
           <li><b>RLS ligado em todas as tabelas.</b> O Supabase expõe o schema <code>public</code> pela API REST. Sem policy, a chave pública não lê nenhuma tabela.</li>
           <li><b>Chave pública só lê views agregadas</b> <code>dash_*</code>, com dados que já são públicos na API da Câmara. É assim que este dashboard funciona sem servidor.</li>
-          <li><b>Usuário <code>leitor</code></b> para avaliadores: só <code>SELECT</code>, sessão somente leitura, limite de 15 s por consulta e 5 conexões.</li>
+          <li><b>Usuário <code>leitor</code></b> para avaliadores: só <code>SELECT</code>, sessão que começa somente leitura, limite padrão de 15 s por consulta e 5 conexões. Ele pode criar tabelas temporárias da própria sessão (somem ao desconectar), mas nunca alterar os dados.</li>
+          <li><b>Chave pública fechada em duas camadas:</b> <code>anon</code> perde todo privilégio em tabelas e views (inclusive os padrões do Supabase para objetos novos) e só recebe leitura nas <code>dash_*</code>. E o RLS bloqueia, caso um GRANT volte por engano.</li>
           <li><b>Token do GitHub com escopo mínimo:</b> dispara o pipeline e não consegue alterar o código (testado: HTTP 403).</li>
           <li><b>Limite de gasto</b> configurado na OpenAI, caso a chave vaze.</li>
         </ul>
@@ -606,7 +607,9 @@ Ementa: {ementa}</pre>
           <tr><td>Só votações do Plenário</td><td>É onde se decide. Votações de comissão são numerosas e quase nunca nominais.</td></tr>
           <tr><td>Partido na data do voto em <code>votos</code></td><td>Para "como o partido votou", vale o partido no dia, não o atual. A dimensão guarda o atual.</td></tr>
           <tr><td>Dimensão com a legislatura inteira</td><td>Licenciados e suplentes votam e gastam; sem eles, voto e despesa ficariam órfãos.</td></tr>
-          <tr><td>Hash determinístico em <code>despesas</code></td><td>A API não tem id único. O hash garante que recarregar não duplique.</td></tr>
+          <tr><td>Chave natural estável em <code>despesas</code></td><td>A API não tem id de despesa. A auditoria achou 1.074 despesas gravadas duas vezes: o hash antigo incluía o valor e colunas cujo tipo mudava entre cargas. Agora o hash usa só deputado + documento + parcela, normalizados; as duplicatas foram apagadas e os 30 dias recarregados.</td></tr>
+          <tr><td>Alerta uma vez só</td><td>O alerta usa <code>criado_em</code> (entrada no banco, que o upsert não muda), e o n8n confere só a execução disparada naquela manhã.</td></tr>
+          <tr><td>Falha da API não some</td><td>Falhas vão para <code>dq_rejeicoes</code>; acima de 5% numa etapa, a execução para como <code>erro</code> e o n8n avisa.</td></tr>
           <tr><td>Embeddings em vez de perguntar o tema ao LLM</td><td>São consistentes, baratos, medem a dúvida (margem) e o vetor reaproveitável fica no pgvector.</td></tr>
           <tr><td>LLM só no empate e no resumo do que importa</td><td>Custo e valor: a IA aparece onde muda a saída (e-mail, alerta).</td></tr>
           <tr><td>Notebooks como código de produção</td><td>O código é explicado bloco a bloco, e o mesmo arquivo roda no Actions (sem duplicar em .py).</td></tr>
@@ -637,6 +640,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <li>A IA lê a <b>ementa</b>, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.</li>
           <li>A classificação não foi auditada manualmente em amostra grande. As de margem baixa são o ponto de partida para revisão humana.</li>
           <li>A execução diária reprocessa 3 dias: mudanças de situação em proposições mais antigas só entram numa recarga maior.</li>
+          <li>A API não liga cada votação do Plenário a uma proposição de forma simples. Por isso <code>votacoes</code> não tem chave para <code>proposicoes</code>.</li>
           <li>As despesas seguem o mês de competência da cota, e não a data do documento.</li>
         </ul>
       </section>
@@ -875,8 +879,8 @@ function render(){
   // custos
   const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", resumo_executivo:"Resumo executivo (LLM)"};
   const cs = DATA.dash_custos;
-  tabela($("#tblCustos"), [{t:"Etapa", f:x => nomes[x.etapa] || esc(x.etapa)}, {t:"Modelo", f:x => `<span class="mono">${esc(x.modelo)}</span>`}, {t:"Itens", num:1, f:x => fmt(x.itens)}, {t:"US$", num:1, f:x => fmt(x.custo_usd, 4)}],
-    [...cs, {etapa:"<b>Total</b>", modelo:"", itens: cs.reduce((s, x) => s + +x.itens, 0), custo_usd: cs.reduce((s, x) => s + +x.custo_usd, 0)}]);
+  tabela($("#tblCustos"), [{t:"Etapa", f:x => x.total ? "<b>Total</b>" : (nomes[x.etapa] || esc(x.etapa))}, {t:"Modelo", f:x => `<span class="mono">${esc(x.modelo)}</span>`}, {t:"Itens", num:1, f:x => fmt(x.itens)}, {t:"US$", num:1, f:x => fmt(x.custo_usd, 4)}],
+    [...cs, {total:true, etapa:"", modelo:"", itens: cs.reduce((s, x) => s + +x.itens, 0), custo_usd: cs.reduce((s, x) => s + +x.custo_usd, 0)}]);
 
   $("#dashFoot").textContent = "Fonte: API de Dados Abertos da Câmara dos Deputados · processado pelo pipeline Bússola Pública";
 
@@ -925,7 +929,7 @@ const GLOSSARIO = [
  ["Negócio","Legislatura","O período de 4 anos de um mandato da Câmara. A atual é a 57ª (2023–2027)."],
  ["Negócio","Relações Governamentais (RelGov)","Área das empresas que acompanha o que o governo e o Congresso decidem e que afeta o negócio. É o cliente da Bússola Pública."],
  ["Negócio","Tema crítico","Tema que os clientes mais precisam acompanhar (Tributário, Tecnologia, Trabalho). Recebe resumo da IA e entra no alerta."],
- ["Negócio","Relevância","Nota de 0 a 100 que ordena o que importa: tipo da norma + urgência + tema crítico + confiança da IA."],
+ ["Negócio","Relevância","Nota de 0 a 100 que ordena o que importa: tipo da norma + urgência + tema crítico + similaridade com o tema."],
  ["Dados","API","Uma \"porta\" que um sistema abre para outros programas pegarem dados automaticamente. A Câmara oferece uma API gratuita."],
  ["Dados","Endpoint","Um endereço específico da API, como <em>/proposicoes</em> ou <em>/deputados</em>. Cada um entrega um tipo de dado."],
  ["Dados","JSON","Formato de texto que as APIs usam para enviar dados, organizado em pares \"nome: valor\"."],

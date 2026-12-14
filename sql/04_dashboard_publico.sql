@@ -1,6 +1,10 @@
 -- Views AGREGADAS para o dashboard público (docs/index.html via GitHub Pages).
 -- Sem security_invoker: executam com o dono (postgres) e por isso leem as tabelas apesar do RLS.
--- A chave pública (anon) recebe SELECT SOMENTE nestas views; as tabelas continuam fechadas.
+-- Permissões da chave pública (anon), em duas camadas:
+--   1) GRANT: no fim deste script, anon e authenticated perdem TODO privilégio nas tabelas e views do schema
+--      (inclusive os padrões que o Supabase concede a objetos novos) e recebem SELECT SOMENTE nas views dash_*;
+--   2) RLS: ligado em todas as tabelas, sem policy para anon. Mesmo que um GRANT volte por engano, nada é lido.
+-- Datas de apresentação são "timestamp sem fuso" no horário de Brasília: comparamos com now() convertido.
 -- Nenhuma view expõe custo de chave, e-mail ou dado que não seja público na API da Câmara.
 
 create or replace view dash_resumo as
@@ -20,7 +24,7 @@ select
 
 create or replace view dash_temas as
 select t.nome as tema, t.critico, count(*) as qtd,
-       sum((p.data_apresentacao >= now() - interval '7 days')::int) as qtd_7d,
+       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days')::int) as qtd_7d,
        round(avg(p.tema_similaridade), 3) as similaridade_media,
        sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
 from proposicoes p join temas t using (id_tema)
@@ -66,13 +70,19 @@ create or replace view dash_custos as
 select etapa, modelo, sum(itens) as itens, round(sum(custo_usd), 5) as custo_usd
 from ia_custos group by 1, 2;
 
+-- Camada 1: fecha tudo para anon/authenticated (tabelas, views vw_* e objetos criados no futuro)
+revoke all on all tables in schema public from anon, authenticated;
+revoke all on all sequences in schema public from anon, authenticated;
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+
+-- ...e abre só a leitura das views agregadas do dashboard
 do $$
 declare v text;
 begin
   foreach v in array array['dash_resumo','dash_temas','dash_tema_semana','dash_top','dash_partidos',
                            'dash_deputados','dash_despesas','dash_execucoes','dash_custos']
   loop
-    execute format('revoke all on %I from anon, authenticated', v);
     execute format('grant select on %I to anon', v);
     if exists (select 1 from pg_roles where rolname = 'leitor') then
       execute format('grant select on %I to leitor', v);

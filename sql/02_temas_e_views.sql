@@ -16,7 +16,9 @@ insert into temas (nome, descricao, critico) values
  ('Relações Exteriores e Acordos', 'Aprova o texto de acordo, tratado, convenção ou protocolo internacional entre a República Federativa do Brasil e outro país ou organismo internacional; cooperação internacional, diplomacia, comércio bilateral, defesa nacional', false),
  ('Radiodifusão (outorgas de rádio e TV)', 'Aprova o ato que outorga, renova ou transfere concessão, permissão ou autorização para explorar serviço de radiodifusão sonora, rádio comunitária, rádio FM ou televisão em município', false),
  ('Homenagens e Datas Comemorativas', 'Concede título de capital nacional a município, institui dia nacional, semana ou data comemorativa, inscreve nome no Livro dos Heróis e Heroínas da Pátria, denomina rodovia, viaduto ou bem público, declara patrono ou patrimônio cultural imaterial', false)
-on conflict (nome) do update set descricao = excluded.descricao, critico = excluded.critico;
+on conflict (nome) do update set descricao = excluded.descricao, critico = excluded.critico,
+    -- descrição mudou → o embedding antigo do tema não vale mais: zera, e o notebook 04 gera de novo e reclassifica tudo
+    embedding = case when temas.descricao is distinct from excluded.descricao then null else temas.embedding end;
 
 -- ───────────── Views de negócio (o "relatório de R$ 15 mil", agora uma query) ─────────────
 
@@ -27,7 +29,7 @@ select p.identificacao, p.data_apresentacao::date as data, t.nome as tema, t.cri
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from proposicoes p
 left join temas t on t.id_tema = p.id_tema
-where p.data_apresentacao >= now() - interval '7 days'
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days'   -- coluna sem fuso: compara no horário de Brasília
 order by p.relevancia desc nulls last;
 
 -- Indicador: quantas proposições por tema entram por semana

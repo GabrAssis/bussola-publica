@@ -4,6 +4,8 @@
     python pipeline.py --dias 3        # execução diária incremental
     python pipeline.py --amostra 10    # IA só para 10 proposições (medir custo)
     python pipeline.py --pular-extracao  # reprocessa o último JSON bruto sem chamar a API
+    python pipeline.py --reclassificar   # reclassifica o tema de todas as proposições (reusa os embeddings)
+    python pipeline.py --se-nao-rodou-hoje  # usado pelo cron de segurança: não roda se o n8n já rodou hoje
 
 Cada execução é registrada na tabela pipeline_execucoes (rodando → sucesso | erro) e os
 notebooks executados (com as saídas) ficam em execucoes/<id>/ para auditoria.
@@ -24,6 +26,7 @@ from sqlalchemy import create_engine, text
 ROOT = Path(__file__).resolve().parent
 NOTEBOOKS = ROOT / "notebooks"
 ETAPAS = ["02_extracao.ipynb", "03_transformacao_carga.ipynb", "04_camada_ia.ipynb"]
+SQL_DIR = ROOT / "sql"
 
 
 def engine():
@@ -33,9 +36,19 @@ def engine():
 
 def executar(nome: str, saida: Path) -> None:
     nb = nbformat.read(NOTEBOOKS / nome, as_version=4)
-    NotebookClient(nb, timeout=1800, kernel_name="python3",
-                   resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
-    nbformat.write(nb, saida / nome)
+    try:
+        NotebookClient(nb, timeout=1800, kernel_name="python3",
+                       resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
+    finally:
+        nbformat.write(nb, saida / nome)   # grava mesmo se falhar: o notebook com o erro é a evidência
+
+
+def aplicar_schema(eng) -> None:
+    """Cria/atualiza o schema ANTES de registrar a execução: assim até a 1ª execução fica em pipeline_execucoes."""
+    with eng.begin() as con:
+        driver = con.connection.driver_connection
+        for arq in sorted(SQL_DIR.glob("0*.sql")):
+            driver.execute(arq.read_text(encoding="utf-8"))
 
 
 def main() -> int:
@@ -44,19 +57,28 @@ def main() -> int:
     ap.add_argument("--dias", type=int)
     ap.add_argument("--amostra", type=int)
     ap.add_argument("--pular-extracao", action="store_true")
+    ap.add_argument("--reclassificar", action="store_true")
+    ap.add_argument("--se-nao-rodou-hoje", action="store_true")
     a = ap.parse_args()
+    if a.reclassificar:
+        os.environ["RECLASSIFICAR"] = "1"
     if a.dias:
         os.environ["DIAS"] = str(a.dias)
     if a.amostra:
         os.environ["AMOSTRA"] = str(a.amostra)
 
     eng = engine()
-    with eng.begin() as con:   # a tabela pode não existir na 1ª execução: o notebook 03 cria
-        existe = con.execute(text("select to_regclass('public.pipeline_execucoes') is not null")).scalar()
-        exec_id = con.execute(text("insert into pipeline_execucoes default values returning id")).scalar() if existe else None
-    if exec_id:
-        os.environ["EXEC_ID"] = str(exec_id)
-    saida = ROOT / "execucoes" / str(exec_id or "primeira")
+    aplicar_schema(eng)
+    with eng.begin() as con:
+        if a.se_nao_rodou_hoje:
+            ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where status = 'sucesso'
+                and (iniciado_em at time zone 'America/Sao_Paulo')::date = (now() at time zone 'America/Sao_Paulo')::date""")).scalar()
+            if ja_rodou:
+                print("O pipeline já rodou com sucesso hoje (disparado pelo n8n). Nada a fazer.")
+                return 0
+        exec_id = con.execute(text("insert into pipeline_execucoes default values returning id")).scalar()
+    os.environ["EXEC_ID"] = str(exec_id)
+    saida = ROOT / "execucoes" / str(exec_id)
     saida.mkdir(parents=True, exist_ok=True)
 
     etapas = ETAPAS[1:] if a.pular_extracao else ETAPAS
@@ -70,10 +92,9 @@ def main() -> int:
         status, erro = "erro", f"{type(exc).__name__}: {str(exc)[-1500:]}"
         traceback.print_exc()
 
-    if exec_id:
-        with eng.begin() as con:
-            con.execute(text("update pipeline_execucoes set status = :s, erro = :e, finalizado_em = now() where id = :i"),
-                        {"s": status, "e": erro, "i": exec_id})
+    with eng.begin() as con:
+        con.execute(text("update pipeline_execucoes set status = :s, erro = :e, finalizado_em = now() where id = :i"),
+                    {"s": status, "e": erro, "i": exec_id})
     print(f"Pipeline {status} (execução {exec_id})")
     return 0 if status == "sucesso" else 1
 

@@ -73,6 +73,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-4o-mini")
 AMOSTRA = int(os.getenv("AMOSTRA")) if os.getenv("AMOSTRA") else None
+RECLASSIFICAR = os.getenv("RECLASSIFICAR") == "1"   # refaz o tema de todas as proposições (sem novo custo de embedding)
 
 # Id da execução do pipeline (preenchido pelo pipeline.py; vazio quando rodamos o notebook na mão)
 EXEC_ID = int(os.getenv("EXEC_ID")) if os.getenv("EXEC_ID") else None
@@ -280,6 +281,9 @@ def salvar(nome, dados):
     log.info(f"Salvo {nome}.json ({len(dados)} registros)")
 
 
+FALHAS = {}          # por etapa: quantas chamadas falharam mesmo depois das novas tentativas
+
+
 def em_paralelo(func, itens, descricao, workers=6):
     resultado, falhas = {}, []
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -292,6 +296,7 @@ def em_paralelo(func, itens, descricao, workers=6):
                 falhas.append(item)
                 log.error(f"{descricao}: falhou para {item}: {exc}")
     log.info(f"{descricao}: {len(resultado)} ok, {len(falhas)} falhas")
+    FALHAS[descricao] = {"falhas": len(falhas), "total": len(itens), "exemplos": [str(i) for i in falhas[:20]]}
     return resultado
 
 
@@ -363,6 +368,20 @@ despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"a
 linhas = [{**registro, "idDeputado": tarefa[0]} for tarefa, regs in despesas.items() for registro in regs]
 salvar("despesas", linhas)
 '''),
+("md", '''
+## Falhas da API: registradas e com limite
+Uma chamada que falha mesmo depois das novas tentativas **não pode sumir em silêncio**: o resultado ficaria incompleto
+e a execução apareceria como "sucesso". Por isso as falhas vão para `_falhas.json` (o notebook 03 as grava em `dq_rejeicoes`)
+e, se passarem de **5% das chamadas de qualquer etapa**, a extração para com erro e a execução fica registrada como `erro`.
+'''),
+("code", '''
+salvar("_falhas", FALHAS)
+LIMITE_FALHAS = 0.05
+graves = {etapa: f for etapa, f in FALHAS.items() if f["total"] and f["falhas"] / f["total"] > LIMITE_FALHAS}
+if graves:
+    raise RuntimeError(f"Extração incompleta: mais de 5% de falhas em {list(graves)}. A carga foi interrompida.")
+print("Falhas por etapa:", {etapa: f["falhas"] for etapa, f in FALHAS.items()})
+'''),
 ("code", '''
 # Resumo do que foi salvo nesta execução
 for arq in sorted(PASTA.glob("*.json")):
@@ -414,6 +433,9 @@ na lista `REJEICOES`. É o mesmo raciocínio de `df[df["valor"] < 0]`, só que r
 '''),
 ("code", '''
 REJEICOES = []
+for etapa, f in (ler("_falhas") or {}).items():            # falhas da API registradas pelo notebook 02
+    if f["falhas"]:
+        REJEICOES.append({"tabela": "extracao", "regra": f"falha na API: {etapa}", "qtd": f["falhas"]})
 
 
 def rejeitar(tabela, regra, mascara, df):
@@ -576,8 +598,11 @@ Investigando (comparando com meses de 2025), descobrimos que a API publica `valo
 - **`valor_documento <= 0` → rejeitado** (documento fiscal sem valor é inconsistente).
 - **`valor_liquido` = valor absoluto** (sempre positivo, com `CHECK` no banco); o valor original fica em `valor_liquido_api` para auditoria.
 - **Liquido maior que o documento → rejeitado** (não dá para reembolsar mais do que a nota).
-- A API não tem id único de despesa → criamos um **hash MD5 determinístico** de deputado + documento + parcela + valor.
-  Determinístico = a mesma despesa gera sempre o mesmo id, então recarregar não duplica.
+- A API não tem um campo "id da despesa" → criamos um **hash MD5 da chave natural**: deputado + código do documento + parcela
+  (verificado: essa combinação é única nos dados da API). Valores ficam **fora** da chave, e cada parte é normalizada para texto
+  de inteiro antes do hash, para que o mesmo documento gere sempre o mesmo id, em qualquer carga.
+  *Achado da auditoria:* a primeira versão montava a chave com o valor e convertia colunas cujo tipo muda de um lote
+  para outro (`1` em uma carga, `1.0` em outra). O mesmo documento ganhava ids diferentes e 1.074 despesas foram gravadas duas vezes.
 '''),
 ("code", '''
 despesas = normalizar(ler("despesas"), ["idDeputado", "tipoDespesa", "dataDocumento", "valorDocumento", "valorLiquido",
@@ -598,8 +623,14 @@ despesas = rejeitar("despesas", "valor_liquido maior que o documento",
                     despesas["valor_liquido"] > despesas["valor_documento"] + 0.01, despesas)
 despesas = datas_validas("despesas", despesas, "data_documento")
 
-partes = ["id_deputado", "codDocumento", "numDocumento", "parcela", "valor_liquido", "tipo_despesa"]
-chave = despesas[partes].astype("string").fillna("").agg("|".join, axis=1)
+def como_inteiro(serie):
+    """Normaliza para texto de inteiro ("1", nunca "1.0"), seja qual for o tipo que a coluna tiver neste lote."""
+    numero = pd.to_numeric(serie, errors="coerce").astype("Int64").astype("string")
+    return numero.fillna(serie.astype("string").str.strip()).fillna("")
+
+
+chave = (como_inteiro(despesas["id_deputado"]) + "|" + como_inteiro(despesas["codDocumento"])
+         + "|" + como_inteiro(despesas["parcela"]))
 despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
 despesas = deduplicar("despesas", despesas, ["id_despesa"])
 despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
@@ -766,6 +797,10 @@ if not faltando.empty:
             con.execute(text("update temas set embedding = cast(:v as vector) where id_tema = :i"),
                         {"v": vetor_sql(v), "i": int(id_tema)})
     registrar_custo("embedding_temas", EMBEDDING_MODEL, len(faltando), tok)
+    # a taxonomia mudou: as proposições já classificadas precisam ser reavaliadas contra os temas novos
+    if pd.read_sql("select count(*) as n from proposicoes where id_tema is not null", eng)["n"][0] > 0:
+        RECLASSIFICAR = True
+        print("Taxonomia alterada → todas as proposições serão reclassificadas")
 
 temas = pd.read_sql("select id_tema, nome, critico, embedding::text as emb from temas order by id_tema", eng)
 M = np.stack(temas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))    # matriz 12 × 1536
@@ -773,7 +808,11 @@ temas[["id_tema", "nome", "critico"]]
 '''),
 ("md", '''
 ## 3. Embeddings das proposições (incremental)
-Só processa proposições **que ainda não têm embedding** (`LEFT JOIN ... IS NULL`). Na execução diária isso é só o que entrou de novo.
+Só gera embedding para proposições **que ainda não têm** (`LEFT JOIN ... IS NULL`). Na execução diária isso é só o que entrou de novo.
+
+**Reclassificação reproduzível:** quando a taxonomia muda (descrição de um tema alterada em `sql/02`, o que zera o embedding
+daquele tema) ou quando se roda `python pipeline.py --reclassificar`, todas as proposições são reavaliadas contra os temas atuais,
+**reaproveitando os embeddings já guardados no pgvector** (sem custo novo de embedding; só os desempates por LLM são pagos).
 '''),
 ("code", '''
 sql = """select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords
@@ -784,10 +823,22 @@ if AMOSTRA:
 novas = pd.read_sql(sql, eng)
 print(len(novas), "proposições para classificar")
 
+P = np.empty((0, M.shape[1]), dtype=np.float32)
 if len(novas):
     textos = (novas["ementa"] + " " + novas["keywords"]).str.strip().tolist()
     P, tok = gerar_embeddings(textos)
+    P = np.asarray(P, dtype=np.float32)
     registrar_custo("embedding_proposicoes", EMBEDDING_MODEL, len(novas), tok)
+
+if RECLASSIFICAR:
+    antigas = pd.read_sql("""select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords, e.embedding::text as emb
+                             from proposicoes p join proposicao_embeddings e using (id_proposicao)""", eng)
+    antigas = antigas[~antigas["id_proposicao"].isin(novas["id_proposicao"])]
+    if len(antigas):
+        P_antigas = np.stack(antigas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))
+        novas = pd.concat([novas, antigas.drop(columns="emb")], ignore_index=True)
+        P = np.vstack([P, P_antigas])
+    print(len(antigas), "proposições já classificadas entram na reclassificação")
 '''),
 ("md", '''
 ## 4. Similaridade de cosseno → tema
@@ -872,7 +923,7 @@ Para o e-mail escolher "as 5 mais relevantes" precisamos de um critério **expli
 | Tipo: PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10 | peso normativo |
 | Regime de **urgência** | +20 |
 | Tema **crítico** para os clientes (Tributário, Tecnologia, Trabalho) | +25 |
-| Confiança da classificação (similaridade × 15) | até +15 |
+| Similaridade de cosseno com o tema (0 a 1) × 15 | na prática, de 5 a 10 pontos |
 '''),
 ("code", '''
 with eng.begin() as con:
@@ -907,14 +958,14 @@ Ementa: {ementa}"""
 '''),
 ("code", '''
 alvo = pd.read_sql(text("""
-    with base as (
-        select p.*, t.nome as tema, t.critico,
-               row_number() over (order by p.relevancia desc nulls last) as posicao
-        from proposicoes p join temas t using (id_tema))
-    select id_proposicao, identificacao, tema, situacao, regime, ementa from base
-    where resumo_executivo is null
-      and (critico or (posicao <= 20 and data_apresentacao >= now() - interval '7 days'))
-    order by relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 150})
+    with semana as (          -- posição no ranking calculada SÓ entre as proposições dos últimos 7 dias
+        select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
+        from proposicoes
+        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days')
+    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa
+    from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
+    where p.resumo_executivo is null and (t.critico or s.posicao <= 20)
+    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 150})
 print(len(alvo), "proposições vão receber resumo")
 
 tokens_in = tokens_out = 0

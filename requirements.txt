@@ -5,7 +5,7 @@ SQLAlchemy==2.1.10
 psycopg[binary]==3.3.10
 python-dotenv==1.2.4
 openai==3.69.0
-matplotlib
+matplotlib==3.11.2
 nbformat==5.11.1
 nbclient==0.11.0
 ipykernel==7.4.0
