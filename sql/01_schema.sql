@@ -1,0 +1,164 @@
+-- Bússola Pública — modelo dimensional simples (estrela)
+-- Dimensões: partidos, deputados, temas
+-- Fatos: proposicoes, votacoes (+ votos), despesas
+-- Ponte: proposicao_autores (N:N proposição × autor)
+-- Operação: pipeline_execucoes, dq_rejeicoes, ia_custos
+
+create extension if not exists vector;
+
+-- ───────────── Dimensões ─────────────
+create table if not exists partidos (
+    id_partido   integer primary key,
+    sigla        text not null unique,
+    nome         text not null,
+    atualizado_em timestamptz not null default now()
+);
+
+create table if not exists deputados (
+    id_deputado    integer primary key,
+    nome           text not null,
+    sigla_partido  text,
+    id_partido     integer references partidos (id_partido),
+    sigla_uf       char(2),
+    id_legislatura integer,
+    url_foto       text,
+    email          text,
+    atualizado_em  timestamptz not null default now()
+);
+
+create table if not exists temas (
+    id_tema    serial primary key,
+    nome       text not null unique,
+    descricao  text not null,          -- texto que vira embedding (mais rico que o nome)
+    critico    boolean not null default false,
+    embedding  vector(1536)
+);
+
+-- ───────────── Fatos ─────────────
+create table if not exists proposicoes (
+    id_proposicao     bigint primary key,
+    sigla_tipo        text not null,
+    numero            integer not null,
+    ano               integer not null,
+    identificacao     text generated always as (sigla_tipo || ' ' || numero || '/' || ano) stored,
+    ementa            text not null,
+    data_apresentacao timestamp not null,
+    situacao          text,
+    orgao_atual       text,
+    regime            text,
+    apreciacao        text,
+    ultimo_despacho   text,
+    url_inteiro_teor  text,
+    keywords          text,
+    -- camada de IA
+    id_tema           integer references temas (id_tema),
+    tema_similaridade numeric(5,4),
+    tema_margem       numeric(5,4),     -- distância para o 2º tema: baixa = classificação ambígua
+    resumo_executivo  text,
+    relevancia        numeric(6,2),
+    atualizado_em     timestamptz not null default now()
+);
+create index if not exists ix_prop_data on proposicoes (data_apresentacao);
+create index if not exists ix_prop_tema on proposicoes (id_tema);
+
+create table if not exists proposicao_embeddings (
+    id_proposicao bigint primary key references proposicoes (id_proposicao) on delete cascade,
+    modelo        text not null,
+    embedding     vector(1536) not null,
+    gerado_em     timestamptz not null default now()
+);
+
+create table if not exists proposicao_autores (
+    id_proposicao bigint not null references proposicoes (id_proposicao) on delete cascade,
+    ordem         integer not null,
+    nome_autor    text not null,
+    tipo_autor    text,
+    id_deputado   integer references deputados (id_deputado),  -- nulo quando o autor é órgão/Executivo
+    proponente    boolean,
+    primary key (id_proposicao, ordem, nome_autor)
+);
+create index if not exists ix_autor_dep on proposicao_autores (id_deputado);
+
+create table if not exists votacoes (
+    id_votacao          text primary key,
+    data                date not null,
+    data_hora_registro  timestamp,
+    sigla_orgao         text,
+    descricao           text,
+    aprovacao           smallint,
+    proposicao_objeto   text,
+    id_proposicao_objeto bigint,           -- sem FK: muitas vezes é REQ/emenda fora do nosso escopo
+    atualizado_em       timestamptz not null default now()
+);
+create index if not exists ix_vot_data on votacoes (data);
+
+create table if not exists votos (
+    id_votacao    text not null references votacoes (id_votacao) on delete cascade,
+    id_deputado   integer not null references deputados (id_deputado),
+    tipo_voto     text not null,
+    sigla_partido text,                     -- partido NA DATA do voto (pode mudar depois)
+    data_registro timestamp,
+    primary key (id_votacao, id_deputado)
+);
+
+create table if not exists despesas (
+    id_despesa        text primary key,     -- hash determinístico (deputado+documento+parcela+valor)
+    id_deputado       integer not null references deputados (id_deputado),
+    ano               integer not null,
+    mes               integer not null check (mes between 1 and 12),
+    tipo_despesa      text not null,
+    data_documento    date,
+    valor_documento   numeric(12,2) not null,
+    valor_liquido     numeric(12,2) not null check (valor_liquido >= 0),  -- normalizado: sempre positivo
+    valor_glosa       numeric(12,2),
+    valor_liquido_api numeric(12,2),        -- valor como veio da API (sinal invertido: despesa = negativo)
+    nome_fornecedor   text,
+    cnpj_cpf_fornecedor text,
+    url_documento     text,
+    atualizado_em     timestamptz not null default now()
+);
+create index if not exists ix_desp_dep on despesas (id_deputado, ano, mes);
+
+-- ───────────── Operação / observabilidade ─────────────
+create table if not exists pipeline_execucoes (
+    id          bigserial primary key,
+    iniciado_em timestamptz not null default now(),
+    finalizado_em timestamptz,
+    status      text not null default 'rodando',
+    janela_inicio date,
+    janela_fim  date,
+    linhas      jsonb,
+    erro        text
+);
+
+create table if not exists dq_rejeicoes (
+    id          bigserial primary key,
+    id_execucao bigint references pipeline_execucoes (id),
+    tabela      text not null,
+    regra       text not null,
+    qtd         integer not null,
+    registrado_em timestamptz not null default now()
+);
+
+create table if not exists ia_custos (
+    id          bigserial primary key,
+    id_execucao bigint references pipeline_execucoes (id),
+    etapa       text not null,      -- embedding | resumo
+    modelo      text not null,
+    itens       integer not null,
+    tokens_entrada integer not null,
+    tokens_saida   integer not null default 0,
+    custo_usd   numeric(10,6) not null,
+    registrado_em timestamptz not null default now()
+);
+
+-- Supabase expõe o schema public via API REST: RLS ligado e sem policy = nada sai pela chave anon.
+do $$
+declare t text;
+begin
+  foreach t in array array['partidos','deputados','temas','proposicoes','proposicao_embeddings',
+    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos']
+  loop
+    execute format('alter table %I enable row level security', t);
+  end loop;
+end $$;
