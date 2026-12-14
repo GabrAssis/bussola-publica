@@ -118,7 +118,7 @@ h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px)
 .mail .tag{font:700 11px var(--sans);letter-spacing:.06em;color:#c53030;text-transform:uppercase}
 .mail .pt{white-space:pre-line;font-size:13.8px;line-height:1.5;margin-top:6px}
 
-.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}
+.shots{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}.shots.tres{grid-template-columns:repeat(3,1fr)}
 .shot{background:var(--card);border:1px dashed #3a4766;border-radius:14px;min-height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--text-3);font-size:13.5px;text-align:center;padding:10px}
 .shot img{width:100%;height:100%;object-fit:cover;border-radius:10px}
 .btn{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:#111;font-weight:600;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-size:14.5px;transition:.2s}
@@ -219,7 +219,7 @@ pre{background:#0b1120;border:1px solid var(--line);border-radius:12px;padding:1
 footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
 @media (max-width:900px){
   .flow-row{flex-direction:column}.pipe{width:4px;height:26px;background:repeating-linear-gradient(180deg,var(--gold) 0 8px,transparent 8px 16px);animation:none}
-  .two,.grid2,.doc{grid-template-columns:1fr}.toc{display:none}.shots{grid-template-columns:1fr}.dots{display:none}
+  .two,.grid2,.doc{grid-template-columns:1fr}.toc{display:none}.shots,.shots.tres{grid-template-columns:1fr}.dots{display:none}
   header{gap:12px;padding:0 14px}.header-right{display:none}
 }
 </style>
@@ -335,7 +335,8 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
         <div class="stat reveal d3"><div class="n" data-count="9723" data-key="despesas">0</div><div class="l">despesas da cota parlamentar</div></div>
         <div class="stat reveal d4"><div class="n"><span data-count="19">0</span>%</div><div class="l">eram outorgas de rádio e TV: ruído que a IA separou sozinha</div></div>
       </div>
-      <div class="shots reveal d4">
+      <div class="shots tres reveal d4">
+        <div class="shot"><img src="img/dashboard.png" alt="Dashboard lendo o banco ao vivo"></div>
         <div class="shot"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Print do workflow n8n (docs/img/n8n-workflow.png)'}))"></div>
         <div class="shot"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Print do e-mail recebido (docs/img/email-radar.png)'}))"></div>
       </div>

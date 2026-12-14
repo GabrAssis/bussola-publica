@@ -6,6 +6,9 @@
 **Projeto Integrador · Fase 1 · Pós em Engenharia de Dados e IA (Xperiun)**
 Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenAI · n8n · GitHub Actions
 
+**🌐 Portal do projeto: https://gabrassis.github.io/bussola-publica/**
+Apresentação executiva (6 slides), dashboard lendo o banco ao vivo, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
+
 ---
 
 ## 1. O problema
@@ -64,6 +67,14 @@ Todo o código Python está em **notebooks comentados**: cada bloco de código t
 O [`pipeline.py`](pipeline.py) executa os notebooks em ordem e registra cada execução no banco. Os notebooks são o código de produção, sem cópia em outro lugar.
 
 ## 3. Resultados
+
+### 📊 Dashboard ao vivo e modelo do banco
+
+O [dashboard do portal](https://gabrassis.github.io/bussola-publica/#dashboard) consulta o Supabase direto pelo navegador, só nas views `dash_*` (as tabelas ficam bloqueadas por RLS).
+
+![Dashboard lendo o banco ao vivo](docs/img/dashboard.png)
+
+![Modelo das tabelas no portal](docs/img/banco-modelo.png)
 
 ### 🔎 Consulte o banco você mesmo (somente leitura)
 
