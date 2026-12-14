@@ -110,7 +110,7 @@ create table if not exists votos (
 );
 
 create table if not exists despesas (
-    id_despesa        text primary key,     -- hash determinístico (deputado+documento+parcela+valor)
+    id_despesa        text primary key,     -- md5 da chave natural: deputado + código do documento + parcela (normalizados como inteiro)
     id_deputado       integer not null references deputados (id_deputado),
     ano               integer not null,
     mes               integer not null check (mes between 1 and 12),
