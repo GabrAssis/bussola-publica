@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="img/marca/simbolo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* ═══ Identidade visual Bússola Pública ═══
    Fundo branco · azul como cor principal · amarelo e verde do Brasil nos detalhes.
@@ -23,7 +23,7 @@
   --series-1:#1b5fb8; --series-2:#00953a; --neutro:#a9b8cc;
   --good:#00953a; --critical:#c8102e; --warning:#d9a400;
   --radius:16px; --header:66px;
-  --serif:'Fraunces',Georgia,serif; --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',Consolas,monospace;
+  --serif:'Manrope','Inter',system-ui,sans-serif; --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',Consolas,monospace;
   --sombra:0 1px 2px rgba(15,27,45,.06),0 8px 24px -12px rgba(15,27,45,.18);
   color-scheme:light;
 }
@@ -45,7 +45,7 @@ code{background:var(--azul-claro);border:1px solid #d3e2f6;padding:1px 6px;borde
 
 /* ── header e abas ── */
 header{position:fixed;top:4px;left:0;right:0;height:calc(var(--header) - 4px);z-index:50;display:flex;align-items:center;gap:28px;padding:0 28px;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:800;font-size:20px;letter-spacing:-.2px;white-space:nowrap;color:var(--azul-escuro)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:600;font-size:20px;letter-spacing:-.2px;white-space:nowrap;color:var(--azul-escuro)}
 .logo .pub{color:var(--azul)}
 .logo .needle{width:32px;height:32px}
 .logo .needle .agulha{transform-origin:16px 16px;animation:needle 6s ease-in-out infinite}
@@ -73,8 +73,8 @@ main{position:relative;z-index:1;height:100%;padding-top:var(--header)}
 
 .kicker{font:700 12.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--verde-2);display:inline-flex;align-items:center;gap:10px}
 .kicker::before{content:"";width:22px;height:4px;border-radius:2px;background:var(--amarelo);box-shadow:-0 0 0 1px rgba(217,164,0,.25)}
-h1.hero{font-family:var(--serif);font-weight:800;font-size:clamp(40px,6.2vw,84px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 22px;color:var(--azul-escuro)}
-h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.015em;margin:10px 0 18px;color:var(--azul-escuro)}
+h1.hero{font-family:var(--serif);font-weight:600;font-size:clamp(40px,6.2vw,84px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 22px;color:var(--azul-escuro)}
+h2.title{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.015em;margin:10px 0 18px;color:var(--azul-escuro)}
 .grad{background:linear-gradient(92deg,var(--azul) 0,var(--azul) 45%,var(--verde) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{font-size:clamp(17px,1.6vw,21px);color:var(--text-2);max-width:760px}
 .lead b{color:var(--text)}
@@ -85,7 +85,7 @@ h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px)
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:34px}
 .stat{background:#fff;border:1px solid var(--line);border-top:4px solid var(--azul);border-radius:var(--radius);padding:22px 22px 18px;position:relative;overflow:hidden;box-shadow:var(--sombra)}
 .stat:nth-child(2){border-top-color:var(--verde)}.stat:nth-child(3){border-top-color:var(--amarelo)}
-.stat .n{font-family:var(--serif);font-weight:800;font-size:clamp(34px,3.4vw,48px);line-height:1;color:var(--azul-escuro)}
+.stat .n{font-family:var(--serif);font-weight:600;font-size:clamp(34px,3.4vw,48px);line-height:1;color:var(--azul-escuro)}
 .stat .l{color:var(--text-2);font-size:14px;margin-top:8px}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:30px}
@@ -140,7 +140,7 @@ h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px)
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
 .kpi{background:#fff;border:1px solid var(--line);border-left:4px solid var(--azul);border-radius:14px;padding:16px 18px;box-shadow:var(--sombra)}
 .kpi:nth-child(2){border-left-color:var(--verde)}.kpi:nth-child(5){border-left-color:var(--amarelo)}
-.kpi .v{font-family:var(--serif);font-weight:800;font-size:26px;line-height:1.15;white-space:nowrap;color:var(--azul-escuro)}
+.kpi .v{font-family:var(--serif);font-weight:600;font-size:26px;line-height:1.15;white-space:nowrap;color:var(--azul-escuro)}
 .kpi .t{color:var(--text-2);font-size:13.5px;margin-top:4px}
 .leitura{margin-top:18px;background:var(--azul-claro);border:1px solid #cfe0f6;border-left:4px solid var(--amarelo);border-radius:14px;padding:16px 20px}
 .leitura h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--azul-2);margin-bottom:6px}
@@ -317,14 +317,14 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 .dois{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
 .foto-alta{height:520px}
 .sobre-foto{position:absolute;left:22px;bottom:22px;right:22px;background:rgba(255,255,255,.94);border-radius:16px;padding:16px 18px;border-left:5px solid var(--amarelo)}
-.sobre-foto .n{font:800 40px/1 var(--serif);color:var(--azul-escuro)}
+.sobre-foto .n{font:600 40px/1 var(--serif);color:var(--azul-escuro)}
 .sobre-foto .l{font-size:14px;color:var(--text-2);margin-top:4px}
 
 .revela{position:relative;height:88vh;margin:0 auto;overflow:hidden;clip-path:inset(12% 14% 12% 14% round 28px);will-change:clip-path}
 .revela img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.18);will-change:transform}
 .revela .veu{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,47,99,.15),rgba(11,47,99,.78))}
 .revela .txt{position:absolute;left:0;right:0;bottom:12%;text-align:center;color:#fff;padding:0 24px}
-.revela .txt h2{font:800 clamp(34px,5vw,68px)/1.04 var(--serif);letter-spacing:-.02em}
+.revela .txt h2{font:600 clamp(34px,5vw,68px)/1.04 var(--serif);letter-spacing:-.02em}
 .revela .txt p{font-size:18px;opacity:.92;margin-top:10px}
 .revela .txt .linha-br{display:inline-block;width:80px;height:5px;border-radius:3px;margin-bottom:18px;background:linear-gradient(90deg,var(--verde) 0 33%,var(--amarelo) 33% 66%,#fff 66%)}
 
@@ -344,7 +344,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 .passo{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 24px 20px;box-shadow:var(--sombra);opacity:.35;transform:translateX(18px);transition:.6s}
 .passo.on{opacity:1;transform:none;border-color:var(--azul)}
 .passo .n{font:700 12px var(--mono);color:var(--verde-2);letter-spacing:.1em}
-.passo h3{font:800 24px/1.15 var(--serif);color:var(--azul-escuro);margin:6px 0 8px}
+.passo h3{font:600 24px/1.15 var(--serif);color:var(--azul-escuro);margin:6px 0 8px}
 .passo p{color:var(--text-2);font-size:15.5px}
 .passo code{font-size:.85em}
 
@@ -357,8 +357,8 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
   display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
 .ia-card::before{content:"";position:absolute;left:0;top:0;right:0;height:6px;background:var(--azul)}
 .ia-card:nth-child(2)::before{background:var(--verde)}.ia-card:nth-child(3)::before{background:var(--amarelo)}.ia-card:nth-child(4)::before{background:var(--azul-escuro)}
-.ia-card .k{font:800 54px/1 var(--serif);color:var(--azul-claro);-webkit-text-stroke:1.5px var(--azul)}
-.ia-card h3{font:800 24px/1.15 var(--serif);color:var(--azul-escuro)}
+.ia-card .k{font:600 54px/1 var(--serif);color:var(--azul-claro);-webkit-text-stroke:1.5px var(--azul)}
+.ia-card h3{font:600 24px/1.15 var(--serif);color:var(--azul-escuro)}
 .ia-card p{color:var(--text-2);font-size:15px}
 .ia-card .dado{margin-top:auto;font:700 13px var(--mono);color:var(--verde-2);background:var(--verde-claro);border-radius:10px;padding:8px 12px}
 .ia-card.mail-card{width:min(520px,86vw);padding:0;max-height:calc(100vh - var(--header) - 190px);overflow:auto}
@@ -372,7 +372,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 .ind{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 16px;box-shadow:var(--sombra);position:relative;overflow:hidden;transition:transform .35s,box-shadow .35s}
 .ind:hover{transform:translateY(-4px);box-shadow:0 18px 40px -20px rgba(15,27,45,.35)}
 .ind .rot{font:700 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--azul-2)}
-.ind .v{font:800 38px/1.05 var(--serif);color:var(--azul-escuro);margin:8px 0 2px;white-space:nowrap}
+.ind .v{font:600 38px/1.05 var(--serif);color:var(--azul-escuro);margin:8px 0 2px;white-space:nowrap}
 .ind .v small{font:600 15px var(--sans);color:var(--text-2);margin-left:4px}
 .ind .d{font-size:13.5px;color:var(--text-2)}
 .ind .dor{margin-top:12px;font-size:13px;color:var(--text);background:var(--amarelo-claro);border-radius:10px;padding:8px 10px;border-left:3px solid var(--amarelo-2)}
@@ -393,7 +393,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 
 .cta-final{margin-top:90px;border-radius:28px;padding:56px 48px;color:#fff;position:relative;overflow:hidden;
   background:radial-gradient(circle at 85% 20%,rgba(255,210,0,.35),transparent 40%),radial-gradient(circle at 10% 90%,rgba(0,149,58,.45),transparent 45%),var(--azul-escuro)}
-.cta-final h2{font:800 clamp(30px,3.8vw,48px)/1.1 var(--serif);max-width:760px}
+.cta-final h2{font:600 clamp(30px,3.8vw,48px)/1.1 var(--serif);max-width:760px}
 .cta-final p{opacity:.9;margin-top:12px;max-width:640px;font-size:17px}
 .cta-final .btn{background:var(--amarelo);color:#1d1600}.cta-final .btn:hover{background:#ffe066}
 .cta-final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
@@ -406,7 +406,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 
 /* ═══ Dashboard: indicadores de negócio ═══ */
 .secao-dash{margin-top:34px}
-.secao-dash>h2{font:800 26px/1.1 var(--serif);color:var(--azul-escuro);display:flex;align-items:center;gap:12px}
+.secao-dash>h2{font:600 26px/1.1 var(--serif);color:var(--azul-escuro);display:flex;align-items:center;gap:12px}
 .secao-dash>h2::before{content:"";width:6px;height:26px;border-radius:3px;background:linear-gradient(180deg,var(--verde),var(--amarelo))}
 .secao-dash>p{color:var(--text-2);margin:6px 0 4px}
 .colunas{display:flex;align-items:flex-end;gap:6px;height:180px;padding-top:16px;border-bottom:1px solid var(--line-2)}
@@ -439,7 +439,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 .leg-emp i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .saude{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .saude div{background:var(--bg-2);border-radius:12px;padding:12px}
-.saude b{display:block;font:800 22px var(--serif);color:var(--azul-escuro)}
+.saude b{display:block;font:600 22px var(--serif);color:var(--azul-escuro)}
 .saude span{font-size:12.5px;color:var(--text-2)}
 .dor-linha{font-size:12.8px;color:#5c4500;background:var(--amarelo-claro);border-radius:8px;padding:6px 10px;margin:-6px 0 14px;display:inline-block}
 
@@ -466,6 +466,226 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
   .preenche span{color:var(--azul-escuro)}
 }
 
+/* ═══════════ Redesenho · relatório editorial ═══════════
+   Medidas tiradas dos relatórios de referência (menu lateral de 300–320 px com contorno fino,
+   pílula de 50 px, títulos que alternam peso 200 e 700, vidro sobre azul-noite) e redesenhadas aqui,
+   nas cores da Bússola. */
+:root{--noite:#0a1830;--noite-2:#0f2244;--linha-noite:rgba(255,255,255,.14);--texto-noite:#e8eef8;--texto-noite-2:#8d9bb2;--lado:300px}
+.aurora,.grid-bg{display:none}
+.ico{width:1.05em;height:1.05em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.15em}
+.grad{background:none;-webkit-background-clip:initial;background-clip:initial;color:inherit;font-weight:700}
+
+/* títulos: fino + negrito, como nas referências */
+h1.hero{font-weight:200;font-size:clamp(44px,6.4vw,96px);line-height:1;letter-spacing:-.035em}
+h2.title{font-weight:300;font-size:clamp(32px,4.2vw,60px);line-height:1.04;letter-spacing:-.03em}
+.kicker{font:500 11.5px var(--mono);letter-spacing:.18em;color:var(--azul)}
+.kicker::before{width:28px;height:1px;background:currentColor;box-shadow:none}
+.cap-num{font:500 11.5px var(--mono);letter-spacing:.18em;color:var(--text-3);display:flex;align-items:center;gap:12px}
+.cap-num::after{content:"";flex:0 0 60px;height:1px;background:currentColor;opacity:.5}
+.cap-num b{color:var(--azul)}
+.lead{font-weight:400;color:var(--text-2)}
+
+/* botões em pílula com círculo de seta */
+.btn{font:600 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;padding:0 8px 0 24px;height:50px;border-radius:999px;gap:14px;background:var(--azul-escuro)}
+.btn:not(:has(.ico-c)){padding:0 24px}
+.btn .ico-c{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--azul-escuro);transition:transform .35s}
+.btn:hover .ico-c{transform:rotate(-45deg)}
+.btn.ghost{background:transparent;border:1px solid var(--line-2);color:var(--azul-escuro)}
+.btn.ghost:hover{background:transparent;border-color:var(--azul-escuro)}
+header .pill .ico{width:13px;height:13px}
+
+/* ── menu lateral em arco ── */
+.lado{display:none}
+@media (min-width:1100px){
+  #apresentacao.active{padding-left:var(--lado)}
+  #apresentacao .progresso{display:none}
+  .lado{display:flex;flex-direction:column;position:fixed;left:0;top:var(--header);bottom:0;width:var(--lado);z-index:40;
+    background:var(--noite);color:var(--texto-noite);border-right:1px solid var(--linha-noite);overflow:hidden;padding:30px 0 26px}
+}
+.lado-formas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lado-formas circle{fill:none;stroke:rgba(255,255,255,.06);stroke-width:1}
+.lado-topo{position:relative;display:flex;gap:12px;align-items:center;padding:0 28px}
+.lado-topo svg{width:34px;height:34px;flex:none}
+.lado-topo b{display:block;font:600 15px var(--serif);letter-spacing:.01em;color:#fff}
+.lado-topo small{display:block;font:500 9.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--texto-noite-2);margin-top:3px;line-height:1.5}
+.mapa{position:relative;flex:none;height:min(520px,calc(100vh - var(--header) - 190px));aspect-ratio:280/520;margin:auto 0 auto 10px}
+.mapa-svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mapa-svg .arco{fill:none;stroke:rgba(255,255,255,.22);stroke-width:1}
+.mapa-svg .arco-vivo{fill:none;stroke:var(--amarelo);stroke-width:1.6;stroke-linecap:round;transition:stroke-dashoffset .5s cubic-bezier(.2,.7,.2,1)}
+.mapa-svg .no-arco{fill:var(--noite);stroke:rgba(255,255,255,.45);stroke-width:1;transition:fill .4s,stroke .4s}
+.mapa-svg .no-arco.lido{fill:rgba(255,255,255,.75);stroke:#fff}
+.mapa-svg .ativo{transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.mapa-svg .anel{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1}
+.mapa-svg .miolo{fill:#fff}
+.mapa-svg .sat{fill:var(--amarelo)}
+#capitulos{position:absolute;inset:0}
+#capitulos a{position:absolute;transform:translateY(-50%);display:flex;flex-direction:column;gap:1px;text-decoration:none;color:var(--texto-noite-2);transition:color .35s,transform .35s}
+#capitulos a small{font:500 9.5px var(--mono);letter-spacing:.16em;opacity:.7}
+#capitulos a span{font:500 11.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;white-space:nowrap}
+#capitulos a:hover{color:#fff}
+#capitulos a.on{color:#fff;transform:translate(8px,-50%)}
+#capitulos a.on small{color:var(--amarelo);opacity:1}
+.lado-cta{position:relative;margin:0 20px;height:50px;border-radius:999px;border:1px solid rgba(255,210,0,.65);background:transparent;color:var(--amarelo);
+  display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 22px;font:500 11.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;cursor:pointer;transition:background .3s,color .3s}
+.lado-cta i{width:38px;height:38px;border-radius:50%;background:var(--amarelo);color:var(--noite);display:grid;place-items:center;transition:transform .35s}
+.lado-cta:hover{background:rgba(255,210,0,.08)}
+.lado-cta:hover i{transform:rotate(45deg)}
+
+/* ── seções escuras com formas de contorno ── */
+.escuro{background:var(--noite);color:var(--texto-noite);position:relative;overflow:clip}
+.formas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.formas circle,.formas path{fill:none;stroke:rgba(255,255,255,.08);stroke-width:1}
+.formas .am{stroke:rgba(255,210,0,.16)}
+.escuro .wrap,.escuro .cab,.escuro .trilho{position:relative;z-index:1}
+.escuro h2.title{color:#fff}
+.escuro .cap-num{color:var(--texto-noite-2)}.escuro .cap-num b{color:var(--amarelo)}
+.escuro .lead{color:var(--texto-noite-2)}
+.escuro .credito,.escuro .credito a{color:var(--texto-noite-2)}
+
+/* banda escura arredondada dentro do capítulo 01 */
+.banda{margin:110px 24px 0;border-radius:36px;padding:90px 0 96px}
+.banda .wrap{padding-top:0;padding-bottom:0}
+.banda-cab{display:flex;flex-direction:column;gap:14px;max-width:720px;margin-bottom:48px}
+.rotulo-sec{font:500 11.5px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--amarelo)}
+.banda-cab h3{font:300 clamp(28px,3.2vw,44px)/1.1 var(--serif);letter-spacing:-.025em;color:#fff}
+
+/* cartões de vidro */
+.vidros{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+@media (max-width:1300px){.vidros{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){.vidros{grid-template-columns:1fr}}
+.vidro,.escuro .ia-card{position:relative;border-radius:28px;padding:26px 26px 28px;min-height:280px;display:flex;flex-direction:column;gap:12px;color:#fff;
+  background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.025) 60%);border:1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden;
+  transition:transform .45s cubic-bezier(.2,.7,.2,1),border-color .45s,background .45s}
+.vidro:hover,.escuro .ia-card:hover{transform:translateY(-6px);border-color:rgba(255,255,255,.3);background:linear-gradient(155deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 60%)}
+.vidro-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.rotulo{font:500 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:rgba(232,238,248,.6)}
+.seta-c{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.3);display:grid;place-items:center;font-size:16px;flex:none;transition:background .35s,color .35s,transform .35s}
+.vidro:hover .seta-c,.escuro .ia-card:hover .seta-c{background:#fff;color:var(--noite);transform:rotate(45deg)}
+.vidro h4{font:500 21px/1.2 var(--serif);letter-spacing:-.01em;margin-top:auto;color:#fff}
+.vidro p{color:rgba(232,238,248,.68);font-size:14.5px;line-height:1.55}
+
+/* ── 01 · números ── */
+.stat{background:none;border:0;border-top:1px solid var(--line-2);border-radius:0;box-shadow:none;padding:18px 0 0}
+.stat:nth-child(2),.stat:nth-child(3){border-top-color:var(--line-2)}
+.stat .n{font:200 clamp(44px,4.4vw,64px)/1 var(--serif);letter-spacing:-.04em;color:var(--azul-escuro)}
+.stat .l{font-size:13.5px;max-width:220px}
+.foto-par{border-radius:32px;box-shadow:none}
+.sobre-foto{border-left:0;border-radius:22px;background:rgba(10,24,48,.62);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.18);color:#fff}
+.sobre-foto .n{font:200 44px/1 var(--serif);color:#fff;letter-spacing:-.03em}
+.sobre-foto .l{color:rgba(232,238,248,.8)}
+
+/* ── abertura escura ── */
+.abertura{background:var(--noite);color:var(--texto-noite)}
+.abertura::after{background:linear-gradient(90deg,rgba(10,24,48,.97) 0,rgba(10,24,48,.8) 38%,rgba(10,24,48,0) 72%)}
+.abertura h1.hero{color:#fff}
+.abertura .kicker{color:var(--amarelo)}
+.abertura .lead{color:var(--texto-noite-2)}.abertura .lead b{color:#fff}
+.abertura .btn{background:#fff;color:var(--noite)}
+.abertura .btn .ico-c{background:var(--noite);color:#fff}
+.abertura .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.abertura .btn.ghost:hover{border-color:#fff}
+.legenda3d{background:rgba(255,255,255,.05);border:1px solid var(--linha-noite);color:var(--texto-noite-2);border-radius:18px;font-size:12px}
+.faixa-mov{background:var(--noite-2);border-color:var(--linha-noite)}
+.faixa-mov .item{color:var(--texto-noite-2)}.faixa-mov .item b{color:#fff}
+.faixa-mov .item .t{background:rgba(255,255,255,.08);color:#cfe0ff}
+.faixa-mov .item .t.crit{background:rgba(47,208,106,.14);color:#7fe3a5}
+
+/* ── 02 · pipeline ── */
+.pipeline-svg .no rect{fill:#fff;stroke:var(--line-2);stroke-width:1}
+.pipeline-svg .no text{font:500 12.5px var(--sans);fill:var(--text-2)}
+.pipeline-svg .no text.nn{font:500 11px var(--mono);fill:var(--text-3);letter-spacing:.1em}
+.pipeline-svg .no.on rect{fill:var(--noite);stroke:var(--noite)}
+.pipeline-svg .no.on text{fill:#fff}.pipeline-svg .no.on text.nn{fill:var(--amarelo)}
+.pipeline-svg .no.feito rect{fill:#fff;stroke:var(--azul)}
+.pipeline-svg .liga-viva{stroke:var(--amarelo-2);stroke-width:2}
+.passo{border-radius:28px;box-shadow:none;padding:28px 28px 26px;border-color:var(--line)}
+.passo.on{border-color:var(--noite)}
+.passo .n{font:500 11px var(--mono);letter-spacing:.18em;color:var(--text-3)}
+.passo.on .n{color:var(--azul)}
+.passo h3{font:400 26px/1.15 var(--serif);letter-spacing:-.02em}
+
+/* ── 03 · IA ── */
+.horizontal.escuro .tela{background:var(--noite)}
+.horizontal.escuro .tela>.formas{z-index:0}
+.horizontal .trilho{padding:0 max(28px,calc((100% - 1180px)/2))}
+.escuro .ia-card{width:min(400px,78vw);min-height:400px;padding:28px}
+.escuro .ia-card::before{display:none}
+.escuro .ia-card h3{font:400 26px/1.15 var(--serif);letter-spacing:-.02em;color:#fff;margin-top:auto}
+.escuro .ia-card p{color:rgba(232,238,248,.68);font-size:14.5px}
+.escuro .ia-card code{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14);color:#fff}
+.escuro .ia-card .dado{margin-top:8px;align-self:flex-start;background:#fff;color:var(--noite);border-radius:999px;padding:12px 20px;font:600 12px var(--sans);letter-spacing:.04em}
+.escuro .ia-card.mail-card{background:#fff;color:var(--text);border:0;padding:0;width:min(500px,86vw);border-radius:28px}
+.escuro .ia-card.mail-card:hover{transform:none}
+.mail .bar{background:#fff;font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);padding:16px 22px}
+.mail .bar .pt-am{width:8px;height:8px;border-radius:50%;background:var(--amarelo-2)}
+.mail h5{font:500 18px var(--serif)}
+
+/* ── 04 · indicadores ── */
+.revela{border-radius:0}
+.revela .txt h2{font:200 clamp(36px,5.4vw,76px)/1.02 var(--serif);letter-spacing:-.035em}
+.ind{border-radius:24px;box-shadow:none;padding:22px 22px 18px;border-color:var(--line)}
+.ind:hover{box-shadow:none;border-color:var(--azul-escuro)}
+.ind .rot{font:500 10.5px var(--mono);letter-spacing:.16em;color:var(--text-3)}
+.ind .v{font:300 44px/1.05 var(--serif);letter-spacing:-.035em;margin:14px 0 4px}
+.ind .v small{font:500 14px var(--sans);letter-spacing:0}
+.ind .dor{background:none;border-left:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 0;margin-top:16px;color:var(--text-2)}
+.ind .dor b{color:var(--azul-escuro);font-weight:600}
+.galeria figure{border-radius:24px;box-shadow:none}
+
+/* ── 05 · impacto ── */
+.cap.escuro{padding:130px 0}
+.escuro .preenche span{color:rgba(255,255,255,.16)}
+.escuro .preenche span.on{color:#fff}
+.escuro .preenche span.on.dest{color:var(--amarelo)}
+.preenche{font-weight:300;letter-spacing:-.025em}
+.cta-final{display:grid;grid-template-columns:1.25fr 1fr;gap:34px;align-items:stretch;padding:34px;border-radius:36px;margin-top:80px;
+  background:linear-gradient(155deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 60%);border:1px solid rgba(255,255,255,.16);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.cta-txt{display:flex;flex-direction:column;gap:14px;padding:18px 8px 10px 14px}
+.cta-final h2{font:300 clamp(28px,3.2vw,44px)/1.1 var(--serif);letter-spacing:-.025em;margin-top:auto}
+.cta-final p{color:rgba(232,238,248,.72);opacity:1;font-size:16px;margin-top:0}
+.cta-final .hero-ctas{margin-top:12px}
+.cta-final .btn{background:#fff;color:var(--noite)}.cta-final .btn:hover{background:#fff}
+.cta-final .btn .ico-c{background:var(--noite);color:#fff}
+.cta-final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
+.cta-foto{width:100%;height:100%;min-height:320px;object-fit:cover;border-radius:26px}
+
+/* ── dashboard e gráficos: mais finos e silenciosos ── */
+.box{border-radius:24px;box-shadow:none;padding:24px 24px 18px}
+.box h3{font:500 17px var(--serif);letter-spacing:-.01em}
+.kpi{border-left:1px solid var(--line);border-radius:20px;box-shadow:none;padding:18px 20px}
+.kpi .v{font:300 30px/1.15 var(--serif);letter-spacing:-.03em}
+.kpi .t{font-size:12.5px}
+.brow{grid-template-columns:minmax(120px,36%) 1fr 70px;padding:5px 4px}
+.brow .lb{font-size:13px;color:var(--text-2)}
+.brow .track{height:8px;background:var(--bg-2);border-radius:4px}
+.brow .fill{border-radius:0 4px 4px 0}
+.brow .val{font:500 12px var(--mono)}
+.colunas{gap:10px;border-bottom:1px solid var(--line)}
+.colunas .c .barra{max-width:22px;border-radius:4px 4px 0 0}
+.colunas .c .vv{font:500 11px var(--mono);color:var(--text-3)}
+.funil .et .tr{height:10px;border-radius:4px}
+.funil .et .tr i,.funil .et .tr b{border-radius:0 4px 4px 0}
+.empilhada{height:12px;border-radius:4px}
+.empilhada span{font-size:0}
+.saude div{background:#fff;border:1px solid var(--line);border-radius:18px}
+.saude b{font:300 26px var(--serif);letter-spacing:-.03em}
+.secao-dash>h2{font:300 30px/1.1 var(--serif);letter-spacing:-.025em}
+.secao-dash>h2::before{width:28px;height:1px;border-radius:0;background:var(--azul-escuro)}
+.status{font-weight:500}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.leitura{border-left:1px solid #cfe0f6;border-radius:20px}
+.dor-linha{background:none;border-radius:0;padding:0 0 0 12px;border-left:1px solid var(--amarelo-2);color:var(--text-2);font-size:12.5px;margin:-4px 0 16px}
+
+@media (max-width:900px){
+  .banda{margin:70px 12px 0;padding:60px 0;border-radius:28px}
+  .cta-final{grid-template-columns:1fr;padding:20px}
+  .cta-foto{min-height:220px}
+  .escuro .ia-card{min-height:340px}
+  .vidro{min-height:200px}
+}
+
 </style>
 </head>
 <body>
@@ -485,7 +705,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
   </nav>
   <div class="header-right">
     <span class="pill" id="fontePill"><span class="dot"></span><span id="fonteTxt">carregando…</span></span>
-    <a class="pill" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">GitHub ↗</a>
+    <a class="pill" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">GitHub <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
   </div>
 </header>
 
@@ -493,14 +713,30 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 <!-- ═══════════════════════ APRESENTAÇÃO ═══════════════════════ -->
 <section class="panel active" id="apresentacao" role="tabpanel">
   <div class="progresso" id="progresso"></div>
-  <nav class="capitulos" id="capitulos" aria-label="Capítulos do relatório">
-    <a href="#c0"><i></i><span>Abertura</span></a>
-    <a href="#c1"><i></i><span>01 · O problema</span></a>
-    <a href="#c2"><i></i><span>02 · A solução</span></a>
-    <a href="#c3"><i></i><span>03 · A IA</span></a>
-    <a href="#c4"><i></i><span>04 · Resultados</span></a>
-    <a href="#c5"><i></i><span>05 · Impacto</span></a>
-  </nav>
+  <aside class="lado" aria-label="Capítulos do relatório">
+    <svg class="lado-formas" viewBox="0 0 300 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="300" cy="120" r="210"/><circle cx="-30" cy="820" r="190"/></svg>
+    <div class="lado-topo">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M16 1.5v3" stroke="#ffd200" stroke-width="2" stroke-linecap="round"/><path d="M16 6 L19.4 16 L12.6 16 Z" fill="#2fd06a"/><path d="M16 26 L19.4 16 L12.6 16 Z" fill="#ffd200"/><circle cx="16" cy="16" r="1.8" fill="#0a1c3a" stroke="#fff" stroke-width="1.1"/></svg>
+      <div><b>Relatório 2026</b><small>Projeto Integrador · Engenharia de Dados e IA</small></div>
+    </div>
+    <div class="mapa">
+      <svg class="mapa-svg" viewBox="0 0 280 520" aria-hidden="true">
+        <path class="arco" id="arcoBase"/>
+        <path class="arco-vivo" id="arcoVivo"/>
+        <g id="nosArco"></g>
+        <g class="ativo" id="ativoArco"><circle r="15" class="anel"/><circle r="6" class="miolo"/><g><circle cx="15" cy="0" r="3.2" class="sat"/><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="8s" repeatCount="indefinite"/></g></g>
+      </svg>
+      <nav id="capitulos">
+        <a href="#c0"><small>00</small><span>Abertura</span></a>
+        <a href="#c1"><small>01</small><span>O problema</span></a>
+        <a href="#c2"><small>02</small><span>A solução</span></a>
+        <a href="#c3"><small>03</small><span>A IA</span></a>
+        <a href="#c4"><small>04</small><span>Resultados</span></a>
+        <a href="#c5"><small>05</small><span>Impacto</span></a>
+      </nav>
+    </div>
+    <button class="lado-cta" data-goto="dashboard"><span>Dashboard ao vivo</span><i><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></i></button>
+  </aside>
 
   <!-- Abertura: cena 3D -->
   <div class="abertura" id="c0" data-cap>
@@ -511,7 +747,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
         <h1 class="hero dividido reveal">513 deputados decidem. <span class="grad">Quem está lendo?</span></h1>
         <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil por mês, por cliente</b>. Hoje isso significa dois analistas lendo o site da Câmara o dia inteiro. Este relatório mostra como um pipeline de dados com IA faz esse trabalho sozinho, todo dia, às 6h.</p>
         <div class="hero-ctas reveal d3">
-          <a class="btn magnetico" href="#c1" data-rola>Ler o relatório ↓</a>
+          <a class="btn magnetico" href="#c1" data-rola>Ler o relatório <span class="ico-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span></a>
           <button class="btn ghost magnetico" data-goto="dashboard">Dashboard ao vivo</button>
         </div>
       </div>
@@ -546,12 +782,16 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
         <figcaption class="credito">Foto: <a href="https://unsplash.com/@silverkblack" target="_blank" rel="noopener">Vitaly Gariev</a> / Unsplash</figcaption>
       </figure>
     </div>
-    <div class="wrap">
-      <div class="cards">
-        <div class="card reveal d1"><div class="ic">🗂️</div><h4>Sem banco de dados</h4><p>Planilhas no desktop de cada analista. O histórico se perde.</p></div>
-        <div class="card reveal d2"><div class="ic">🏷️</div><h4>Tema inconsistente</h4><p>"Tecnologia" para um, "inovação financeira" para outro. As métricas não batem.</p></div>
-        <div class="card reveal d3"><div class="ic">🧠</div><h4>Alerta na memória</h4><p>Depende de alguém lembrar e ler a tempo.</p></div>
-        <div class="card reveal d4"><div class="ic">📉</div><h4>Nada é medido</h4><p>Quantas proposições por tema por semana? Ninguém sabe.</p></div>
+    <div class="banda escuro">
+      <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
+      <div class="wrap">
+        <div class="banda-cab reveal"><span class="rotulo-sec">Onde o processo trava</span><h3>Quatro dores que nenhum analista resolve sozinho.</h3></div>
+        <div class="vidros">
+        <article class="vidro reveal d1"><div class="vidro-topo"><span class="rotulo">Dor 01</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Sem banco de dados</h4><p>Planilhas no desktop de cada analista. O histórico se perde.</p></article>
+        <article class="vidro reveal d2"><div class="vidro-topo"><span class="rotulo">Dor 02</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Tema inconsistente</h4><p>"Tecnologia" para um, "inovação financeira" para outro. As métricas não batem.</p></article>
+        <article class="vidro reveal d3"><div class="vidro-topo"><span class="rotulo">Dor 03</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Alerta na memória</h4><p>Depende de alguém lembrar e ler a tempo.</p></article>
+        <article class="vidro reveal d4"><div class="vidro-topo"><span class="rotulo">Dor 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Nada é medido</h4><p>Quantas proposições por tema por semana? Ninguém sabe.</p></article>
+        </div>
       </div>
     </div>
   </section>
@@ -567,13 +807,13 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
           <svg class="pipeline-svg" id="pipeSvg" viewBox="0 0 440 640" role="img" aria-label="Etapas do pipeline">
             <path class="liga" d="M220 60 V580"/>
             <path class="liga-viva" id="pipeVivo" d="M220 60 V580"/>
-            <g class="no" data-no="0"><rect x="90" y="30" width="260" height="56" rx="14"/><text x="220" y="64" text-anchor="middle">🏛️  API de Dados Abertos da Câmara</text></g>
-            <g class="no" data-no="1"><rect x="90" y="112" width="260" height="56" rx="14"/><text x="220" y="146" text-anchor="middle">🐍  Extração · paginação · retry</text></g>
-            <g class="no" data-no="2"><rect x="90" y="194" width="260" height="56" rx="14"/><text x="220" y="228" text-anchor="middle">📦  Bruto salvo (arquivo + raw_api)</text></g>
-            <g class="no" data-no="3"><rect x="90" y="276" width="260" height="56" rx="14"/><text x="220" y="310" text-anchor="middle">🧹  Pandas · regras de qualidade</text></g>
-            <g class="no" data-no="4"><rect x="90" y="358" width="260" height="56" rx="14"/><text x="220" y="392" text-anchor="middle">🐘  Supabase · Postgres + pgvector</text></g>
-            <g class="no" data-no="5"><rect x="90" y="440" width="260" height="56" rx="14"/><text x="220" y="474" text-anchor="middle">✨  IA · tema, relevância, resumo</text></g>
-            <g class="no" data-no="6"><rect x="90" y="522" width="260" height="56" rx="14"/><text x="220" y="556" text-anchor="middle">📬  n8n · alerta e radar por e-mail</text></g>
+            <g class="no" data-no="0"><rect x="90" y="30" width="260" height="56" rx="28"/><text class="nn" x="116" y="64">01</text><text x="150" y="64">API de Dados Abertos da Câmara</text></g>
+            <g class="no" data-no="1"><rect x="90" y="112" width="260" height="56" rx="28"/><text class="nn" x="116" y="146">02</text><text x="150" y="146">Extração · paginação · retry</text></g>
+            <g class="no" data-no="2"><rect x="90" y="194" width="260" height="56" rx="28"/><text class="nn" x="116" y="228">03</text><text x="150" y="228">Bruto salvo (arquivo + raw_api)</text></g>
+            <g class="no" data-no="3"><rect x="90" y="276" width="260" height="56" rx="28"/><text class="nn" x="116" y="310">04</text><text x="150" y="310">Pandas · regras de qualidade</text></g>
+            <g class="no" data-no="4"><rect x="90" y="358" width="260" height="56" rx="28"/><text class="nn" x="116" y="392">05</text><text x="150" y="392">Supabase · Postgres + pgvector</text></g>
+            <g class="no" data-no="5"><rect x="90" y="440" width="260" height="56" rx="28"/><text class="nn" x="116" y="474">06</text><text x="150" y="474">IA · tema, relevância, resumo</text></g>
+            <g class="no" data-no="6"><rect x="90" y="522" width="260" height="56" rx="28"/><text class="nn" x="116" y="556">07</text><text x="150" y="556">n8n · alerta e radar por e-mail</text></g>
           </svg>
         </div>
         <div class="passos">
@@ -590,18 +830,19 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
   </section>
 
   <!-- 03 · IA: rolagem horizontal -->
-  <section class="horizontal" id="c3" data-cap>
+  <section class="horizontal escuro" id="c3" data-cap>
     <div class="tela">
+      <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
       <div class="cab">
         <div class="cap-num">03 <b>/</b> 05 · IA APLICADA, NÃO DECORATIVA</div>
         <h2 class="title" style="margin-bottom:0">Cada proposição chega <span class="grad">classificada e resumida.</span></h2>
       </div>
       <div class="trilho" id="trilhoIA">
-        <article class="ia-card"><div class="k">01</div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas</div></article>
-        <article class="ia-card"><div class="k">02</div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros. Ele não pode inventar tema fora da lista.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM</div></article>
-        <article class="ia-card"><div class="k">03</div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período</div></article>
-        <article class="ia-card"><div class="k">04</div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas</div></article>
-        <article class="ia-card mail-card"><div class="mail"><div class="bar"><i></i><i></i><i></i>&nbsp; 🧭 Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 01 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas</div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros. Ele não pode inventar tema fora da lista.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM</div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 03 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período</div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 04 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas</div></article>
+        <article class="ia-card mail-card"><div class="mail"><div class="bar"><span class="pt-am"></span>Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
       </div>
     </div>
   </section>
@@ -630,24 +871,29 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
   </section>
 
   <!-- 05 · Impacto -->
-  <section class="cap" id="c5" data-cap>
+  <section class="cap escuro" id="c5" data-cap>
+    <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
     <div class="wrap">
       <div class="cap-num reveal">05 <b>/</b> 05 · IMPACTO E PRÓXIMOS PASSOS</div>
       <p class="preenche" id="preenche">O alerta cai de três dias para a manhã seguinte. O analista deixa de ler tudo e passa a decidir o que importa. E cada cliente novo custa centavos de IA, não horas de leitura.</p>
-      <div class="cards" style="margin-top:50px">
-        <div class="card reveal d1"><div class="ic">🏛️</div><h4>Mais fontes</h4><p>Senado e Diário Oficial: acompanhar a norma até virar lei.</p></div>
-        <div class="card reveal d2"><div class="ic">🎯</div><h4>Perfil por cliente</h4><p>Cada cliente escolhe seus temas críticos e recebe o seu alerta.</p></div>
-        <div class="card reveal d3"><div class="ic">🔎</div><h4>Busca semântica</h4><p>"Mostre proposições parecidas com esta", com os vetores que já estão no pgvector.</p></div>
-        <div class="card reveal d4"><div class="ic">🏢</div><h4>A mesma máquina, dado privado</h4><p>Contratos, PDFs e e-mails internos. Muda a fonte; o motor é o mesmo.</p></div>
+      <div class="vidros" style="margin-top:56px">
+        <article class="vidro reveal d1"><div class="vidro-topo"><span class="rotulo">Próximo passo 01</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Mais fontes</h4><p>Senado e Diário Oficial: acompanhar a norma até virar lei.</p></article>
+        <article class="vidro reveal d2"><div class="vidro-topo"><span class="rotulo">Próximo passo 02</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Perfil por cliente</h4><p>Cada cliente escolhe seus temas críticos e recebe o seu alerta.</p></article>
+        <article class="vidro reveal d3"><div class="vidro-topo"><span class="rotulo">Próximo passo 03</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Busca semântica</h4><p>"Mostre proposições parecidas com esta", com os vetores que já estão no pgvector.</p></article>
+        <article class="vidro reveal d4"><div class="vidro-topo"><span class="rotulo">Próximo passo 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>A mesma máquina, dado privado</h4><p>Contratos, PDFs e e-mails internos. Muda a fonte; o motor é o mesmo.</p></article>
       </div>
       <div class="cta-final reveal">
+        <div class="cta-txt">
+        <span class="rotulo">Dados abertos · banco ao vivo</span>
         <h2>Veja os dados por trás de cada frase deste relatório.</h2>
         <p>O dashboard lê o banco ao vivo, com recorte de 30 dias e de 3 meses. A documentação explica cada decisão, e o dicionário descreve cada tabela.</p>
         <div class="hero-ctas">
-          <button class="btn magnetico" data-goto="dashboard">Abrir o dashboard →</button>
+          <button class="btn magnetico" data-goto="dashboard">Abrir o dashboard <span class="ico-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></button>
           <button class="btn ghost magnetico" data-goto="documentacao">Documentação</button>
-          <a class="btn ghost magnetico" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">Código no GitHub ↗</a>
+          <a class="btn ghost magnetico" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">Código no GitHub <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
         </div>
+        </div>
+        <img class="cta-foto" src="https://images.unsplash.com/photo-1749092042994-618ea2d25c87?auto=format&fit=crop&w=900&q=70" alt="Congresso Nacional, em Brasília" loading="lazy">
       </div>
       <p class="credito" style="margin-top:18px">Fotos via Unsplash: <a href="https://unsplash.com/@silverkblack" target="_blank" rel="noopener">Vitaly Gariev</a>, <a href="https://unsplash.com/@fabian_lp" target="_blank" rel="noopener">Fabian Lozano</a>. Dados: API de Dados Abertos da Câmara dos Deputados.</p>
     </div>
@@ -668,7 +914,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
         <div class="ctrl" id="periodoCtrl" role="group" aria-label="Período" style="margin:0">
           <button class="chip on" data-p="30">Últimos 30 dias</button><button class="chip" data-p="90">Últimos 3 meses</button>
         </div>
-        <button class="btn ghost" id="btnRefresh">↻ Atualizar</button>
+        <button class="btn ghost" id="btnRefresh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg> Atualizar</button>
         <button class="btn" id="btnPdf">⤓ Exportar PDF</button>
       </div>
     </div>
@@ -838,7 +1084,7 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
             <text x="740" y="64" fill="#46566e" font-size="11" text-anchor="middle">consulta</text>
           </svg>
         </div>
-        <p>O <b>n8n Cloud</b> não executa Python. Por isso ele <i>dispara</i> o GitHub Actions pela API (<code>workflow_dispatch</code>), espera 5 minutos, confere em <code>pipeline_execucoes</code> se a execução deu certo e então consulta as views para montar os e-mails. Se o pipeline falha, ele avisa por e-mail. O cron do próprio Actions (06:30) é a rede de segurança caso o n8n esteja fora do ar.</p>
+        <p>O <b>n8n Cloud</b> não executa Python. Por isso ele <i>dispara</i> o GitHub Actions pela API (<code>workflow_dispatch</code>) com um <b>id de disparo</b>, consulta a cada 3 minutos em <code>pipeline_execucoes</code> o status daquela execução (por até 45 minutos) e, se deu certo, envia os lotes da fila <code>alertas</code> que ainda não foram enviados. Se o pipeline falha, ele avisa por e-mail. O cron do próprio Actions (06:30) é a rede de segurança caso o n8n esteja fora do ar.</p>
       </section>
 
       <section id="d-etapas">
@@ -872,13 +1118,13 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
           <tr><th>Regra</th><th>Onde</th><th>O que aconteceu nos dados reais</th></tr>
           <tr><td>Campos obrigatórios não nulos</td><td>todas as tabelas</td><td>Nenhuma rejeição na carga de 30 dias.</td></tr>
           <tr><td>Datas entre 05/10/1988 e o fim da janela</td><td>proposições, votações, despesas</td><td>Nenhuma rejeição.</td></tr>
-          <tr><td>Valor do documento &gt; 0</td><td>despesas</td><td>4 documentos rejeitados.</td></tr>
-          <tr><td>Valor líquido ≤ valor do documento</td><td>despesas</td><td>Garante que não se reembolsa mais do que a nota.</td></tr>
+          <tr><td>Valor do documento ≠ 0 e sinal coerente</td><td>despesas</td><td>Documento com valor 0 é rejeitado. Valor negativo é estorno (274 em 3 meses) e entra como estorno, com sinal garantido por <i>check constraint</i>.</td></tr>
+          <tr><td>|Valor líquido| ≤ |valor do documento|</td><td>despesas</td><td>Garante que não se reembolsa mais do que a nota.</td></tr>
           <tr><td>Deduplicação por chave</td><td>todas</td><td>230 linhas repetidas de deputados (a API devolve uma linha por período de mandato).</td></tr>
           <tr><td>Integridade referencial</td><td>votos, despesas, autores</td><td>Voto ou despesa de deputado fora da dimensão é rejeitado. Autor que não é deputado fica com FK nula.</td></tr>
         </table>
-        <div class="callout"><b>A armadilha das despesas negativas.</b> O guia sugere filtrar <code>valor &lt; 0</code>. Ao aplicar a regra, <b>98% das despesas</b> cairiam. Investigando (inclusive em meses de 2025), vimos que a API publica <code>valorLiquido = −valorDocumento</code>. É uma <i>convenção de sinal</i>, não dado inválido. Decisão: gravar o valor absoluto em <code>valor_liquido</code> (com <code>CHECK ≥ 0</code>) e manter o original em <code>valor_liquido_api</code> para auditoria.</div>
-        <div class="callout"><b>Votações simbólicas.</b> Das 322 votações do Plenário em 30 dias, só 35 foram nominais. As demais respondem 404 em <code>/votos</code>, o que é esperado. O 404 é tratado como "sem dados", não como falha.</div>
+        <div class="callout"><b>A armadilha das despesas negativas.</b> O guia sugere filtrar <code>valor &lt; 0</code>. Ao aplicar a regra, <b>98% das despesas</b> cairiam. Investigando (inclusive em meses de 2025), vimos que a API publica <code>valorLiquido = −valorDocumento</code>. É uma <i>convenção de sinal</i>, não dado inválido. Decisão: gravar em <code>valor_liquido</code> o valor com sinal econômico (positivo na despesa) e manter o original em <code>valor_liquido_api</code> para auditoria. Na carga de 3 meses apareceu o caso oposto: passagens canceladas vêm com <code>valorDocumento</code> negativo. Elas entram como <code>tipo_lancamento = 'estorno'</code>, com valor negativo, e uma <i>check constraint</i> garante o sinal certo para cada tipo. O gasto do painel é <b>líquido</b>: despesas menos estornos.</div>
+        <div class="callout"><b>Votações simbólicas.</b> Das 322 votações do Plenário em 30 dias, só 35 foram nominais. As demais respondem 404 em <code>/votos</code>, o que é esperado. Só nesse endpoint o 404 é tratado como "sem dados"; em qualquer outro ele é erro e entra nas falhas da extração.</div>
       </section>
 
       <section id="d-ia">
@@ -927,7 +1173,7 @@ Ementa: {ementa}</pre>
       <section id="d-auto">
         <h2>Automação</h2>
         <table><tr><th>Workflow</th><th>Quando</th><th>O que faz</th></tr>
-          <tr><td><b>Pipeline diário + alerta crítico</b><br><small class="mono">n8n/01_pipeline_diario_alerta.json</small></td><td>Todo dia, 06:00</td><td>Dispara o GitHub Actions (janela de 3 dias) → espera 5 min → confere o status em <code>pipeline_execucoes</code> → se deu certo, busca as proposições novas de tema crítico e envia o alerta. Se não há nenhuma, não envia. Se o pipeline falhou, envia o aviso de falha.</td></tr>
+          <tr><td><b>Pipeline diário + alerta crítico</b><br><small class="mono">n8n/01_pipeline_diario_alerta.json</small></td><td>Todo dia, 06:00</td><td>Gera um id → dispara o GitHub Actions (janela de 3 dias) com esse id → a cada 3 min confere o status <b>daquela</b> execução (até 45 min) → se deu certo, envia todos os alertas dos lotes ainda não enviados. Se não há nenhum, não envia. Disparo recusado, erro ou falta de resposta geram o aviso de falha.</td></tr>
           <tr><td><b>Radar semanal</b><br><small class="mono">n8n/02_radar_semanal_email.json</small></td><td>Segunda, 08:00</td><td>Consulta <code>vw_top5_email</code> e o volume por tema e envia o e-mail executivo com as 5 mais relevantes, com resumo da IA.</td></tr>
           <tr><td><b>GitHub Actions</b><br><small class="mono">.github/workflows/pipeline.yml</small></td><td>Disparo do n8n + cron 06:30 (segurança)</td><td>Instala dependências, roda <code>pipeline.py</code> e guarda como artefato o JSON bruto e os notebooks executados (14 dias).</td></tr>
         </table>
@@ -964,7 +1210,8 @@ Ementa: {ementa}</pre>
           <tr><td>Dimensão com a legislatura inteira</td><td>Licenciados e suplentes votam e gastam; sem eles, voto e despesa ficariam órfãos.</td></tr>
           <tr><td>Bruto salvo antes do tratamento</td><td>Cada etapa da extração grava o JSON como veio assim que termina: em arquivo e na tabela <code>raw_api</code> (camada bruta permanente). Se der erro no meio, nada se perde; <code>--retomar</code> continua de onde parou.</td></tr>
           <tr><td>Chave natural estável em <code>despesas</code></td><td>A API não tem id de despesa. A auditoria achou 1.074 despesas gravadas duas vezes: o hash antigo incluía o valor e colunas cujo tipo mudava entre cargas. Agora o hash usa só deputado + documento + parcela, normalizados; as duplicatas foram apagadas e os 30 dias recarregados.</td></tr>
-          <tr><td>Alerta uma vez só</td><td>O alerta usa <code>criado_em</code> (entrada no banco, que o upsert não muda), e o n8n confere só a execução disparada naquela manhã.</td></tr>
+          <tr><td>Alerta uma vez só, sem perder nenhum</td><td>Cada proposição crítica entra em <b>um</b> lote da fila <code>alertas</code> (a chave é a proposição). O n8n envia, sem limite, os lotes das execuções depois do último que ele entregou: um dia com falha de e-mail é recuperado no seguinte.</td></tr>
+          <tr><td>n8n acompanha a execução que disparou</td><td>Um id por disparo, gravado em <code>pipeline_execucoes.disparo</code>. Nada de "a última execução que apareceu".</td></tr>
           <tr><td>Falha da API não some</td><td>Falhas vão para <code>dq_rejeicoes</code>; acima de 5% numa etapa, a execução para como <code>erro</code> e o n8n avisa.</td></tr>
           <tr><td>Embeddings em vez de perguntar o tema ao LLM</td><td>São consistentes, baratos, medem a dúvida (margem) e o vetor reaproveitável fica no pgvector.</td></tr>
           <tr><td>LLM só no empate e no resumo do que importa</td><td>Custo e valor: a IA aparece onde muda a saída (e-mail, alerta).</td></tr>
@@ -1007,7 +1254,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <div class="cor"><i style="background:#ffffff;border-bottom:1px solid #dde4ee"></i><div><b>Branco</b><code>#ffffff</code><br>fundo</div></div>
         </div>
         <ul>
-          <li><b>Tipografia:</b> Fraunces (títulos, editorial), Inter (texto e interface), JetBrains Mono (números e código).</li>
+          <li><b>Tipografia:</b> Manrope (títulos), Inter (texto e interface), JetBrains Mono (números e código).</li>
           <li><b>Gráficos:</b> azul para a série principal, verde para o tema crítico e cinza para o parcial. As cores passaram no validador de paleta: contraste de pelo menos 3:1 sobre branco e separação para daltonismo. O amarelo não tem contraste sobre branco, então nunca é usado em barra nem em texto.</li>
           <li><b>Por que não o Brasão da República?</b> O brasão é símbolo nacional de uso oficial. A Lei 9.279/1996 (art. 124) proíbe registrá-lo como marca, e num site público ele faria uma consultoria privada parecer órgão do governo. As cores do Brasil fazem a referência sem esse risco.</li>
           <li><b>Movimento:</b> todas as animações respeitam a opção do sistema "reduzir movimento".</li>
@@ -1100,7 +1347,9 @@ const $ = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
 const fmt = (n, d=0) => Number(n ?? 0).toLocaleString("pt-BR", {minimumFractionDigits:d, maximumFractionDigits:d});
 const brl = n => "R$ " + (n >= 1e6 ? fmt(n/1e6, 1) + " mi" : n >= 1e3 ? fmt(n/1e3, 0) + " mil" : fmt(n));
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// link ou imagem vindos do banco: só https da Câmara (escapar HTML não basta, javascript: passaria)
+const url = (s, vazio = "#") => /^https:\/\/(www\.)?camara\.leg\.br\//.test(String(s ?? "")) ? esc(s) : vazio;
 let DATA = null, FONTE = "snapshot";
 
 /* ───────── Abas ───────── */
@@ -1163,7 +1412,7 @@ function barras(alvo, itens, {cor = () => "var(--series-1)", rotulo, valor, fmtV
   alvo.innerHTML = "";
   itens.forEach(it => {
     const row = document.createElement("div"); row.className = "brow";
-    row.innerHTML = `<div class="lb">${foto ? `<img src="${esc(foto(it))}" alt="" loading="lazy">` : ""}${esc(rotulo(it))}</div>
+    row.innerHTML = `<div class="lb">${foto ? `<img src="${url(foto(it), "")}" alt="" loading="lazy">` : ""}${esc(rotulo(it))}</div>
       <div class="track"><div class="fill" data-w="${100 * valor(it) / max}" style="background:${cor(it)}"></div></div>
       <div class="val">${fmtVal(valor(it))}</div>`;
     dica(row, `<b>${esc(rotulo(it))}</b>${fmtVal(valor(it))}${extra(it)}`);
@@ -1191,12 +1440,12 @@ function render(){
   $("#fonteTxt").textContent = vivo ? "banco ao vivo" : "fotografia do banco";
   const ok = R.ultima_execucao_status === "sucesso";
   const quando = R.ultima_execucao_em ? new Date(R.ultima_execucao_em).toLocaleString("pt-BR") : "—";
-  $("#statusLine").innerHTML = `<span class="status ${ok ? "ok" : "err"}">${ok ? "✔ Última execução: sucesso" : "✖ Última execução: " + esc(R.ultima_execucao_status)}</span>
+  $("#statusLine").innerHTML = `<span class="status ${ok ? "ok" : "err"}">${ok ? "Última execução: sucesso" : "Última execução: " + esc(R.ultima_execucao_status)}</span>
     <span>${quando}</span><span>·</span><span>Dados de ${new Date(R.janela_inicio + "T12:00").toLocaleDateString("pt-BR")} a ${new Date(R.janela_fim + "T12:00").toLocaleDateString("pt-BR")}</span>
     <span>·</span><span>Fonte: ${vivo ? "Supabase ao vivo" : "fotografia de " + esc(window.SNAPSHOT._gerado_em).replace("T", " ")}</span>`;
 
   const kp = [[fmt(R.proposicoes), "proposições normativas"], [fmt(R.criticas), "em temas críticos"], [fmt(R.votacoes), "votações no Plenário"],
-              [fmt(R.votos), "votos nominais"], [brl(R.gasto_cota), "gasto da cota parlamentar"], ["US$ " + fmt(R.custo_ia_usd, 3), "custo total da IA"]];
+              [fmt(R.votos), "votos nominais"], [brl(R.gasto_cota), "gasto líquido da cota (já sem estornos)"], ["US$ " + fmt(R.custo_ia_usd, 3), "custo total da IA"]];
   $("#kpis").innerHTML = kp.map(([v, t]) => `<div class="kpi"><div class="v">${v}</div><div class="t">${t}</div></div>`).join("");
   $$("[data-key]").forEach(el => { const v = R[el.dataset.key]; if (v) el.dataset.count = v; });
 
@@ -1207,7 +1456,7 @@ function render(){
   const desenhaTop = () => {
     const lista = top.filter(t => filtro === "Todos" || t.tema === filtro).slice(0, 12);
     $("#topList").innerHTML = lista.map(t => `<div class="prop"><div class="top"><span class="tema ${t.critico ? "crit" : ""}">${t.critico ? "▲ " : ""}${esc(t.tema)}</span><span class="rel">${fmt(t.relevancia)}</span></div>
-      <h4><a href="${esc(t.link)}" target="_blank" rel="noopener">${esc(t.identificacao)}</a> <small style="color:var(--text-3);font-weight:400">${new Date(t.data + "T12:00").toLocaleDateString("pt-BR")}</small></h4>
+      <h4><a href="${url(t.link)}" target="_blank" rel="noopener">${esc(t.identificacao)}</a> <small style="color:var(--text-3);font-weight:400">${new Date(t.data + "T12:00").toLocaleDateString("pt-BR")}</small></h4>
       <div class="txt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
   };
   $("#topFilter").innerHTML = ["Todos", ...temasTop].map(t => `<button class="chip ${t === "Todos" ? "on" : ""}">${esc(t)}</button>`).join("");
@@ -1247,7 +1496,7 @@ function render(){
 
   // execuções
   tabela($("#tblExec"), [{t:"#", num:1, f:x => x.id}, {t:"Início", f:x => new Date(x.iniciado_em).toLocaleString("pt-BR")},
-    {t:"Status", f:x => x.status === "sucesso" ? '<span class="status ok">✔ sucesso</span>' : x.status === "erro" ? '<span class="status err">✖ erro</span>' : esc(x.status)},
+    {t:"Status", f:x => x.status === "sucesso" ? '<span class="status ok">sucesso</span>' : x.status === "erro" ? '<span class="status err">erro</span>' : esc(x.status)},
     {t:"Duração", num:1, f:x => x.segundos ? x.segundos + " s" : "—"}, {t:"Proposições", num:1, f:x => x.proposicoes ?? "—"}], V.dash_execucoes.slice(0, 8));
 
   // custos
@@ -1413,6 +1662,26 @@ const ioPassos = new IntersectionObserver(es => es.forEach(e => {
 }), {root: pres, rootMargin: "-45% 0px -45% 0px"});
 passos.forEach(p => ioPassos.observe(p));
 
+// menu lateral: os capítulos ficam sobre um arco; o anel marca o atual e o arco amarelo mostra o quanto já foi lido
+const ARCO = {cx: 420, cy: 260, r: 350, de: -38, ate: 38};
+const noArco = g => { const a = g * Math.PI / 180; return [ARCO.cx - ARCO.r * Math.cos(a), ARCO.cy + ARCO.r * Math.sin(a)]; };
+const trechoArco = (g1, g2) => { const [x1, y1] = noArco(g1), [x2, y2] = noArco(g2); return `M${x1} ${y1} A${ARCO.r} ${ARCO.r} 0 0 0 ${x2} ${y2}`; };
+const angCap = $$("#capitulos a").map((a, i, l) => ARCO.de + i * (ARCO.ate - ARCO.de) / (l.length - 1));
+$("#arcoBase").setAttribute("d", trechoArco(-62, 62));
+const arcoVivo = $("#arcoVivo"); arcoVivo.setAttribute("d", trechoArco(ARCO.de, ARCO.ate));
+const compArco = arcoVivo.getTotalLength(); arcoVivo.style.strokeDasharray = compArco; arcoVivo.style.strokeDashoffset = compArco;
+$("#nosArco").innerHTML = angCap.map(g => { const [x, y] = noArco(g); return `<circle cx="${x}" cy="${y}" r="5" class="no-arco"/>`; }).join("");
+$$("#capitulos a").forEach((a, i) => { const [x, y] = noArco(angCap[i]);
+  a.style.left = (x + 24) / 280 * 100 + "%"; a.style.top = y / 520 * 100 + "%"; });
+function arcoMarca(atual, caps){
+  const [x, y] = noArco(angCap[atual]);
+  $("#ativoArco").style.transform = `translate(${x}px, ${y}px)`;
+  $$("#nosArco circle").forEach((c, i) => c.classList.toggle("lido", i <= atual));
+  const ref = pres.scrollTop + pres.clientHeight * .45, topo = c => c.getBoundingClientRect().top + pres.scrollTop;
+  const prox = caps[atual + 1], frac = prox ? limita((ref - topo(caps[atual])) / (topo(prox) - topo(caps[atual]))) : 0;
+  arcoVivo.style.strokeDashoffset = compArco * (1 - (atual + frac) / (caps.length - 1));
+}
+
 // tudo o que depende da posição de rolagem roda num único quadro por vez
 const horiz = $("#c3"), trilhoIA = $("#trilhoIA"), revela = $("#revelaFoto");
 const parallax = $$("[data-parallax]", pres);
@@ -1427,8 +1696,8 @@ function aoRolar(){
   $("#progresso").style.transform = `scaleX(${max ? pres.scrollTop / max : 0})`;
 
   let atual = 0; caps.forEach((c, i) => { if (c.getBoundingClientRect().top < pres.clientHeight * .45) atual = i; });
-  $$("#capitulos a").forEach((a, i) => a.classList.toggle("on", i === atual));
-  $("#capitulos").classList.toggle("recolhe", caps[atual] === horiz);   // os cartões horizontais passam por baixo do índice
+  $$("#capitulos a").forEach((a, i) => { a.classList.toggle("on", i === atual); a.classList.toggle("lido", i < atual); });
+  arcoMarca(atual, caps);
 
   if (!SEM_MOVIMENTO) {
     parallax.forEach(el => { const p = progressoDe(el), v = +el.dataset.parallax;
@@ -1476,9 +1745,11 @@ function indicadoresDe(V, todos){
   const temasCrit = new Set((todos.dash_temas || []).filter(t => t.critico).map(t => t.tema));
   const semanas = {};
   (V.dash_tema_semana || []).forEach(r => { if (temasCrit.has(r.tema)) semanas[r.semana] = (semanas[r.semana] || 0) + +r.qtd; });
-  const ord = Object.keys(semanas).sort(), ult = ord.length > 1 ? ord[ord.length - 2] : ord[ord.length - 1];   // última semana completa
-  const media = ord.length ? ord.reduce((s, k) => s + semanas[k], 0) / ord.length : 0;
-  const varPct = media ? Math.round(100 * ((semanas[ult] || 0) / media - 1)) : 0;
+  // a 1ª semana do período e a semana corrente são parciais: ficam fora da comparação
+  const ord = Object.keys(semanas).sort(), completas = ord.slice(1, -1);
+  const ult = completas[completas.length - 1], anteriores = completas.slice(0, -1);
+  const media = anteriores.length ? anteriores.reduce((s, k) => s + semanas[k], 0) / anteriores.length : 0;
+  const varPct = media ? Math.round(100 * ((semanas[ult] || 0) / media - 1)) : null;
   const funil = V.dash_funil || [], pronta = funil.find(f => +f.ordem === 3) || {};
   const origem = V.dash_origem || [], totOrig = origem.reduce((s, o) => s + +o.qtd, 0);
   const pctDep = totOrig ? Math.round(100 * (+(origem.find(o => o.origem === "Deputados") || {}).qtd || 0) / totOrig) : 0;
@@ -1487,8 +1758,12 @@ function indicadoresDe(V, todos){
   const maisCoeso = [...coes].sort((a, b) => b.coesao - a.coesao)[0] || {};
   return [
     {rot:"Velocidade", v: I.latencia_mediana_h != null ? fmt(I.latencia_mediana_h, 1) : "—", u:"h", d:"mediana da apresentação na Câmara até a entrada no banco",
-     dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.", nota:`Amostra: ${fmt(I.latencia_amostra)} proposições das cargas automáticas. Cresce a cada dia.`},
-    {rot:"Volume crítico", v: fmt(semanas[ult] || 0), u:"na semana", d:`${varPct >= 0 ? "+" : ""}${varPct}% contra a média semanal do período`,
+     dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.",
+     nota: +I.latencia_amostra
+       ? `Amostra pequena: ${fmt(I.latencia_amostra)} proposições que entraram por cargas no formato diário (janela de 3 dias). As cargas históricas de 30 e 90 dias ficam fora. O número ganha peso a cada dia de operação.`
+       : "Ainda sem amostra: o indicador conta só proposições que entraram por cargas no formato diário (janela de 3 dias), e não as cargas históricas de 30 e 90 dias. Ele se preenche com a operação diária."},
+    {rot:"Volume crítico", v: ult ? fmt(semanas[ult] || 0) : "—", u:"na última semana completa",
+     d: varPct == null ? "poucas semanas completas para comparar" : `${varPct >= 0 ? "+" : ""}${varPct}% contra a média das ${anteriores.length} semanas completas anteriores`,
      dor:"Ninguém sabia quantas proposições por tema entram por semana."},
     {rot:"Urgência", v: fmt((V.dash_urgentes || []).length), u:"em tema crítico", d:"em regime de urgência ou prioridade",
      dor:"O que pode ser votado rápido e precisa ser lido primeiro?"},
@@ -1497,8 +1772,8 @@ function indicadoresDe(V, todos){
     {rot:"Quem propõe", v: pctDep + "%", u:"de deputados", d:"o resto vem de comissões, do Executivo e de outros órgãos",
      dor:"Com quem a equipe de relações governamentais deve conversar?"},
     {rot:"Coesão partidária", v: fmt(coesMed, 1) + "%", u:"média", d:`mais coeso: ${esc(maisCoeso.partido || "—")} (${fmt(maisCoeso.coesao, 1)}%)`,
-     dor:"Dá para prever o voto? Partido coeso vota em bloco: basta falar com a liderança."},
-    {rot:"Escala", v: fmt(I.horas_poupadas), u:"h de leitura", d:`${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min (premissa) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} por proposição`,
+     dor:"Dá para prever o voto? Coesão alta indica voto em bloco, então a orientação da liderança ajuda a antecipar o resultado."},
+    {rot:"Escala (estimativa)", v: "~" + fmt(I.horas_poupadas), u:"h de leitura", d:`estimativa: ${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min por proposição (premissa, não medido) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} de IA por proposição`,
      dor:"Cada cliente novo exigia mais horas de analista."},
     {rot:"Confiança da IA", v: fmt(I.pct_desempate_llm, 1) + "%", u:"desempatadas", d:`${fmt(I.margem_baixa)} com margem baixa vão para revisão humana`,
      dor:"Posso confiar na classificação? E onde um humano deve olhar?"},
@@ -1569,7 +1844,7 @@ function renderDashExtra(V){
 
   // urgentes
   $("#urgentes").innerHTML = urg.length ? [...urg].sort((a, b) => b.relevancia - a.relevancia).slice(0, 8).map(u =>
-    `<a href="${esc(u.link)}" target="_blank" rel="noopener"><span class="id">${esc(u.identificacao)}</span>
+    `<a href="${url(u.link)}" target="_blank" rel="noopener"><span class="id">${esc(u.identificacao)}</span>
      <span><b style="font-size:13.5px">${esc(u.tema)}</b><br><span class="s">${esc(u.situacao || "situação não informada")}</span></span>
      <span class="r">${esc((u.regime || "").split(" (")[0])}</span></a>`).join("")
     : `<p style="color:var(--text-2)">Nenhuma proposição crítica em urgência no período.</p>`;
@@ -1577,7 +1852,7 @@ function renderDashExtra(V){
   // autores por tema crítico
   const porTema = {}; (V.dash_autores_criticos || []).forEach(a => (porTema[a.tema] ||= []).push(a));
   $("#autores").innerHTML = Object.entries(porTema).map(([t, as]) => `<div class="tema-bloco"><h4>${esc(t)}</h4>${
-    as.map(a => `<div class="p"><img src="${esc(a.url_foto)}" alt="" loading="lazy"><span>${esc(a.nome)}<br><small>${esc(a.partido)}-${esc(a.uf)} · ${fmt(a.qtd)} proposição(ões)</small></span></div>`).join("")}</div>`).join("");
+    as.map(a => `<div class="p"><img src="${url(a.url_foto, "")}" alt="" loading="lazy"><span>${esc(a.nome)}<br><small>${esc(a.partido)}-${esc(a.uf)} · ${fmt(a.qtd)} proposição(ões)</small></span></div>`).join("")}</div>`).join("");
 
   // origem (barra empilhada, 100%)
   const ordemOrig = ["Deputados", "Comissões", "Poder Executivo", "Outros órgãos"];
@@ -1594,7 +1869,7 @@ function renderDashExtra(V){
   tabela($("#tblCoesao"), [{t:"Partido", f:x => esc(x.partido)}, {t:"Votações", num:1, f:x => fmt(x.votacoes)}, {t:"Votos", num:1, f:x => fmt(x.votos)}, {t:"Coesão %", num:1, f:x => fmt(x.coesao, 1)}], coes);
 
   // revisão da IA
-  tabela($("#tblRevisar"), [{t:"Proposição", f:x => `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.identificacao)}</a>`},
+  tabela($("#tblRevisar"), [{t:"Proposição", f:x => `<a href="${url(x.link)}" target="_blank" rel="noopener">${esc(x.identificacao)}</a>`},
     {t:"Tema atribuído", f:x => esc(x.tema)}, {t:"Margem", num:1, f:x => fmt(x.margem, 3)},
     {t:"Decidido por", f:x => x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
 
@@ -1649,11 +1924,12 @@ function sprite(){                                       // ponto redondo e suav
 
 let pontos, origem, destino, atual;
 function montar({total, criticas, urgentes}){
-  const n = Math.max(300, Math.min(total, 2500));
+  const n = Math.min(total, 2500);                       // um ponto por proposição (teto de 2.500 por desempenho)
+  if (n < 2) return false;
   origem = new Float32Array(n * 3); destino = new Float32Array(n * 3); atual = new Float32Array(n * 3);
   const cores = new Float32Array(n * 3);
-  const azul = new THREE.Color("#1b5fb8"), verde = new THREE.Color("#00953a"), amarelo = new THREE.Color("#e0a800");
-  const nCrit = Math.round(n * criticas / total), nUrg = Math.max(urgentes, 6);
+  const azul = new THREE.Color("#6fa6ff"), verde = new THREE.Color("#2fd06a"), amarelo = new THREE.Color("#ffd200");
+  const nCrit = Math.round(n * criticas / total), nUrg = Math.min(urgentes, nCrit);   // urgentes são parte das críticas
   const R = 3.1, ouro = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < n; i++) {
     // globo: espiral de Fibonacci (pontos bem distribuídos)
@@ -1665,7 +1941,7 @@ function montar({total, criticas, urgentes}){
     else { const s = Math.random(), lado = (Math.random() - .5) * (1 - Math.abs(s * 2 - 1)) * .9;
            dy = (s * 2 - 1) * 2.7; dx = lado; }
     destino.set([dx, dy, dz], i * 3);
-    const cor = i < nUrg ? amarelo : i < nUrg + nCrit ? verde : azul;
+    const cor = i < nUrg ? amarelo : i < nCrit ? verde : azul;
     cores.set([cor.r, cor.g, cor.b], i * 3);
   }
   atual.set(origem);
@@ -1679,7 +1955,7 @@ function montar({total, criticas, urgentes}){
   // anéis finos: a moldura da bússola
   const anel = (raio, cor, op) => { const m = new THREE.Mesh(new THREE.TorusGeometry(raio, .012, 8, 160),
       new THREE.MeshBasicMaterial({color: cor, transparent: true, opacity: op})); grupo.add(m); return m; };
-  anel(3.55, "#1b5fb8", .35); anel(3.75, "#00953a", .22).rotation.x = .5; anel(3.95, "#e0a800", .25).rotation.y = .6;
+  anel(3.55, "#ffffff", .22); anel(3.75, "#2fd06a", .22).rotation.x = .5; anel(3.95, "#ffd200", .28).rotation.y = .6;
 }
 
 function tamanho(){
@@ -1713,12 +1989,11 @@ function quadro(){
 }
 
 function iniciar(){
-  if (pontos) return;
-  montar(window.CENA_DADOS || {total: 1200, criticas: 150, urgentes: 12});
+  if (pontos || !window.CENA_DADOS) return;
+  if (montar(window.CENA_DADOS) === false) { canvas.remove(); return; }   // sem dado real, sem cena (a legenda promete dado real)
   tamanho(); quadro();
 }
 if (window.CENA_DADOS) iniciar(); else addEventListener("dados-prontos", iniciar, {once: true});
-setTimeout(iniciar, 2500);                             // se os dados demorarem, a cena sobe com valores padrão
 </script>
 </body>
 </html>

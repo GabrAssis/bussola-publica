@@ -193,3 +193,35 @@ alter table despesas drop constraint if exists despesas_valor_liquido_check;
 alter table despesas drop constraint if exists despesas_sinal_check;
 alter table despesas add constraint despesas_sinal_check
     check ((tipo_lancamento = 'despesa' and valor_liquido >= 0) or (tipo_lancamento = 'estorno' and valor_liquido <= 0));
+
+-- ───────────── Rastreabilidade das execuções e da IA (achados da auditoria externa) ─────────────
+-- Cada disparo do n8n manda um id próprio; o pipeline grava esse id. Assim o n8n acompanha a SUA execução,
+-- e não "a última que apareceu". origem: n8n | agendado (cron de segurança do Actions) | manual.
+alter table pipeline_execucoes add column if not exists disparo text;
+alter table pipeline_execucoes add column if not exists origem text not null default 'manual';
+create index if not exists ix_exec_disparo on pipeline_execucoes (disparo);
+
+-- Execução que trouxe a proposição pela primeira vez (base do indicador de velocidade).
+alter table proposicoes add column if not exists id_execucao_criacao bigint references pipeline_execucoes (id);
+update proposicoes p set id_execucao_criacao = e.id
+from pipeline_execucoes e
+where p.id_execucao_criacao is null
+  and p.criado_em >= e.iniciado_em and p.criado_em <= coalesce(e.finalizado_em, e.iniciado_em + interval '2 hours');
+
+-- Enriquecimentos com a "impressão digital" da entrada: se a entrada mudar, a IA refaz.
+alter table proposicao_embeddings add column if not exists hash_entrada text;
+update proposicao_embeddings e set hash_entrada = md5(p.ementa || ' ' || coalesce(p.keywords, ''))
+from proposicoes p where p.id_proposicao = e.id_proposicao and e.hash_entrada is null;
+alter table proposicoes add column if not exists resumo_hash text;
+update proposicoes set resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
+where resumo_executivo is not null and resumo_hash is null;
+
+-- Fila de alertas: cada proposição crítica entra em UM lote (PK), ligado à execução que a encontrou.
+-- O n8n envia os lotes das execuções ainda não enviadas; nada some se um dia falhar, e nada se repete.
+create table if not exists alertas (
+    id_proposicao bigint primary key references proposicoes (id_proposicao),
+    id_execucao   bigint not null references pipeline_execucoes (id),
+    criado_em     timestamptz not null default now()
+);
+create index if not exists ix_alertas_exec on alertas (id_execucao);
+alter table alertas enable row level security;

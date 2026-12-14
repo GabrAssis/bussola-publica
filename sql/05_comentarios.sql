@@ -81,13 +81,13 @@ comment on column votos.sigla_partido is 'Partido do deputado NA DATA do voto (p
 comment on column votos.data_registro is 'Data e hora do registro do voto.';
 
 comment on table despesas is 'FATO · Despesas da cota parlamentar (CEAP) por documento fiscal. Fonte: /deputados/{id}/despesas.';
-comment on column despesas.id_despesa is 'Hash MD5 determinístico de deputado+documento+parcela+valor+tipo (a API não tem id único).';
+comment on column despesas.id_despesa is 'Hash MD5 determinístico de deputado + documento (codDocumento, ou num:numDocumento quando o código é 0) + parcela, com marca de estorno e sufixo de ordem estável para lançamentos legítimos que dividem a mesma chave. A API não tem id único.';
 comment on column despesas.id_deputado is 'FK para deputados.';
 comment on column despesas.ano is 'Ano de competência.';
 comment on column despesas.mes is 'Mês de competência (1–12).';
 comment on column despesas.tipo_despesa is 'Categoria (passagens, combustível, divulgação...).';
 comment on column despesas.data_documento is 'Data do documento fiscal.';
-comment on column despesas.valor_documento is 'Valor do documento fiscal (deve ser > 0).';
+comment on column despesas.valor_documento is 'Valor do documento fiscal: positivo em despesa, negativo em estorno (ex.: passagem cancelada). Documento com valor 0 é rejeitado.';
 comment on column despesas.valor_liquido is 'Valor efetivamente reembolsado, com sinal econômico: positivo para despesa, negativo para estorno (CHECK conforme tipo_lancamento).';
 comment on column despesas.valor_liquido_api is 'Valor líquido como veio da API (sinal invertido: despesa = negativo). Mantido para auditoria.';
 comment on column despesas.valor_glosa is 'Valor glosado (não reembolsado).';
@@ -136,18 +136,29 @@ comment on view dash_tema_semana is 'Dashboard público · volume por tema e sem
 comment on view dash_top is 'Dashboard público · 30 proposições mais relevantes com resumo da IA.';
 comment on view dash_partidos is 'Dashboard público · % Sim/Não por partido nas votações nominais.';
 comment on view dash_deputados is 'Dashboard público · 10 deputados com mais proposições de autoria.';
-comment on view dash_despesas is 'Dashboard público · gasto da cota por tipo de despesa.';
+comment on view dash_despesas is 'Dashboard público · gasto líquido da cota por tipo de despesa (despesas menos estornos).';
 comment on view dash_execucoes is 'Dashboard público · últimas 15 execuções do pipeline.';
 comment on view dash_custos is 'Dashboard público · custo acumulado da IA por etapa.';
 
-comment on table raw_api is 'BRUTO · Camada bruta (landing zone): o JSON exatamente como veio da API da Câmara, gravado antes de qualquer tratamento. Permite reprocessar e auditar sem chamar a API de novo.';
+comment on table raw_api is 'BRUTO · Camada bruta (landing zone): os registros como vieram da API da Câmara, gravados antes de qualquer tratamento, consolidados por dia e etapa (reexecutar no mesmo dia substitui). Cada execução também fica como artefato do GitHub Actions por 14 dias.';
 comment on column raw_api.data_carga is 'Dia da carga (fim da janela). Junto com etapa, forma a chave.';
 comment on column raw_api.etapa is 'Etapa da extração: partidos, deputados, proposicoes, proposicoes_detalhe, proposicoes_autores, votacoes, votos, despesas, _janela, _falhas.';
 comment on column raw_api.id_execucao is 'FK para pipeline_execucoes: qual execução gravou.';
 comment on column raw_api.janela_inicio is 'Início da janela de datas consultada na API.';
 comment on column raw_api.janela_fim is 'Fim da janela de datas consultada na API.';
 comment on column raw_api.registros is 'Quantidade de registros no JSON.';
-comment on column raw_api.conteudo is 'Resposta da API, sem tratamento (páginas já juntadas).';
+comment on column raw_api.conteudo is 'Registros da API sem tratamento: o campo dados de todas as páginas, juntados (os envelopes de paginação não são guardados).';
 comment on column raw_api.gravado_em is 'Quando o bruto foi gravado.';
 
 comment on column despesas.tipo_lancamento is 'despesa (soma) ou estorno (subtrai: ex. passagem cancelada). O valor_liquido já vem com o sinal.';
+
+-- rastreabilidade (auditoria externa)
+comment on column pipeline_execucoes.disparo is 'Id enviado por quem disparou (o n8n manda um por execução). O n8n acompanha exatamente esta execução por ele.';
+comment on column pipeline_execucoes.origem is 'n8n (disparo diário), agendado (cron de segurança do Actions) ou manual.';
+comment on column proposicoes.id_execucao_criacao is 'Execução que trouxe a proposição pela primeira vez (base do indicador de velocidade). O upsert não altera.';
+comment on column proposicoes.resumo_hash is 'md5(ementa, situação, regime, tema) quando o resumo foi escrito. Se mudar, o resumo é refeito.';
+comment on column proposicao_embeddings.hash_entrada is 'md5(ementa + keywords) usada no vetor. Se a ementa mudar na origem, o embedding e o tema são refeitos.';
+comment on table alertas is 'OPERAÇÃO · Fila de alertas de tema crítico: cada proposição entra em UM lote (PK), ligado à execução que a encontrou. O n8n envia os lotes ainda não enviados.';
+comment on column alertas.id_proposicao is 'PK e FK para proposicoes: garante um alerta por proposição.';
+comment on column alertas.id_execucao is 'Execução que colocou a proposição no lote.';
+comment on column alertas.criado_em is 'Quando entrou na fila.';

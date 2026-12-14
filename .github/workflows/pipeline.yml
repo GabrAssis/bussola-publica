@@ -9,6 +9,9 @@ on:
       dias:
         description: "Janela de ingestão em dias"
         default: "3"
+      disparo:
+        description: "Id do disparo (o n8n manda um por execução para acompanhar o resultado)"
+        default: ""
   schedule:
     - cron: "30 9 * * *"   # 06h30 em Brasília (UTC-3)
 
@@ -39,11 +42,18 @@ jobs:
         # o valor digitado chega por variável de ambiente (nunca colado no script) e é validado como número
         env:
           DIAS: ${{ github.event.inputs.dias || '3' }}
+          DISPARO: ${{ github.event.inputs.disparo || '' }}
           EVENTO: ${{ github.event_name }}
         run: |
           if ! [[ "$DIAS" =~ ^[0-9]{1,3}$ ]]; then echo "dias inválido: precisa ser um número de 1 a 999"; exit 1; fi
-          if [ "$EVENTO" = "schedule" ]; then EXTRA="--se-nao-rodou-hoje"; else EXTRA=""; fi
-          python pipeline.py --dias "$DIAS" $EXTRA
+          if [ -n "$DISPARO" ] && ! [[ "$DISPARO" =~ ^[A-Za-z0-9_.:-]{1,80}$ ]]; then echo "disparo inválido"; exit 1; fi
+          if [ "$EVENTO" = "schedule" ]; then
+            python pipeline.py --dias "$DIAS" --se-nao-rodou-hoje --origem agendado
+          elif [ -n "$DISPARO" ]; then
+            python pipeline.py --dias "$DIAS" --disparo "$DISPARO" --origem n8n
+          else
+            python pipeline.py --dias "$DIAS" --origem manual
+          fi
       - name: Guarda JSON bruto e notebooks executados
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4

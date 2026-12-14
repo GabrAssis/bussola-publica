@@ -11,7 +11,7 @@ Resumo do DataCast oficial do Projeto Integrador (Fase 1, "Radar Legislativo"), 
 | 5 | Pandas para limpar; exemplo: despesas com valor < 0 | `03_transformacao_carga.ipynb` — **e fomos além**: 98% vinham negativas por convenção de sinal da API, investigamos e normalizamos (ver abaixo) | ✅ |
 | 6 | Fato = eventos com IDs e números; dimensão = cadastro | Fatos `proposicoes`, `votacoes`, `votos`, `despesas`; dimensões `deputados`, `partidos`, `temas` | ✅ |
 | 7 | Postgres **na nuvem** (Supabase), link para mostrar ao recrutador | Supabase + acesso de leitura no README | ⏳ |
-| 8 | IA caminho A: embeddings + similaridade de cosseno contra lista oficial de temas | `04_camada_ia.ipynb`: 12 temas versionados em SQL, embeddings no pgvector, margem para o 2º tema | ✅ |
+| 8 | IA caminho A: embeddings + similaridade de cosseno contra lista oficial de temas | `04_camada_ia.ipynb`: 15 temas versionados em SQL, embeddings no pgvector, margem para o 2º tema | ✅ |
 | 9 | IA caminho B: resumo em até 3 linhas para executivo, prompt restrito | Prompt fixo "o que muda · quem é afetado · status", `temperature=0.2`, `max_tokens` | ✅ |
 | 10 | Custo: testar com **10 proposições**, olhar o custo, multiplicar, decidir | `AMOSTRA=10` + tabela `ia_custos` (custo calculado pelos tokens reais) | ✅ |
 | 11 | Evitar "teatro de IA": o resultado tem que aparecer no relatório/alerta | Tema + resumo + relevância alimentam o e-mail do n8n e as views de KPI | ⏳ |

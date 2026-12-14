@@ -131,7 +131,9 @@ O usuário `leitor` **só tem permissão de SELECT** em todas as tabelas e views
 A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 5 conexões ao mesmo tempo.
 Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
 tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Nenhum dos dois altera os dados do projeto; o limite de
-5 conexões segura abuso. É um risco aceito para um banco de dados públicos.
+5 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) seguram abuso, mas **não garantem
+disponibilidade**: alguém com a senha ainda pode ocupar as 5 conexões com consultas pesadas. A senha é tratada como pública e
+pode ser trocada a qualquer momento (`ALTER ROLE leitor PASSWORD '...'` e atualização deste README). É um risco aceito para uma base de dados públicos.
 Ele é criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
 
 > **Por que não um link do painel do Supabase?** O plano gratuito do Supabase não tem convite "somente leitura" para o painel: quem é convidado pode alterar e apagar tabelas.
@@ -242,16 +244,17 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
 | **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro. Na carga de 3 meses apareceram poucos lançamentos legítimos que dividem essa combinação; eles recebem um sufixo de ordem estável (por competência, tipo, fornecedor e valor). As duplicatas foram apagadas e os 30 dias recarregados |
 | **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria |
-| **Despesas: estornos entram como estorno** (achado da carga de 3 meses) | Passagens aéreas canceladas vêm com `valorDocumento` negativo. Rejeitá-las inflava o gasto. Agora viram `tipo_lancamento = 'estorno'` com valor negativo (uma *check constraint* garante o sinal), e os painéis somam só as despesas: **274 estornos, −R$ 342 mil** em 3 meses. Telefonia vem com código de documento 0; nesses casos a chave usa o número do documento. Cada mês recebido de um deputado substitui o anterior, então um lançamento que a Câmara corrigiu não fica duplicado |
+| **Despesas: estornos entram como estorno** (achado da carga de 3 meses) | Passagens aéreas canceladas vêm com `valorDocumento` negativo. Rejeitá-las inflava o gasto. Agora viram `tipo_lancamento = 'estorno'` com valor negativo (uma *check constraint* garante o sinal). Nos painéis, a **contagem** de documentos considera só as despesas e o **valor** é líquido (despesas menos estornos): **274 estornos, −R$ 342 mil** em 3 meses. Telefonia vem com código de documento 0; nesses casos a chave usa o número do documento. Cada mês recebido de um deputado substitui o anterior, então um lançamento que a Câmara corrigiu não fica duplicado |
 | **Partido na data do voto** no fato `votos` | Para analisar "como o partido X votou", vale o partido no dia, não o atual |
 | **Embeddings para classificar** (e não pedir o tema ao LLM) | São consistentes (mesmo texto, mesmo tema), custam frações de centavo, a **margem** mede a dúvida e o vetor fica salvo no pgvector para busca semântica futura |
 | **Desempate híbrido por LLM** | O teste com 10 proposições mostrou acordos internacionais caindo em "Trabalho" com margem de 0,003. Quando a margem fica abaixo de 0,03, o LLM escolhe entre os **3 temas mais próximos**, sem poder inventar tema |
 | **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. O ranking do top 20 é calculado **só dentro dos últimos 7 dias**. Resumir homenagem a município seria "teatro de IA" |
 | **Taxonomia versionada e reclassificação** | Mudou a descrição de um tema em `sql/02`? O embedding daquele tema é zerado, gerado de novo e **todas** as proposições são reclassificadas, reaproveitando os vetores do pgvector (sem novo custo de embedding). Também dá para forçar com `pipeline.py --reclassificar` |
-| **Alerta uma vez só** | O alerta usa `criado_em` (quando a proposição entrou no banco, que o upsert não altera), e o n8n só olha a execução disparada naquela manhã |
+| **Alerta uma vez só, sem perder nenhum** (achado da auditoria externa) | A 1ª versão filtrava "entrou nas últimas 20 h" com limite de 15, o que podia perder ou repetir alerta. Agora o pipeline põe cada proposição crítica na fila **`alertas`**, cuja chave é a proposição (entra em **um** lote só, ligado à execução). O n8n envia, sem limite, todos os lotes das execuções depois do último lote que ele entregou (guardado nos dados estáticos do workflow). Um dia com e-mail falho é recuperado no seguinte |
+| **O n8n acompanha a execução que ele disparou** (achado da auditoria externa) | O n8n gera um id por disparo e manda no `workflow_dispatch`; o pipeline grava esse id em `pipeline_execucoes.disparo`. O n8n consulta o status **daquela** execução a cada 3 minutos, por até 45 minutos (o limite do job). Disparo recusado pelo GitHub, erro ou falta de resposta caem no e-mail de aviso |
 | **Falha da API não some** | Chamadas que falham mesmo após novas tentativas vão para `dq_rejeicoes`. Acima de 5% em qualquer etapa, a execução para com status `erro` e o n8n manda o e-mail de falha |
 | **Relevância por regra transparente** | Tipo (PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10) + urgência (+20) + tema crítico (+25) + similaridade com o tema × 15 (na prática, 5 a 10 pontos). O cliente entende por que algo está no topo |
-| **n8n Cloud + GitHub Actions** | O n8n Cloud não executa Python; ele dispara o Actions via API às 06h, espera, confere o status no banco e envia os e-mails |
+| **n8n Cloud + GitHub Actions** | O n8n Cloud não executa Python; ele dispara o Actions via API às 06h, acompanha o status no banco e envia os e-mails |
 | **RLS ligado em todas as tabelas** | O Supabase expõe o schema `public` via REST; sem policy, nada sai pela chave pública |
 
 ## 6. Prompts da camada de IA
@@ -320,6 +323,10 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - A execução diária reprocessa 3 dias: mudança de situação em proposição mais antiga só entra numa recarga maior.
 - **Votações × proposições:** a tabela `votacoes` guarda as votações do Plenário no período, mas a API não liga cada votação a uma proposição de forma simples. Por isso não há chave estrangeira entre as duas e o projeto não responde "como cada partido votou na proposição X".
 - As despesas seguem o mês de competência da cota, e não a data do documento.
+- **Substituição do mês de despesas:** só acontece quando o deputado × mês veio com todas as páginas e nenhuma linha foi barrada na validação; caso contrário o mês só recebe upsert (nada é apagado). Isso evita perda de dado, mas um lançamento removido na origem só sai numa carga completa daquele mês.
+- **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução completa fica como artefato do Actions por 14 dias.
+- **Indicador de velocidade:** mede só proposições que entraram por cargas no formato diário (janela de 3 dias); a amostra ainda é pequena e cresce com a operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
+- **Dependências:** as diretas estão fixadas em `requirements.txt`; não há arquivo de *lock* com as transitivas.
 - O histórico do Git tem commits próximos no tempo: o projeto foi construído em sessões concentradas. Os commits não foram reescritos depois.
 - O diagrama da arquitetura está em **Mermaid** (renderiza no próprio GitHub e versiona como texto). Uma versão em Excalidraw foi testada e descartada por legibilidade.
 

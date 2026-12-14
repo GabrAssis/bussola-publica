@@ -7,6 +7,7 @@
     python pipeline.py --retomar         # extração caiu no meio? reaproveita o que já foi salvo hoje
     python pipeline.py --reclassificar   # reclassifica o tema de todas as proposições (reusa os embeddings)
     python pipeline.py --se-nao-rodou-hoje  # usado pelo cron de segurança: não roda se o n8n já rodou hoje
+    python pipeline.py --disparo n8n-123 --origem n8n  # id do disparo: o n8n acompanha exatamente esta execução
 
 Cada execução é registrada na tabela pipeline_execucoes (rodando → sucesso | erro) e os
 notebooks executados (com as saídas) ficam em execucoes/<id>/ para auditoria.
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import traceback
 from pathlib import Path
@@ -61,7 +63,11 @@ def main() -> int:
     ap.add_argument("--retomar", action="store_true")
     ap.add_argument("--reclassificar", action="store_true")
     ap.add_argument("--se-nao-rodou-hoje", action="store_true")
+    ap.add_argument("--disparo", help="id enviado por quem disparou (n8n), gravado na execução")
+    ap.add_argument("--origem", default="manual", choices=["manual", "n8n", "agendado"])
     a = ap.parse_args()
+    if a.disparo and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", a.disparo):
+        ap.error("--disparo: use só letras, números e _ . : - (até 80)")
     if a.retomar:
         os.environ["RETOMAR"] = "1"
     if a.reclassificar:
@@ -74,13 +80,19 @@ def main() -> int:
     eng = engine()
     aplicar_schema(eng)
     with eng.begin() as con:
+        # execução que morreu sem finalizar (máquina desligada, job cancelado) não pode ficar "rodando" para sempre:
+        # passa a erro, e o painel de saúde e o n8n enxergam a falha. O job do Actions tem limite de 45 min; 2 h é folga.
+        con.execute(text("""update pipeline_execucoes set status = 'erro', finalizado_em = now(),
+                               erro = 'interrompida: não finalizou em 2 horas (processo encerrado antes do fim)'
+                             where status = 'rodando' and iniciado_em < now() - interval '2 hours'"""))
         if a.se_nao_rodou_hoje:
             ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where status = 'sucesso'
                 and (iniciado_em at time zone 'America/Sao_Paulo')::date = (now() at time zone 'America/Sao_Paulo')::date""")).scalar()
             if ja_rodou:
                 print("O pipeline já rodou com sucesso hoje (disparado pelo n8n). Nada a fazer.")
                 return 0
-        exec_id = con.execute(text("insert into pipeline_execucoes default values returning id")).scalar()
+        exec_id = con.execute(text("insert into pipeline_execucoes (disparo, origem) values (:d, :o) returning id"),
+                              {"d": a.disparo, "o": a.origem}).scalar()
     os.environ["EXEC_ID"] = str(exec_id)
     saida = ROOT / "execucoes" / str(exec_id)
     saida.mkdir(parents=True, exist_ok=True)

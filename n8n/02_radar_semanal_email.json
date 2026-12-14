@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "f79d9ced-30da-449c-a1bb-7a71d4b7d567",
+      "id": "7c8e20a2-8cc5-45bf-a9f9-28d66d69d0f6",
       "name": "Segunda 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -30,7 +30,7 @@
         "query": "select identificacao, tema, critico, round(relevancia) as relevancia,\n       coalesce(resumo_executivo, ementa) as texto, situacao, link\nfrom vw_top5_email;",
         "options": {}
       },
-      "id": "d713ce6e-1999-4312-a1d5-3132f07e4d0b",
+      "id": "370132f5-66e0-4044-8257-8233bd31e17e",
       "name": "Top 5 da semana",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -51,7 +51,7 @@
         "query": "select t.nome as tema, count(*) as qtd\nfrom proposicoes p join temas t using (id_tema)\nwhere p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days'\ngroup by 1 order by 2 desc;",
         "options": {}
       },
-      "id": "754a7379-beae-498b-acf2-81918ed69f4d",
+      "id": "7385c8cc-677b-4091-98a7-acbabffaaf4d",
       "name": "Volume por tema",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -69,9 +69,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Junta o top 5 com o volume por tema da semana num e-mail executivo\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst top = $('Top 5 da semana').all().map(i => i.json);\nconst kpi = $('Volume por tema').all().map(i => i.json);\nconst total = kpi.reduce((s, r) => s + Number(r.qtd), 0);\nconst cards = top.map((r, i) => `\n  <tr><td style=\"padding:14px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold\">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${esc(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n  </td></tr>`).join('');\nconst barras = kpi.map(r => `<tr><td style=\"font-size:13px;padding:2px 8px 2px 0\">${esc(r.tema)}</td>\n  <td><div style=\"background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / kpi[0].qtd)}px\"></div></td>\n  <td style=\"font-size:13px;padding-left:6px\">${r.qtd}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Radar semanal</h2>\n  <p style=\"color:#718096;margin-top:4px\">${total} proposições normativas entraram na Câmara nos últimos 7 dias. Estas são as 5 mais relevantes.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${cards}</table>\n  <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];"
+        "jsCode": "// Junta o top 5 com o volume por tema da semana num e-mail executivo\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\nconst top = $('Top 5 da semana').all().map(i => i.json);\nconst kpi = $('Volume por tema').all().map(i => i.json);\nconst total = kpi.reduce((s, r) => s + Number(r.qtd), 0);\nconst cards = top.map((r, i) => `\n  <tr><td style=\"padding:14px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold\">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n  </td></tr>`).join('');\nconst barras = kpi.map(r => `<tr><td style=\"font-size:13px;padding:2px 8px 2px 0\">${esc(r.tema)}</td>\n  <td><div style=\"background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / kpi[0].qtd)}px\"></div></td>\n  <td style=\"font-size:13px;padding-left:6px\">${r.qtd}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Radar semanal</h2>\n  <p style=\"color:#718096;margin-top:4px\">${total} proposições normativas entraram na Câmara nos últimos 7 dias. Estas são as 5 mais relevantes.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${cards}</table>\n  <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];"
       },
-      "id": "a82cc2e3-472b-4dbf-b157-875e871bc1ec",
+      "id": "a4c0a034-7ea5-4902-a2b9-3aa0dad043be",
       "name": "Monta e-mail semanal",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -90,7 +90,7 @@
           "appendAttribution": false
         }
       },
-      "id": "64e3cb37-7ac2-4fc3-a9cb-924ded1eeb82",
+      "id": "a92b77e9-4ac6-4c0e-a5fb-84cd57feb2e3",
       "name": "Envia radar semanal",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

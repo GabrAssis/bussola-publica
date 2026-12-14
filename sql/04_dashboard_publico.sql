@@ -208,19 +208,22 @@ where posicao <= 8;
 create view dash_indicadores as
 select
   j.periodo,
-  -- velocidade (dor: "o alerta chega pelo jornal de segunda"): horas da apresentação à entrada no banco,
-  -- só nas proposições que entraram pelas cargas automáticas (até 4 dias depois de apresentadas)
+  -- velocidade (dor: "o alerta chega pelo jornal de segunda"): horas da apresentação na Câmara até a entrada no banco.
+  -- População: proposições cuja 1ª carga (id_execucao_criacao) foi uma execução no formato diário (janela de até 3 dias,
+  -- ou disparada pelo n8n/cron). Cargas históricas de 30/90 dias ficam fora: nelas a "demora" é só a idade do dado.
   (select round(percentile_cont(0.5) within group (order by
           extract(epoch from p.criado_em - (p.data_apresentacao at time zone 'America/Sao_Paulo')) / 3600)::numeric, 1)
-     from proposicoes p
+     from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde
-      and p.criado_em > (p.data_apresentacao at time zone 'America/Sao_Paulo')
-      and p.criado_em < (p.data_apresentacao at time zone 'America/Sao_Paulo') + interval '4 days') as latencia_mediana_h,
-  (select count(*) from proposicoes p
+      and (e.origem in ('n8n', 'agendado') or e.janela_fim - e.janela_inicio <= 3)
+      and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_mediana_h,
+  (select count(*)
+     from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde
-      and p.criado_em > (p.data_apresentacao at time zone 'America/Sao_Paulo')
-      and p.criado_em < (p.data_apresentacao at time zone 'America/Sao_Paulo') + interval '4 days') as latencia_amostra,
-  -- escala (dor: "cada cliente novo exige mais horas de analista"): 6 min de leitura por proposição (premissa)
+      and (e.origem in ('n8n', 'agendado') or e.janela_fim - e.janela_inicio <= 3)
+      and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_amostra,
+  -- escala (dor: "cada cliente novo exige mais horas de analista"): ESTIMATIVA com a premissa de 6 min de leitura
+  -- por proposição; não é tempo medido
   (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.id_tema is not null) as triadas,
   6 as minutos_por_leitura,
   (select round(count(*) * 6 / 60.0) from proposicoes p where p.data_apresentacao >= j.desde and p.id_tema is not null) as horas_poupadas,
