@@ -7,7 +7,7 @@
 Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenAI · n8n · GitHub Actions
 
 **🌐 Portal do projeto: https://gabrassis.github.io/bussola-publica/**
-Apresentação executiva (6 slides), dashboard lendo o banco ao vivo, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
+Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados ao vivo), dashboard lendo o banco ao vivo com recorte de **30 dias e 3 meses** e **9 indicadores de negócio**, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
 
 > **Para quem vai avaliar, os atalhos:**
 > [apresentação executiva](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
@@ -79,6 +79,21 @@ O [`pipeline.py`](pipeline.py) executa os notebooks em ordem e registra cada exe
 ### 📊 Dashboard ao vivo e modelo do banco
 
 O [dashboard do portal](https://gabrassis.github.io/bussola-publica/#dashboard) consulta o Supabase direto pelo navegador, só nas views `dash_*` (as tabelas ficam bloqueadas por RLS).
+Um botão troca o recorte entre **últimos 30 dias** e **últimos 3 meses**, e outro exporta o painel em PDF. Além dos gráficos de tema, partido, deputado e cota, ele traz **9 indicadores**, cada um ligado a uma dor do caso:
+
+| Indicador | Dor que responde |
+|---|---|
+| Velocidade (horas da apresentação na Câmara até o banco) | "O projeto da sexta chegava ao cliente pelo jornal de segunda" |
+| Volume crítico da semana × média | "Ninguém sabia quantas proposições por tema entram por semana" |
+| Urgência em tema crítico | "O que pode ser votado rápido e precisa ser lido primeiro?" |
+| Funil de tramitação | "Em que pé está?" |
+| Quem propõe (deputados, comissões, Executivo) e autores por tema crítico | "Com quem a equipe de relações governamentais deve conversar?" |
+| Coesão partidária | "Dá para prever o voto?" |
+| Escala (horas de leitura poupadas e custo de IA por proposição) | "Cada cliente novo exige mais horas de analista" |
+| Confiança da IA (% desempatada pelo LLM e casos para revisar) | "Posso confiar na classificação?" |
+| Saúde da automação (sucesso, duração, horas desde a última carga) | "Não veio alerta porque não houve nada ou porque quebrou?" |
+
+A identidade visual (marca própria em [`docs/img/marca/`](docs/img/marca/), cores do Brasil com azul como principal) está documentada na aba Documentação do portal.
 
 ![Dashboard lendo o banco ao vivo](docs/img/dashboard.png)
 
@@ -131,23 +146,25 @@ select * from vw_partido_votacoes order by votos_registrados desc;
 select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
 ```
 
-**Carga de 30 dias (16/11 a 14/12/2026) no Supabase:**
+**Dados no Supabase em 14/12/2026** (o mínimo pedido são 30 dias; carregamos também 3 meses, de 15/09 a 14/12/2026):
 
-| Tabela | Linhas | | Qualidade de dados | |
-|---|---:|---|---|---:|
-| proposições (PL, PLP, PEC, MPV, PDL) | **535** | | deputados repetidos na API (1 linha por mandato) | 230 deduplicados |
-| votações do Plenário | **322** | | despesas com documento ≤ 0 | 4 rejeitadas |
-| votos nominais | **15.878** | | despesas com sinal invertido pela API | 98% normalizadas |
-| despesas da cota parlamentar | **8.646** | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
-| deputados · partidos · autores | 649 · 21 · 808 | | | |
+| Tabela | Últimos 30 dias | Últimos 3 meses | | Qualidade de dados | |
+|---|---:|---:|---|---|---:|
+| proposições (PL, PLP, PEC, MPV, PDL) | **543** | **1.243** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
+| votações do Plenário | **322** | **575** | | despesas com documento = 0 | rejeitadas |
+| votos nominais | **15.878** | **17.172** | | despesas com sinal invertido pela API | normalizadas |
+| despesas da cota parlamentar | **8.646** (R$ 13,5 mi) | **27.262** (R$ 44,9 mi) | | estornos de passagem (valor negativo) | **274** guardados como estorno |
+| deputados · partidos · autorias | | 649 · 21 · 1.936 | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
 
-**Custo da camada de IA para os 30 dias: US$ 0,011** (cerca de 6 centavos de real). Medido na tabela `ia_custos`:
+O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
+
+**Custo total da camada de IA: US$ 0,039** (cerca de 21 centavos de real), somando a carga de 30 dias, a de 3 meses e os reprocessamentos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos`:
 
 | Etapa | Itens | Custo (US$) |
 |---|---:|---:|
-| Embeddings das proposições (`text-embedding-3-small`) | 535 | 0,0015 |
-| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 170 | ~0,0045 |
-| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 | 69 | ~0,0055 |
+| Embeddings das proposições (`text-embedding-3-small`) | 1.794 | 0,0050 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 567 | 0,0137 |
+| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 | 235 | 0,0198 |
 
 > Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
 > Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
@@ -157,7 +174,7 @@ select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA cus
 
 ![Proposições por tema](docs/img/kpi_tema_semana.png)
 
-**19% das proposições normativas (101 de 535) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
+**19% das proposições normativas dos últimos 30 dias (102 de 543) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
 Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
 **O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA):
@@ -207,10 +224,12 @@ erDiagram
 | `proposicao_embeddings` | apoio IA | 1 proposição | `id_proposicao` PK/FK, `modelo`, `embedding vector(1536)` |
 | `votacoes` | fato | 1 votação do Plenário | `id_votacao` PK, `data`, `descricao`, `aprovacao`, `id_proposicao_objeto` |
 | `votos` | fato | 1 deputado × votação nominal | (`id_votacao`, `id_deputado`) PK, `tipo_voto`, `sigla_partido` (na data do voto) |
-| `despesas` | fato | 1 documento da cota parlamentar | `id_despesa` PK (hash), `id_deputado` FK, `ano`, `mes`, `tipo_despesa`, `valor_documento`, `valor_liquido`, `valor_liquido_api` |
+| `despesas` | fato | 1 documento da cota parlamentar | `id_despesa` PK (hash), `id_deputado` FK, `ano`, `mes`, `tipo_despesa`, `valor_documento`, `valor_liquido`, `valor_liquido_api`, `tipo_lancamento` (despesa ou estorno) |
+| `raw_api` | bruto | 1 etapa da extração × dia | (`data_carga`, `etapa`) PK, `id_execucao`, janela, `registros`, `conteudo jsonb` (o JSON exatamente como a API devolveu) |
 | `pipeline_execucoes` · `dq_rejeicoes` · `ia_custos` | operação | 1 execução / regra / chamada | status, linhas carregadas, rejeições de qualidade, tokens e custo em US$ |
 
 **Views de negócio:** `vw_proposicoes_semana`, `vw_top5_email`, `vw_kpi_tema_semana`, `vw_partido_votacoes`, `vw_deputado_atividade`.
+**Views públicas do dashboard** (únicas liberadas para a chave do navegador): `dash_*`, com a coluna `periodo` (30 ou 90 dias), em [`sql/04_dashboard_publico.sql`](sql/04_dashboard_publico.sql).
 DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`sql/02_temas_e_views.sql`](sql/02_temas_e_views.sql).
 
 ## 5. Decisões e por quê
@@ -221,8 +240,9 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Votações só do Plenário** | É onde se decide. Das 322 votações em 30 dias, só ~11% são nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
 | **Bruto salvo antes do tratamento, etapa por etapa** | Cada etapa da extração grava o JSON exatamente como veio assim que termina, em arquivo (`data/raw/<data>/`, que vira artefato do Actions mesmo se a execução falhar) e na tabela **`raw_api`** do Supabase (camada bruta permanente). Se der erro no meio, nada do que já foi baixado se perde: `pipeline.py --retomar` continua de onde parou e `--pular-extracao` refaz o tratamento sem chamar a API |
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
-| **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro (combinação verificada como única na API). As duplicatas foram apagadas e os 30 dias recarregados |
-| **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria. Documento com valor ≤ 0 continua rejeitado |
+| **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro. Na carga de 3 meses apareceram poucos lançamentos legítimos que dividem essa combinação; eles recebem um sufixo de ordem estável (por competência, tipo, fornecedor e valor). As duplicatas foram apagadas e os 30 dias recarregados |
+| **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria |
+| **Despesas: estornos entram como estorno** (achado da carga de 3 meses) | Passagens aéreas canceladas vêm com `valorDocumento` negativo. Rejeitá-las inflava o gasto. Agora viram `tipo_lancamento = 'estorno'` com valor negativo (uma *check constraint* garante o sinal), e os painéis somam só as despesas: **274 estornos, −R$ 342 mil** em 3 meses. Telefonia vem com código de documento 0; nesses casos a chave usa o número do documento. Cada mês recebido de um deputado substitui o anterior, então um lançamento que a Câmara corrigiu não fica duplicado |
 | **Partido na data do voto** no fato `votos` | Para analisar "como o partido X votou", vale o partido no dia, não o atual |
 | **Embeddings para classificar** (e não pedir o tema ao LLM) | São consistentes (mesmo texto, mesmo tema), custam frações de centavo, a **margem** mede a dúvida e o vetor fica salvo no pgvector para busca semântica futura |
 | **Desempate híbrido por LLM** | O teste com 10 proposições mostrou acordos internacionais caindo em "Trabalho" com margem de 0,003. Quando a margem fica abaixo de 0,03, o LLM escolhe entre os **3 temas mais próximos**, sem poder inventar tema |

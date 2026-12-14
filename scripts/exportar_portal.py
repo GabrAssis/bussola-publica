@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 SAIDA = ROOT / "docs" / "data"
 DASH = ["dash_resumo", "dash_temas", "dash_tema_semana", "dash_top", "dash_partidos",
-        "dash_deputados", "dash_despesas", "dash_execucoes", "dash_custos"]
+        "dash_deputados", "dash_despesas", "dash_execucoes", "dash_custos",
+        "dash_indicadores", "dash_urgentes", "dash_funil", "dash_autores_criticos", "dash_origem", "dash_coesao", "dash_revisar"]
 
 
 def conv(v):

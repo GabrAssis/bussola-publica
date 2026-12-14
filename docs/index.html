@@ -5,49 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bússola Pública · Inteligência legislativa automatizada</title>
 <meta name="description" content="Pipeline de dados com IA que monitora a Câmara dos Deputados: apresentação, dashboard ao vivo, documentação, dicionário do banco e glossário.">
+<link rel="icon" type="image/svg+xml" href="img/marca/simbolo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
+/* ═══ Identidade visual Bússola Pública ═══
+   Fundo branco · azul como cor principal · amarelo e verde do Brasil nos detalhes.
+   Amarelo só em preenchimentos e detalhes (não tem contraste para texto sobre branco). */
 :root{
-  --bg:#0a0f1c; --bg-2:#0e1526; --card:#151b2b; --card-2:#1b2337; --line:#263049;
-  --text:#eef1f7; --text-2:#a9b3c7; --text-3:#7b869c;
-  --gold:#f2b544; --gold-2:#ffd27a;
-  --series-1:#338ced; --series-2:#e76624;
-  --good:#0aac23; --critical:#dc3c3d; --warning:#fbb315;
-  --radius:16px; --header:64px;
+  --bg:#ffffff; --bg-2:#f5f8fc; --card:#ffffff; --card-2:#f7f9fd; --line:#dde4ee; --line-2:#c9d3e1;
+  --text:#0f1b2d; --text-2:#46566e; --text-3:#6b7a90;
+  --azul:#1b5fb8; --azul-2:#134a91; --azul-escuro:#0b2f63; --azul-claro:#e8f0fb;
+  --verde:#00953a; --verde-2:#00702b; --verde-claro:#e6f5ec;
+  --amarelo:#ffd200; --amarelo-2:#d9a400; --amarelo-claro:#fff7d1;
+  --gold:var(--azul); --gold-2:var(--azul-2);            /* nomes antigos, mantidos por compatibilidade */
+  --series-1:#1b5fb8; --series-2:#00953a; --neutro:#a9b8cc;
+  --good:#00953a; --critical:#c8102e; --warning:#d9a400;
+  --radius:16px; --header:66px;
   --serif:'Fraunces',Georgia,serif; --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',Consolas,monospace;
-  color-scheme:dark;
+  --sombra:0 1px 2px rgba(15,27,45,.06),0 8px 24px -12px rgba(15,27,45,.18);
+  color-scheme:light;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#0a0f1c}
+html,body{height:100%;background:#fff}
 body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow:hidden}
-a{color:var(--gold-2);text-decoration:none} a:hover{text-decoration:underline}
+a{color:var(--azul);text-decoration:none} a:hover{text-decoration:underline}
 code,.mono{font-family:var(--mono);font-size:.88em}
-code{background:#0c1220;border:1px solid var(--line);padding:1px 6px;border-radius:6px;color:#ffd9a0}
+code{background:var(--azul-claro);border:1px solid #d3e2f6;padding:1px 6px;border-radius:6px;color:var(--azul-escuro)}
 
-/* ── fundo vivo ── */
+/* ── faixa Brasil e fundo ── */
+.faixa-br{position:fixed;top:0;left:0;right:0;height:4px;z-index:60;background:linear-gradient(90deg,var(--verde) 0 33.3%,var(--amarelo) 33.3% 66.6%,var(--azul) 66.6% 100%)}
 .aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
-.aurora::before,.aurora::after{content:"";position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(90px);opacity:.22;animation:drift 26s ease-in-out infinite alternate}
-.aurora::before{background:radial-gradient(circle,#2c5cff 0,transparent 60%);top:-30vmax;left:-20vmax}
-.aurora::after{background:radial-gradient(circle,#f2b544 0,transparent 62%);bottom:-35vmax;right:-25vmax;animation-delay:-9s;opacity:.14}
-.grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
+.aurora::before,.aurora::after{content:"";position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(100px);opacity:.10;animation:drift 30s ease-in-out infinite alternate}
+.aurora::before{background:radial-gradient(circle,var(--azul) 0,transparent 60%);top:-30vmax;left:-20vmax}
+.aurora::after{background:radial-gradient(circle,var(--amarelo) 0,transparent 62%);bottom:-35vmax;right:-25vmax;animation-delay:-9s;opacity:.12}
+.grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(27,95,184,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(27,95,184,.05) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 75%)}
 @keyframes drift{to{transform:translate(12vmax,8vmax) scale(1.15)}}
 
 /* ── header e abas ── */
-header{position:fixed;top:0;left:0;right:0;height:var(--header);z-index:50;display:flex;align-items:center;gap:28px;padding:0 28px;background:rgba(10,15,28,.72);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:800;font-size:20px;letter-spacing:.2px;white-space:nowrap}
-.logo .needle{width:30px;height:30px;animation:needle 6s ease-in-out infinite}
+header{position:fixed;top:4px;left:0;right:0;height:calc(var(--header) - 4px);z-index:50;display:flex;align-items:center;gap:28px;padding:0 28px;background:rgba(255,255,255,.88);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:800;font-size:20px;letter-spacing:-.2px;white-space:nowrap;color:var(--azul-escuro)}
+.logo .pub{color:var(--azul)}
+.logo .needle{width:32px;height:32px}
+.logo .needle .agulha{transform-origin:16px 16px;animation:needle 6s ease-in-out infinite}
 @keyframes needle{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(18deg)}}
 nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 nav.tabs button{background:none;border:0;color:var(--text-2);font:500 14.5px var(--sans);padding:9px 14px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:.2s}
-nav.tabs button:hover{color:var(--text);background:rgba(255,255,255,.05)}
-nav.tabs button[aria-selected=true]{color:#111;background:var(--gold);font-weight:600}
+nav.tabs button:hover{color:var(--azul-escuro);background:var(--azul-claro)}
+nav.tabs button[aria-selected=true]{color:#fff;background:var(--azul);font-weight:600;box-shadow:inset 0 -3px 0 var(--amarelo)}
 .header-right{margin-left:auto;display:flex;gap:10px;align-items:center}
-.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--text-2);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--text-2);white-space:nowrap;background:#fff}
 .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
-.pill.live .dot{background:var(--good);box-shadow:0 0 0 0 rgba(10,172,35,.7);animation:pulse 2s infinite}
-@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(10,172,35,0)}100%{box-shadow:0 0 0 0 rgba(10,172,35,0)}}
+.pill.live .dot{background:var(--verde);box-shadow:0 0 0 0 rgba(0,149,58,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(0,149,58,0)}100%{box-shadow:0 0 0 0 rgba(0,149,58,0)}}
 
 main{position:relative;z-index:1;height:100%;padding-top:var(--header)}
 .panel{display:none;height:calc(100vh - var(--header));overflow-y:auto;scroll-behavior:smooth}
@@ -60,180 +71,413 @@ main{position:relative;z-index:1;height:100%;padding-top:var(--header)}
 .reveal.d1{transition-delay:.12s}.reveal.d2{transition-delay:.24s}.reveal.d3{transition-delay:.36s}.reveal.d4{transition-delay:.48s}.reveal.d5{transition-delay:.6s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
 
-/* ── slides ── */
-#apresentacao{scroll-snap-type:y mandatory}
-.slide{min-height:calc(100vh - var(--header));scroll-snap-align:start;display:flex;align-items:center;position:relative}
-.slide .wrap{width:100%;padding-top:40px;padding-bottom:40px}
-.kicker{font:600 12.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-h1.hero{font-family:var(--serif);font-weight:800;font-size:clamp(40px,6.2vw,84px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 22px}
-h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.015em;margin:10px 0 18px}
-.grad{background:linear-gradient(92deg,var(--gold-2),var(--gold) 40%,#ff8a5c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.kicker{font:700 12.5px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--verde-2);display:inline-flex;align-items:center;gap:10px}
+.kicker::before{content:"";width:22px;height:4px;border-radius:2px;background:var(--amarelo);box-shadow:-0 0 0 1px rgba(217,164,0,.25)}
+h1.hero{font-family:var(--serif);font-weight:800;font-size:clamp(40px,6.2vw,84px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 22px;color:var(--azul-escuro)}
+h2.title{font-family:var(--serif);font-weight:800;font-size:clamp(30px,4vw,52px);line-height:1.08;letter-spacing:-.015em;margin:10px 0 18px;color:var(--azul-escuro)}
+.grad{background:linear-gradient(92deg,var(--azul) 0,var(--azul) 45%,var(--verde) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{font-size:clamp(17px,1.6vw,21px);color:var(--text-2);max-width:760px}
-.slide-num{position:absolute;bottom:24px;right:32px;font:600 13px var(--mono);color:var(--text-3)}
-.dots{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:10px}
-.dots button{width:10px;height:10px;border-radius:50%;border:1px solid var(--text-3);background:transparent;cursor:pointer;transition:.25s}
-.dots button.on{background:var(--gold);border-color:var(--gold);transform:scale(1.35)}
+.lead b{color:var(--text)}
 .scroll-hint{margin-top:42px;color:var(--text-3);font-size:13px;display:flex;align-items:center;gap:8px}
 .scroll-hint span{display:inline-block;animation:bob 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(6px)}}
 
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-top:34px}
-.stat{background:linear-gradient(180deg,var(--card-2),var(--card));border:1px solid var(--line);border-radius:var(--radius);padding:22px 22px 18px;position:relative;overflow:hidden}
-.stat::after{content:"";position:absolute;inset:auto -40% -60% auto;width:140px;height:140px;background:radial-gradient(circle,rgba(242,181,68,.18),transparent 70%)}
-.stat .n{font-family:var(--serif);font-weight:800;font-size:clamp(34px,3.4vw,48px);line-height:1;color:var(--text)}
+.stat{background:#fff;border:1px solid var(--line);border-top:4px solid var(--azul);border-radius:var(--radius);padding:22px 22px 18px;position:relative;overflow:hidden;box-shadow:var(--sombra)}
+.stat:nth-child(2){border-top-color:var(--verde)}.stat:nth-child(3){border-top-color:var(--amarelo)}
+.stat .n{font-family:var(--serif);font-weight:800;font-size:clamp(34px,3.4vw,48px);line-height:1;color:var(--azul-escuro)}
 .stat .l{color:var(--text-2);font-size:14px;margin-top:8px}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:30px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:transform .3s,border-color .3s}
-.card:hover{transform:translateY(-4px);border-color:#3a4766}
+.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:transform .3s,border-color .3s,box-shadow .3s;box-shadow:var(--sombra)}
+.card:hover{transform:translateY(-4px);border-color:var(--azul)}
 .card .ic{font-size:26px;margin-bottom:10px}
-.card h4{font-size:16.5px;margin-bottom:6px}
+.card h4{font-size:16.5px;margin-bottom:6px;color:var(--azul-escuro)}
 .card p{color:var(--text-2);font-size:14.5px}
-.quote{margin-top:34px;font-family:var(--serif);font-style:italic;font-size:clamp(22px,2.4vw,32px);line-height:1.25;border-left:3px solid var(--gold);padding-left:22px}
+.quote{margin-top:34px;font-family:var(--serif);font-style:italic;font-size:clamp(22px,2.4vw,32px);line-height:1.25;border-left:4px solid var(--amarelo);padding-left:22px;color:var(--azul-escuro)}
 
 /* fluxo animado */
 .flow{display:grid;grid-template-columns:repeat(7,1fr);gap:0;margin-top:40px;align-items:stretch}
-.node{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 12px;text-align:center;position:relative;z-index:1}
-.node .e{font-size:26px}.node b{display:block;font-size:14px;margin:6px 0 4px}.node small{color:var(--text-2);font-size:12.2px;line-height:1.35;display:block}
-.node.hl{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 10px 40px -10px rgba(242,181,68,.45)}
+.node{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 12px;text-align:center;position:relative;z-index:1;box-shadow:var(--sombra)}
+.node .e{font-size:26px}.node b{display:block;font-size:14px;margin:6px 0 4px;color:var(--azul-escuro)}.node small{color:var(--text-2);font-size:12.2px;line-height:1.35;display:block}
+.node.hl{border-color:var(--azul);box-shadow:0 0 0 1px var(--azul),0 10px 30px -10px rgba(27,95,184,.45)}
 .flow .link{position:relative;display:flex;align-items:center}
 .flow-row{display:flex;align-items:stretch;gap:0;margin-top:40px}
 .flow-row .node{flex:1}
-.pipe{width:46px;flex:none;align-self:center;height:4px;position:relative;background:repeating-linear-gradient(90deg,var(--gold) 0 8px,transparent 8px 16px);background-size:32px 4px;animation:flowx 1s linear infinite;opacity:.85}
+.pipe{width:46px;flex:none;align-self:center;height:4px;position:relative;background:repeating-linear-gradient(90deg,var(--verde) 0 8px,transparent 8px 16px);background-size:32px 4px;animation:flowx 1s linear infinite;opacity:.9}
 @keyframes flowx{to{background-position:32px 0}}
 .badges{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
-.badge{font-size:13px;padding:6px 12px;border-radius:999px;background:rgba(242,181,68,.1);border:1px solid rgba(242,181,68,.35);color:var(--gold-2)}
+.badge{font-size:13px;padding:6px 12px;border-radius:999px;background:var(--amarelo-claro);border:1px solid #f1d46b;color:#5c4500;font-weight:500}
 
 .two{display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:start;margin-top:26px}
 .ai-steps{display:flex;flex-direction:column;gap:12px}
-.ai-step{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
-.ai-step .k{font:700 13px var(--mono);color:#111;background:var(--gold);border-radius:8px;padding:4px 8px;flex:none}
+.ai-step{display:flex;gap:14px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--sombra)}
+.ai-step .k{font:700 13px var(--mono);color:#fff;background:var(--azul);border-radius:8px;padding:4px 8px;flex:none}
 .ai-step p{color:var(--text-2);font-size:14.5px}.ai-step b{color:var(--text)}
-.mail{background:#f7f5ef;color:#1f2430;border-radius:14px;overflow:hidden;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);transform:rotate(1.2deg);transition:transform .5s}
+.mail{background:#fff;color:#1f2430;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 30px 60px -24px rgba(15,27,45,.35);transform:rotate(1.2deg);transition:transform .5s}
 .mail:hover{transform:rotate(0) scale(1.01)}
-.mail .bar{background:#e9e5da;padding:10px 14px;font-size:12.5px;color:#5c6270;display:flex;gap:8px;align-items:center}
+.mail .bar{background:var(--bg-2);border-bottom:1px solid var(--line);padding:10px 14px;font-size:12.5px;color:#5c6270;display:flex;gap:8px;align-items:center}
 .mail .bar i{width:10px;height:10px;border-radius:50%;background:#e0695a;display:inline-block}.mail .bar i:nth-child(2){background:#e8b44a}.mail .bar i:nth-child(3){background:#5fbf6e}
 .mail .body{padding:18px 20px}
-.mail h5{font-family:var(--serif);font-size:19px;margin-bottom:2px}
-.mail .tag{font:700 11px var(--sans);letter-spacing:.06em;color:#c53030;text-transform:uppercase}
+.mail h5{font-family:var(--serif);font-size:19px;margin-bottom:2px;color:var(--azul-escuro)}
+.mail .tag{font:700 11px var(--sans);letter-spacing:.06em;color:var(--verde-2);text-transform:uppercase}
 .mail .pt{white-space:pre-line;font-size:13.8px;line-height:1.5;margin-top:6px}
 
 .shots{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:22px}.shots.tres{grid-template-columns:repeat(3,1fr)}
-.shot{background:var(--card);border:1px dashed #3a4766;border-radius:14px;min-height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--text-3);font-size:13.5px;text-align:center;padding:10px}
+.shot{background:var(--bg-2);border:1px solid var(--line);border-radius:14px;min-height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--text-3);font-size:13.5px;text-align:center;padding:10px;box-shadow:var(--sombra)}
 .shot img{width:100%;height:100%;object-fit:cover;border-radius:10px}
-.btn{display:inline-flex;align-items:center;gap:8px;background:var(--gold);color:#111;font-weight:600;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-size:14.5px;transition:.2s}
-.btn:hover{background:var(--gold-2);text-decoration:none;transform:translateY(-2px)}
-.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--azul);color:#fff;font-weight:600;padding:11px 18px;border-radius:999px;border:0;cursor:pointer;font-size:14.5px;transition:.2s}
+.btn:hover{background:var(--azul-2);text-decoration:none;transform:translateY(-2px)}
+.btn.ghost{background:#fff;color:var(--azul-escuro);border:1px solid var(--line-2)}
+.btn.ghost:hover{border-color:var(--azul);background:var(--azul-claro)}
 
 /* ── dashboard ── */
 .dash-head{display:flex;justify-content:space-between;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:22px}
-.dash-head h2{font-family:var(--serif);font-size:34px;line-height:1.1}
+.dash-head h2{font-family:var(--serif);font-size:34px;line-height:1.1;color:var(--azul-escuro)}
 .status-line{color:var(--text-2);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .status{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;padding:3px 10px;border-radius:999px}
-.status.ok{color:#7ee38d;background:rgba(10,172,35,.12)}.status.err{color:#ff9a9a;background:rgba(220,60,61,.14)}
+.status.ok{color:var(--verde-2);background:var(--verde-claro)}.status.err{color:#a50e26;background:#fde8eb}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-.kpi .v{font-family:var(--serif);font-weight:800;font-size:26px;line-height:1.15;white-space:nowrap}
+.kpi{background:#fff;border:1px solid var(--line);border-left:4px solid var(--azul);border-radius:14px;padding:16px 18px;box-shadow:var(--sombra)}
+.kpi:nth-child(2){border-left-color:var(--verde)}.kpi:nth-child(5){border-left-color:var(--amarelo)}
+.kpi .v{font-family:var(--serif);font-weight:800;font-size:26px;line-height:1.15;white-space:nowrap;color:var(--azul-escuro)}
 .kpi .t{color:var(--text-2);font-size:13.5px;margin-top:4px}
+.leitura{margin-top:18px;background:var(--azul-claro);border:1px solid #cfe0f6;border-left:4px solid var(--amarelo);border-radius:14px;padding:16px 20px}
+.leitura h3{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--azul-2);margin-bottom:6px}
+.leitura ul{padding-left:18px;color:var(--text);font-size:15px}.leitura li{margin:3px 0}
+.insight{font-size:13.5px;color:var(--text);background:var(--bg-2);border-radius:10px;padding:8px 12px;margin:-4px 0 12px;border-left:3px solid var(--verde)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 14px;min-width:0}
+.box{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px 20px 14px;min-width:0;box-shadow:var(--sombra)}
 .box.full{grid-column:1/-1}
-.box h3{font-size:16.5px;margin-bottom:2px}
+.box h3{font-size:16.5px;margin-bottom:2px;color:var(--azul-escuro)}
 .box .sub{color:var(--text-2);font-size:13.5px;margin-bottom:14px}
 .ctrl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
-.chip{background:transparent;border:1px solid var(--line);color:var(--text-2);font:500 12.8px var(--sans);padding:5px 11px;border-radius:999px;cursor:pointer}
-.chip.on{background:var(--text);color:#111;border-color:var(--text)}
+.chip{background:#fff;border:1px solid var(--line-2);color:var(--text-2);font:500 12.8px var(--sans);padding:5px 11px;border-radius:999px;cursor:pointer}
+.chip:hover{border-color:var(--azul);color:var(--azul-escuro)}
+.chip.on{background:var(--azul);color:#fff;border-color:var(--azul)}
 .legend{display:flex;gap:16px;font-size:13px;color:var(--text-2);margin-bottom:10px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .bars{display:flex;flex-direction:column;gap:2px}
 .brow{display:grid;grid-template-columns:minmax(120px,38%) 1fr 64px;align-items:center;gap:10px;padding:4px 6px;border-radius:8px;cursor:default}
-.brow:hover{background:rgba(255,255,255,.04)}
+.brow:hover{background:var(--bg-2)}
 .brow .lb{font-size:13.2px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brow .track{height:14px;position:relative}
 .brow .fill{height:100%;border-radius:0 4px 4px 0;width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
 .brow .val{font:600 12.8px var(--mono);color:var(--text-2);text-align:right}
 .brow img{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:7px}
 details.tbl{margin-top:10px;font-size:13px;color:var(--text-2)}
-details.tbl summary{cursor:pointer;color:var(--text-3)}
+details.tbl summary{cursor:pointer;color:var(--azul)}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--text-2);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.05em}
+th{color:var(--azul-2);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.05em;background:var(--bg-2)}
 td.num,th.num{text-align:right;font-family:var(--mono)}
 .props{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
-.prop{background:var(--bg-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:.25s}
-.prop:hover{border-color:#3a4766;transform:translateY(-2px)}
+.prop{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;transition:.25s}
+.prop:hover{border-color:var(--azul);transform:translateY(-2px);box-shadow:var(--sombra)}
 .prop .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.prop .tema{font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
-.prop .tema.crit{color:#ffb38a}
-.prop .rel{font:700 12px var(--mono);background:rgba(242,181,68,.14);color:var(--gold-2);padding:2px 8px;border-radius:999px}
+.prop .tema{font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.prop .tema.crit{color:var(--verde-2)}
+.prop .rel{font:700 12px var(--mono);background:var(--amarelo-claro);color:#5c4500;padding:2px 8px;border-radius:999px;border:1px solid #f1d46b}
 .prop h4{font-size:16px;margin:6px 0}
 .prop .txt{white-space:pre-line;font-size:13.6px;color:var(--text-2);line-height:1.5}
-.tip{position:fixed;z-index:100;pointer-events:none;background:#0b1120;border:1px solid #3a4766;border-radius:10px;padding:8px 11px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:opacity .12s;max-width:320px}
-.tip b{display:block;margin-bottom:2px}
+.tip{position:fixed;z-index:100;pointer-events:none;background:#fff;color:var(--text);border:1px solid var(--line-2);border-radius:10px;padding:8px 11px;font-size:13px;box-shadow:0 10px 30px rgba(15,27,45,.18);opacity:0;transition:opacity .12s;max-width:320px}
+.tip b{display:block;margin-bottom:2px;color:var(--azul-escuro)}
 
 /* ── documentação ── */
 .doc{display:grid;grid-template-columns:230px 1fr;gap:40px}
 .toc{position:sticky;top:24px;align-self:start;font-size:14px}
 .toc a{display:block;color:var(--text-2);padding:6px 10px;border-left:2px solid var(--line)}
-.toc a:hover,.toc a.on{color:var(--text);border-left-color:var(--gold);text-decoration:none}
+.toc a:hover,.toc a.on{color:var(--azul-escuro);border-left-color:var(--azul);text-decoration:none;background:var(--azul-claro)}
 .doc section{padding-bottom:34px;margin-bottom:34px;border-bottom:1px solid var(--line)}
-.doc h2{font-family:var(--serif);font-size:30px;margin-bottom:12px}
-.doc h3{font-size:18px;margin:20px 0 8px}
-.doc p,.doc li{color:#cfd6e4;font-size:15.5px}
+.doc h2{font-family:var(--serif);font-size:30px;margin-bottom:12px;color:var(--azul-escuro)}
+.doc h3{font-size:18px;margin:20px 0 8px;color:var(--azul-escuro)}
+.doc p,.doc li{color:#2c3a50;font-size:15.5px}
 .doc ul,.doc ol{padding-left:22px;margin:8px 0}.doc li{margin:4px 0}
 .doc table{margin:12px 0}
-pre{background:#0b1120;border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:13px/1.6 var(--mono);color:#d7deea;margin:10px 0;white-space:pre-wrap}
-.callout{background:rgba(242,181,68,.08);border:1px solid rgba(242,181,68,.3);border-radius:12px;padding:14px 16px;margin:14px 0;font-size:15px}
-.arch{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:14px 0;overflow-x:auto}
+pre{background:#0f1b2d;border:1px solid #0f1b2d;border-radius:12px;padding:14px 16px;overflow-x:auto;font:13px/1.6 var(--mono);color:#e3eaf5;margin:10px 0;white-space:pre-wrap}
+.callout{background:var(--amarelo-claro);border:1px solid #f1d46b;border-left:4px solid var(--amarelo-2);border-radius:12px;padding:14px 16px;margin:14px 0;font-size:15px}
+.arch{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:14px 0;overflow-x:auto;box-shadow:var(--sombra)}
 .arch svg{min-width:860px;width:100%;height:auto}
 .arch .flowline{stroke-dasharray:6 6;animation:dash 1.2s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-24}}
 
+/* identidade visual (seção da documentação) */
+.marca-logos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0}
+.marca-logos figure{border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;background:#fff}
+.marca-logos figure.escuro{background:var(--azul-escuro)}
+.marca-logos img{max-width:100%;height:64px;object-fit:contain}
+.marca-logos figcaption{font-size:12.5px;color:var(--text-3)}.marca-logos .escuro figcaption{color:#c9d6ea}
+.paleta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.cor{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.cor i{display:block;height:64px}
+.cor div{padding:8px 10px;font-size:13px}.cor b{display:block;color:var(--text)}.cor code{font-size:12px}
+
 /* ── banco ── */
-.search{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);color:var(--text);padding:11px 14px;border-radius:12px;font:15px var(--sans);outline:none}
-.search:focus{border-color:var(--gold)}
+.search{width:100%;max-width:420px;background:#fff;border:1px solid var(--line-2);color:var(--text);padding:11px 14px;border-radius:12px;font:15px var(--sans);outline:none}
+.search:focus{border-color:var(--azul);box-shadow:0 0 0 3px var(--azul-claro)}
 .db-legend{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 22px}
-.tbcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
+.tbcard{background:#fff;border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;box-shadow:var(--sombra)}
 .tbcard summary{list-style:none;cursor:pointer;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .tbcard summary::-webkit-details-marker{display:none}
-.tbcard summary .nm{font:600 16px var(--mono)}
+.tbcard summary .nm{font:600 16px var(--mono);color:var(--azul-escuro)}
 .tbcard summary .ds{color:var(--text-2);font-size:14px;flex:1 1 380px}
 .tbcard summary .rows{font:600 12.5px var(--mono);color:var(--text-3)}
 .tbcard .inner{padding:0 20px 16px}
 .kind{font:700 10.5px var(--sans);letter-spacing:.08em;padding:3px 8px;border-radius:6px;text-transform:uppercase}
-.kind.FATO{background:rgba(51,140,237,.16);color:#8fc2ff}.kind.DIMENSÃO{background:rgba(242,181,68,.16);color:var(--gold-2)}
-.kind.PONTE{background:rgba(152,135,239,.18);color:#c3b8ff}.kind.APOIO{background:rgba(0,168,136,.16);color:#6fe3c9}
-.kind.OPERAÇÃO{background:rgba(255,255,255,.08);color:var(--text-2)}.kind.VIEW{background:rgba(231,102,36,.16);color:#ffb38a}
+.kind.FATO{background:var(--azul-claro);color:var(--azul-2)}.kind.DIMENSÃO{background:var(--amarelo-claro);color:#6b5000}
+.kind.PONTE{background:#efecfd;color:#4b3aa8}.kind.APOIO{background:var(--verde-claro);color:var(--verde-2)}
+.kind.OPERAÇÃO{background:#eef1f5;color:var(--text-2)}.kind.VIEW{background:#fdeee6;color:#9a3d0c}.kind.BRUTO{background:#eef1f5;color:#334155}
 .k{font:700 10px var(--mono);padding:1px 5px;border-radius:4px;margin-left:6px}
-.k.pk{background:var(--gold);color:#111}.k.fk{background:#2c4a7a;color:#cfe3ff}
+.k.pk{background:var(--amarelo);color:#3d2e00}.k.fk{background:var(--azul-claro);color:var(--azul-2)}
 
 /* ── glossário ── */
 .gl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:20px}
-.term{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
-.term h4{font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.term h4 small{font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.term{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--sombra)}
+.term h4{font-size:16px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;color:var(--azul-escuro)}
+.term h4 small{font:600 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--verde-2)}
 .term p{color:var(--text-2);font-size:14.5px;margin-top:6px}
-.term p em{color:var(--gold-2);font-style:normal}
+.term p em{color:var(--azul-2);font-style:normal;font-weight:600}
 .letters{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 
 footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
+footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--azul-escuro);font-weight:600}
 @media (max-width:900px){
-  .flow-row{flex-direction:column}.pipe{width:4px;height:26px;background:repeating-linear-gradient(180deg,var(--gold) 0 8px,transparent 8px 16px);animation:none}
+  .flow-row{flex-direction:column}.pipe{width:4px;height:26px;background:repeating-linear-gradient(180deg,var(--verde) 0 8px,transparent 8px 16px);animation:none}
   .two,.grid2,.doc{grid-template-columns:1fr}.toc{display:none}.shots,.shots.tres{grid-template-columns:1fr}.dots{display:none}
   header{gap:12px;padding:0 14px}.header-right{display:none}
 }
+
+/* ── relatório em PDF (botão "Exportar PDF" no dashboard) ── */
+.so-impressao{display:none}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{overflow:visible;font-size:12px}
+  html,body,main,.panel{height:auto!important;overflow:visible!important}
+  .faixa-br{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header,.aurora,.grid-bg,.dots,#apresentacao,#documentacao,#banco,#glossario,#periodoCtrl,#btnRefresh,#btnPdf,.ctrl,details.tbl{display:none!important}
+  #dashboard{display:block!important}
+  main{padding-top:0}
+  .wrap{padding:0;max-width:none}
+  .so-impressao{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--azul);padding-bottom:8px;margin-bottom:12px}
+  .box,.kpi,.prop,.leitura{box-shadow:none;break-inside:avoid}
+  .grid2{grid-template-columns:1fr 1fr}
+  .props{grid-template-columns:1fr 1fr}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .brow .fill{transition:none}
+}
+
+
+/* ═══ Relatório (home) — narrativa com rolagem ═══ */
+#apresentacao{scroll-behavior:auto}
+.progresso{position:fixed;top:var(--header);left:0;height:3px;width:100%;z-index:45;transform-origin:0 50%;transform:scaleX(0);
+  background:linear-gradient(90deg,var(--azul),var(--verde),var(--amarelo))}
+.capitulos{position:fixed;left:22px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:14px}
+.capitulos a{display:flex;align-items:center;gap:10px;color:var(--text-3);font:600 11.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;text-decoration:none}
+.capitulos a i{width:22px;height:2px;background:var(--line-2);transition:.35s;display:block}
+.capitulos a span{opacity:0;transform:translateX(-6px);transition:.35s;white-space:nowrap;background:rgba(255,255,255,.9);padding:2px 6px;border-radius:6px}
+.capitulos:hover a span,.capitulos a.on span{opacity:1;transform:none}
+.capitulos{transition:opacity .3s}.capitulos.recolhe{opacity:0;pointer-events:none}
+.capitulos a.on{color:var(--azul-escuro)}.capitulos a.on i{width:40px;background:var(--azul);height:3px}
+
+.cap{position:relative;padding:120px 0}
+.cap .wrap{padding-top:0;padding-bottom:0}
+.cap-num{font:700 13px var(--mono);color:var(--azul);letter-spacing:.1em}
+.cap-num b{color:var(--amarelo-2)}
+
+/* hero com three.js */
+.abertura{min-height:calc(100vh - var(--header));display:flex;align-items:center;position:relative;overflow:hidden;padding:0}
+#cena3d{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.abertura .wrap{position:relative;z-index:2;width:100%}
+.hero-txt{max-width:640px}
+.abertura::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,.96) 0,rgba(255,255,255,.82) 38%,rgba(255,255,255,0) 70%)}
+.palavra{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
+.palavra>span{display:inline-block;transform:translateY(105%);transition:transform .9s cubic-bezier(.2,.75,.15,1)}
+.dividido.in .palavra>span{transform:none}
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.legenda3d{position:absolute;right:28px;bottom:26px;z-index:2;font-size:12.5px;color:var(--text-2);background:rgba(255,255,255,.85);border:1px solid var(--line);
+  border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(6px)}
+.legenda3d i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
+
+/* faixa em movimento */
+.faixa-mov{border-block:1px solid var(--line);background:var(--bg-2);overflow:hidden;padding:14px 0;position:relative;z-index:2}
+.faixa-mov .trilho{display:flex;gap:42px;width:max-content;animation:marquee 60s linear infinite}
+.faixa-mov:hover .trilho{animation-play-state:paused}
+.faixa-mov .item{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:14px;color:var(--text-2)}
+.faixa-mov .item b{color:var(--azul-escuro);font-family:var(--mono);font-size:13px}
+.faixa-mov .item .t{font:700 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--azul-claro);color:var(--azul-2)}
+.faixa-mov .item .t.crit{background:var(--verde-claro);color:var(--verde-2)}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* foto com parallax e revelação por recorte */
+.foto-par{position:relative;border-radius:22px;overflow:hidden;box-shadow:var(--sombra)}
+.foto-par img{width:100%;height:118%;object-fit:cover;display:block;will-change:transform}
+.foto-par figcaption,.credito{font-size:11px;color:var(--text-3);margin-top:8px}
+.credito a{color:var(--text-3);text-decoration:underline}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.foto-alta{height:520px}
+.sobre-foto{position:absolute;left:22px;bottom:22px;right:22px;background:rgba(255,255,255,.94);border-radius:16px;padding:16px 18px;border-left:5px solid var(--amarelo)}
+.sobre-foto .n{font:800 40px/1 var(--serif);color:var(--azul-escuro)}
+.sobre-foto .l{font-size:14px;color:var(--text-2);margin-top:4px}
+
+.revela{position:relative;height:88vh;margin:0 auto;overflow:hidden;clip-path:inset(12% 14% 12% 14% round 28px);will-change:clip-path}
+.revela img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scale(1.18);will-change:transform}
+.revela .veu{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,47,99,.15),rgba(11,47,99,.78))}
+.revela .txt{position:absolute;left:0;right:0;bottom:12%;text-align:center;color:#fff;padding:0 24px}
+.revela .txt h2{font:800 clamp(34px,5vw,68px)/1.04 var(--serif);letter-spacing:-.02em}
+.revela .txt p{font-size:18px;opacity:.92;margin-top:10px}
+.revela .txt .linha-br{display:inline-block;width:80px;height:5px;border-radius:3px;margin-bottom:18px;background:linear-gradient(90deg,var(--verde) 0 33%,var(--amarelo) 33% 66%,#fff 66%)}
+
+/* rolagem fixada: pipeline */
+.fixa{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:start}
+.fixa .palco{position:sticky;top:calc(var(--header) + 40px);height:calc(100vh - var(--header) - 80px);display:flex;align-items:center}
+.pipeline-svg{width:100%;height:auto}
+.pipeline-svg .no rect{fill:#fff;stroke:var(--line-2);stroke-width:1.5;transition:fill .5s,stroke .5s}
+.pipeline-svg .no text{fill:var(--text-2);font:600 13px var(--sans);transition:fill .5s}
+.pipeline-svg .no.on rect{fill:var(--azul);stroke:var(--azul)}
+.pipeline-svg .no.on text{fill:#fff}
+.pipeline-svg .no.feito rect{fill:var(--azul-claro);stroke:var(--azul)}
+.pipeline-svg .no.feito text{fill:var(--azul-escuro)}
+.pipeline-svg .liga{stroke:var(--line-2);stroke-width:2;fill:none}
+.pipeline-svg .liga-viva{stroke:var(--verde);stroke-width:3;fill:none;stroke-linecap:round}
+.passos{display:flex;flex-direction:column;gap:38vh;padding:12vh 0 30vh}
+.passo{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px 24px 20px;box-shadow:var(--sombra);opacity:.35;transform:translateX(18px);transition:.6s}
+.passo.on{opacity:1;transform:none;border-color:var(--azul)}
+.passo .n{font:700 12px var(--mono);color:var(--verde-2);letter-spacing:.1em}
+.passo h3{font:800 24px/1.15 var(--serif);color:var(--azul-escuro);margin:6px 0 8px}
+.passo p{color:var(--text-2);font-size:15.5px}
+.passo code{font-size:.85em}
+
+/* rolagem horizontal: camada de IA */
+.horizontal{position:relative;height:340vh}
+.horizontal .tela{position:sticky;top:var(--header);height:calc(100vh - var(--header));overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.horizontal .cab{padding:0 28px;max-width:1180px;margin:0 auto 26px;width:100%}
+.horizontal .trilho{display:flex;align-items:flex-start;gap:26px;padding:0 max(28px,calc((100vw - 1180px)/2));will-change:transform}
+.ia-card{flex:none;width:min(440px,78vw);min-height:360px;background:#fff;border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:var(--sombra);
+  display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+.ia-card::before{content:"";position:absolute;left:0;top:0;right:0;height:6px;background:var(--azul)}
+.ia-card:nth-child(2)::before{background:var(--verde)}.ia-card:nth-child(3)::before{background:var(--amarelo)}.ia-card:nth-child(4)::before{background:var(--azul-escuro)}
+.ia-card .k{font:800 54px/1 var(--serif);color:var(--azul-claro);-webkit-text-stroke:1.5px var(--azul)}
+.ia-card h3{font:800 24px/1.15 var(--serif);color:var(--azul-escuro)}
+.ia-card p{color:var(--text-2);font-size:15px}
+.ia-card .dado{margin-top:auto;font:700 13px var(--mono);color:var(--verde-2);background:var(--verde-claro);border-radius:10px;padding:8px 12px}
+.ia-card.mail-card{width:min(520px,86vw);padding:0;max-height:calc(100vh - var(--header) - 190px);overflow:auto}
+.ia-card.mail-card::before{display:none}
+.ia-card.mail-card .mail{transform:none;box-shadow:none;border:0;border-radius:22px;height:100%}
+
+/* indicadores (home e dashboard) */
+.ind-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:30px}
+@media (max-width:980px){.ind-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:620px){.ind-grid{grid-template-columns:1fr}}
+.ind{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 20px 16px;box-shadow:var(--sombra);position:relative;overflow:hidden;transition:transform .35s,box-shadow .35s}
+.ind:hover{transform:translateY(-4px);box-shadow:0 18px 40px -20px rgba(15,27,45,.35)}
+.ind .rot{font:700 11px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--azul-2)}
+.ind .v{font:800 38px/1.05 var(--serif);color:var(--azul-escuro);margin:8px 0 2px;white-space:nowrap}
+.ind .v small{font:600 15px var(--sans);color:var(--text-2);margin-left:4px}
+.ind .d{font-size:13.5px;color:var(--text-2)}
+.ind .dor{margin-top:12px;font-size:13px;color:var(--text);background:var(--amarelo-claro);border-radius:10px;padding:8px 10px;border-left:3px solid var(--amarelo-2)}
+.ind .dor b{color:#5c4500}
+.ind .nota{font-size:11.5px;color:var(--text-3);margin-top:8px}
+
+/* texto que se preenche com a rolagem */
+.preenche{font:700 clamp(28px,3.6vw,50px)/1.18 var(--serif);letter-spacing:-.01em;max-width:1000px}
+.preenche span{color:#cfd8e5;transition:color .25s}
+.preenche span.on{color:var(--azul-escuro)}
+.preenche span.on.dest{color:var(--verde-2)}
+
+/* galeria com inclinação */
+.galeria{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:34px;perspective:1000px}
+.galeria figure{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#fff;box-shadow:var(--sombra);transition:transform .2s ease-out;transform-style:preserve-3d}
+.galeria img{width:100%;height:220px;object-fit:cover;object-position:top;display:block}
+.galeria figcaption{padding:10px 14px;font-size:13px;color:var(--text-2)}
+
+.cta-final{margin-top:90px;border-radius:28px;padding:56px 48px;color:#fff;position:relative;overflow:hidden;
+  background:radial-gradient(circle at 85% 20%,rgba(255,210,0,.35),transparent 40%),radial-gradient(circle at 10% 90%,rgba(0,149,58,.45),transparent 45%),var(--azul-escuro)}
+.cta-final h2{font:800 clamp(30px,3.8vw,48px)/1.1 var(--serif);max-width:760px}
+.cta-final p{opacity:.9;margin-top:12px;max-width:640px;font-size:17px}
+.cta-final .btn{background:var(--amarelo);color:#1d1600}.cta-final .btn:hover{background:#ffe066}
+.cta-final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+
+.magnetico{transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+
+/* transição entre abas */
+.panel.active{animation:entraPainel .55s cubic-bezier(.2,.7,.2,1)}
+@keyframes entraPainel{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ═══ Dashboard: indicadores de negócio ═══ */
+.secao-dash{margin-top:34px}
+.secao-dash>h2{font:800 26px/1.1 var(--serif);color:var(--azul-escuro);display:flex;align-items:center;gap:12px}
+.secao-dash>h2::before{content:"";width:6px;height:26px;border-radius:3px;background:linear-gradient(180deg,var(--verde),var(--amarelo))}
+.secao-dash>p{color:var(--text-2);margin:6px 0 4px}
+.colunas{display:flex;align-items:flex-end;gap:6px;height:180px;padding-top:16px;border-bottom:1px solid var(--line-2)}
+.colunas .c{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:2px;cursor:default}
+.colunas .c .barra{width:100%;max-width:38px;border-radius:4px 4px 0 0;background:var(--series-2);transition:height 1s cubic-bezier(.2,.7,.2,1)}
+.colunas .c .barra.out{background:var(--neutro)}
+.colunas .c .vv{font:600 11.5px var(--mono);color:var(--text-2)}
+.eixo-x{display:flex;gap:6px;margin-top:6px}.eixo-x span{flex:1;text-align:center;font-size:11px;color:var(--text-3)}
+.funil{display:flex;flex-direction:column;gap:8px}
+.funil .et{display:grid;grid-template-columns:170px 1fr 90px;gap:10px;align-items:center;font-size:13.5px}
+.funil .et .tr{height:22px;background:var(--bg-2);border-radius:6px;position:relative;overflow:hidden}
+.funil .et .tr i{position:absolute;left:0;top:0;bottom:0;background:var(--azul);border-radius:0 6px 6px 0;width:0;transition:width 1s}
+.funil .et .tr b{position:absolute;left:0;top:0;bottom:0;background:var(--verde);border-radius:0 6px 6px 0;width:0;transition:width 1s;opacity:.9}
+.funil .et .n{font:600 12.5px var(--mono);color:var(--text-2);text-align:right}
+.lista-urg{display:flex;flex-direction:column;gap:8px}
+.lista-urg a{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;color:var(--text);text-decoration:none;transition:.2s}
+.lista-urg a:hover{border-color:var(--azul);background:var(--azul-claro)}
+.lista-urg .id{font:700 13px var(--mono);color:var(--azul-escuro)}
+.lista-urg .s{font-size:12.5px;color:var(--text-2)}
+.lista-urg .r{font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--verde-2);background:var(--verde-claro);padding:3px 8px;border-radius:999px;white-space:nowrap}
+.autores{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.autores .tema-bloco{border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.autores h4{font:700 12px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--verde-2);margin-bottom:8px}
+.autores .p{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:13.5px}
+.autores img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid var(--azul-claro)}
+.autores .p small{color:var(--text-3)}
+.empilhada{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:2px;background:#fff}
+.empilhada span{display:flex;align-items:center;justify-content:center;color:#fff;font:600 12px var(--sans);white-space:nowrap;overflow:hidden}
+.leg-emp{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--text-2)}
+.leg-emp i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.saude{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.saude div{background:var(--bg-2);border-radius:12px;padding:12px}
+.saude b{display:block;font:800 22px var(--serif);color:var(--azul-escuro)}
+.saude span{font-size:12.5px;color:var(--text-2)}
+.dor-linha{font-size:12.8px;color:#5c4500;background:var(--amarelo-claro);border-radius:8px;padding:6px 10px;margin:-6px 0 14px;display:inline-block}
+
+@media (max-width:900px){
+  .capitulos{display:none}
+  .dois,.fixa{grid-template-columns:1fr}
+  .fixa .palco{position:relative;top:0;height:auto}
+  .passos{gap:24px;padding:20px 0}
+  .passo{opacity:1;transform:none}
+  .horizontal{height:auto}
+  .horizontal .tela{position:relative;height:auto;padding:40px 0}
+  .horizontal .trilho{overflow-x:auto;scroll-snap-type:x mandatory}
+  .ia-card{scroll-snap-align:start}
+  .galeria{grid-template-columns:1fr}
+  .abertura::after{background:rgba(255,255,255,.82)}
+  .revela{clip-path:none!important;height:70vh}
+  .saude{grid-template-columns:1fr 1fr}
+  .funil .et{grid-template-columns:120px 1fr 70px}
+}
+@media (prefers-reduced-motion:reduce){
+  .palavra>span{transform:none}
+  .faixa-mov .trilho{animation:none}
+  .revela{clip-path:none}
+  .preenche span{color:var(--azul-escuro)}
+}
+
 </style>
 </head>
 <body>
-<div class="aurora"></div><div class="grid-bg"></div>
+<div class="faixa-br"></div><div class="aurora"></div><div class="grid-bg"></div>
 
 <header>
   <div class="logo">
-    <svg class="needle" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="#f2b544" stroke-width="2"/><path d="M16 5 L19.5 16 L16 27 L12.5 16 Z" fill="#f2b544"/><path d="M16 16 L19.5 16 L16 27 L12.5 16 Z" fill="#eef1f7"/><circle cx="16" cy="16" r="2" fill="#0a0f1c"/></svg>
-    Bússola Pública
+    <svg class="needle" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12.5" fill="none" stroke="#1b5fb8" stroke-width="2"/><path d="M16 1.5v3" stroke="#ffd200" stroke-width="2.4" stroke-linecap="round"/><g class="agulha"><path d="M16 6 L19.4 16 L12.6 16 Z" fill="#00953a"/><path d="M16 26 L19.4 16 L12.6 16 Z" fill="#ffd200" stroke="#1b5fb8" stroke-width=".8"/></g><circle cx="16" cy="16" r="1.9" fill="#fff" stroke="#1b5fb8" stroke-width="1.2"/></svg>
+    <span>Bússola <span class="pub">Pública</span></span>
   </div>
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="apresentacao" aria-selected="true">Apresentação</button>
+    <button role="tab" data-tab="apresentacao" aria-selected="true">Relatório</button>
     <button role="tab" data-tab="dashboard" aria-selected="false">Dashboard ao vivo</button>
     <button role="tab" data-tab="documentacao" aria-selected="false">Documentação</button>
     <button role="tab" data-tab="banco" aria-selected="false">Banco de dados</button>
@@ -248,124 +492,172 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
 <main>
 <!-- ═══════════════════════ APRESENTAÇÃO ═══════════════════════ -->
 <section class="panel active" id="apresentacao" role="tabpanel">
-  <div class="dots" id="dots"></div>
+  <div class="progresso" id="progresso"></div>
+  <nav class="capitulos" id="capitulos" aria-label="Capítulos do relatório">
+    <a href="#c0"><i></i><span>Abertura</span></a>
+    <a href="#c1"><i></i><span>01 · O problema</span></a>
+    <a href="#c2"><i></i><span>02 · A solução</span></a>
+    <a href="#c3"><i></i><span>03 · A IA</span></a>
+    <a href="#c4"><i></i><span>04 · Resultados</span></a>
+    <a href="#c5"><i></i><span>05 · Impacto</span></a>
+  </nav>
 
-  <!-- 1 · Problema -->
-  <div class="slide" data-slide>
+  <!-- Abertura: cena 3D -->
+  <div class="abertura" id="c0" data-cap>
+    <canvas id="cena3d" aria-hidden="true"></canvas>
     <div class="wrap">
-      <div class="kicker reveal">Projeto Integrador · Engenharia de Dados & IA</div>
-      <h1 class="hero reveal d1">513 deputados decidem.<br><span class="grad">Quem está lendo?</span></h1>
-      <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil/mês por cliente</b>. Hoje, isso significa dois analistas lendo o site da Câmara o dia inteiro.</p>
-      <div class="stats">
-        <div class="stat reveal d2"><div class="n" data-count="513">0</div><div class="l">deputados votando pautas que afetam empresas</div></div>
-        <div class="stat reveal d3"><div class="n" data-count="7561">0</div><div class="l">proposições apresentadas em apenas 30 dias</div></div>
-        <div class="stat reveal d4"><div class="n">R$ <span data-count="15">0</span> mil</div><div class="l">por mês, por cliente, por um relatório manual</div></div>
-        <div class="stat reveal d5"><div class="n" data-count="2">0</div><div class="l">analistas e planilhas pessoais. Não escala.</div></div>
+      <div class="hero-txt">
+        <div class="kicker reveal">Relatório · Projeto Integrador · Engenharia de Dados e IA</div>
+        <h1 class="hero dividido reveal">513 deputados decidem. <span class="grad">Quem está lendo?</span></h1>
+        <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil por mês, por cliente</b>. Hoje isso significa dois analistas lendo o site da Câmara o dia inteiro. Este relatório mostra como um pipeline de dados com IA faz esse trabalho sozinho, todo dia, às 6h.</p>
+        <div class="hero-ctas reveal d3">
+          <a class="btn magnetico" href="#c1" data-rola>Ler o relatório ↓</a>
+          <button class="btn ghost magnetico" data-goto="dashboard">Dashboard ao vivo</button>
+        </div>
       </div>
-      <div class="scroll-hint reveal d5"><span>↓</span> role, ou use as setas do teclado</div>
-    </div><div class="slide-num">01 / 06</div>
+    </div>
+    <div class="legenda3d reveal d4">
+      <span><i style="background:var(--azul)"></i>cada ponto é uma proposição dos últimos 90 dias</span>
+      <span><i style="background:var(--verde)"></i>tema crítico para os clientes</span>
+      <span><i style="background:var(--amarelo-2)"></i>em regime de urgência</span>
+    </div>
   </div>
 
-  <!-- 2 · Dor -->
-  <div class="slide" data-slide>
+  <div class="faixa-mov" aria-label="Proposições mais relevantes do período"><div class="trilho" id="faixaProps"></div></div>
+
+  <!-- 01 · Problema -->
+  <section class="cap" id="c1" data-cap>
+    <div class="wrap dois">
+      <div>
+        <div class="cap-num reveal">01 <b>/</b> 05 · O PROBLEMA</div>
+        <h2 class="title dividido reveal">Não falta dado. <span class="grad">Falta engenharia de dados.</span></h2>
+        <p class="lead reveal d2">Votos, proposições e cada centavo da cota parlamentar estão numa API aberta e gratuita. Mesmo assim, o processo da consultoria depende de leitura manual e planilhas pessoais.</p>
+        <div class="stats">
+          <div class="stat reveal d1"><div class="n" data-count="7561">0</div><div class="l">proposições apresentadas em 30 dias (todos os tipos)</div></div>
+          <div class="stat reveal d2"><div class="n" data-count="513">0</div><div class="l">deputados votando pautas que afetam empresas</div></div>
+          <div class="stat reveal d3"><div class="n" data-count="2">0</div><div class="l">analistas e planilhas. Não escala.</div></div>
+        </div>
+      </div>
+      <figure class="reveal d2">
+        <div class="foto-par foto-alta" data-parallax="0.12">
+          <img src="https://images.unsplash.com/photo-1758876020343-c8c2add9d527?auto=format&fit=crop&w=1200&q=75" alt="Analista lendo documentos à mesa" loading="lazy">
+          <div class="sobre-foto"><div class="n">3 dias</div><div class="l">é quanto um projeto apresentado na sexta à noite pode levar para chegar ao cliente: pelo jornal de segunda.</div></div>
+        </div>
+        <figcaption class="credito">Foto: <a href="https://unsplash.com/@silverkblack" target="_blank" rel="noopener">Vitaly Gariev</a> / Unsplash</figcaption>
+      </figure>
+    </div>
     <div class="wrap">
-      <div class="kicker reveal">O problema</div>
-      <h2 class="title reveal d1">Não falta dado.<br><span class="grad">Falta engenharia de dados.</span></h2>
-      <p class="lead reveal d2">Votos, proposições e cada centavo da cota parlamentar estão numa API aberta e gratuita. Mesmo assim, o processo da consultoria é este:</p>
       <div class="cards">
         <div class="card reveal d1"><div class="ic">🗂️</div><h4>Sem banco de dados</h4><p>Planilhas no desktop de cada analista. O histórico se perde.</p></div>
         <div class="card reveal d2"><div class="ic">🏷️</div><h4>Tema inconsistente</h4><p>"Tecnologia" para um, "inovação financeira" para outro. As métricas não batem.</p></div>
-        <div class="card reveal d3"><div class="ic">🧠</div><h4>Alerta na memória</h4><p>Um projeto da sexta à noite chega ao cliente pelo jornal de segunda.</p></div>
+        <div class="card reveal d3"><div class="ic">🧠</div><h4>Alerta na memória</h4><p>Depende de alguém lembrar e ler a tempo.</p></div>
         <div class="card reveal d4"><div class="ic">📉</div><h4>Nada é medido</h4><p>Quantas proposições por tema por semana? Ninguém sabe.</p></div>
-        <div class="card reveal d5"><div class="ic">🐢</div><h4>Não escala</h4><p>Cada cliente novo exige mais horas de leitura.</p></div>
       </div>
-    </div><div class="slide-num">02 / 06</div>
-  </div>
+    </div>
+  </section>
 
-  <!-- 3 · Solução -->
-  <div class="slide" data-slide>
+  <!-- 02 · Solução: rolagem fixada -->
+  <section class="cap" id="c2" data-cap style="padding-bottom:0">
     <div class="wrap">
-      <div class="kicker reveal">A solução</div>
-      <h2 class="title reveal d1">Um pipeline que <span class="grad">acorda às 6h</span> e trabalha sozinho.</h2>
-      <p class="lead reveal d2">Da API da Câmara ao e-mail do cliente, sem ninguém apertar um botão. Uma execução diária leva <b>~75 segundos</b>.</p>
-      <div class="flow-row reveal d3">
-        <div class="node"><div class="e">🏛️</div><b>API da Câmara</b><small>proposições, votos, despesas</small></div><div class="pipe"></div>
-        <div class="node"><div class="e">🐍</div><b>Extração</b><small>requests · paginação · retry</small></div><div class="pipe"></div>
-        <div class="node"><div class="e">📦</div><b>JSON bruto</b><small>salvo antes de transformar</small></div><div class="pipe"></div>
-        <div class="node"><div class="e">🧹</div><b>Pandas</b><small>validação · deduplicação</small></div><div class="pipe"></div>
-        <div class="node hl"><div class="e">🐘</div><b>Supabase</b><small>Postgres + pgvector</small></div><div class="pipe"></div>
-        <div class="node hl"><div class="e">✨</div><b>IA</b><small>tema · relevância · resumo</small></div><div class="pipe"></div>
-        <div class="node"><div class="e">📬</div><b>n8n</b><small>alerta diário · radar semanal</small></div>
-      </div>
-      <div class="badges reveal d4">
-        <span class="badge">⏰ n8n dispara às 06:00</span><span class="badge">☁️ roda no GitHub Actions</span>
-        <span class="badge">🔁 carga idempotente</span><span class="badge">🧪 regras de qualidade medidas</span><span class="badge">🔐 nenhuma chave no código</span>
-      </div>
-    </div><div class="slide-num">03 / 06</div>
-  </div>
-
-  <!-- 4 · IA -->
-  <div class="slide" data-slide>
-    <div class="wrap">
-      <div class="kicker reveal">IA aplicada, não decorativa</div>
-      <h2 class="title reveal d1">Cada proposição chega <span class="grad">classificada e resumida.</span></h2>
-      <div class="two">
-        <div class="ai-steps">
-          <div class="ai-step reveal d1"><span class="k">A</span><p><b>Tema por embeddings.</b> A ementa vira um vetor de 1.536 números e é comparada a <b>15 temas oficiais</b> por similaridade de cosseno. A classificação é a mesma para todos e auditável.</p></div>
-          <div class="ai-step reveal d2"><span class="k">A+</span><p><b>Desempate híbrido.</b> Quando a IA fica em dúvida (margem &lt; 0,03), um LLM escolhe entre os 3 temas mais próximos. Isso aconteceu em <b id="nDesempate">170</b> das <b id="nProps">535</b> proposições.</p></div>
-          <div class="ai-step reveal d3"><span class="k">B</span><p><b>Resumo executivo</b> em 3 linhas (o que muda · quem é afetado · status), <b>só</b> para tema crítico e top da semana. É o que vai no e-mail.</p></div>
-          <div class="ai-step reveal d4"><span class="k">$</span><p><b>Custo medido em cada execução.</b> Uma carga de 30 dias custa <b>US$ 0,011</b>. Testei com 10 proposições antes de liberar para todas.</p></div>
+      <div class="cap-num reveal">02 <b>/</b> 05 · A SOLUÇÃO</div>
+      <h2 class="title dividido reveal">Um pipeline que <span class="grad">acorda às 6h</span> e trabalha sozinho.</h2>
+      <p class="lead reveal d2">Role a página: cada etapa acende no desenho à esquerda, da API da Câmara até o e-mail do cliente.</p>
+      <div class="fixa">
+        <div class="palco">
+          <svg class="pipeline-svg" id="pipeSvg" viewBox="0 0 440 640" role="img" aria-label="Etapas do pipeline">
+            <path class="liga" d="M220 60 V580"/>
+            <path class="liga-viva" id="pipeVivo" d="M220 60 V580"/>
+            <g class="no" data-no="0"><rect x="90" y="30" width="260" height="56" rx="14"/><text x="220" y="64" text-anchor="middle">🏛️  API de Dados Abertos da Câmara</text></g>
+            <g class="no" data-no="1"><rect x="90" y="112" width="260" height="56" rx="14"/><text x="220" y="146" text-anchor="middle">🐍  Extração · paginação · retry</text></g>
+            <g class="no" data-no="2"><rect x="90" y="194" width="260" height="56" rx="14"/><text x="220" y="228" text-anchor="middle">📦  Bruto salvo (arquivo + raw_api)</text></g>
+            <g class="no" data-no="3"><rect x="90" y="276" width="260" height="56" rx="14"/><text x="220" y="310" text-anchor="middle">🧹  Pandas · regras de qualidade</text></g>
+            <g class="no" data-no="4"><rect x="90" y="358" width="260" height="56" rx="14"/><text x="220" y="392" text-anchor="middle">🐘  Supabase · Postgres + pgvector</text></g>
+            <g class="no" data-no="5"><rect x="90" y="440" width="260" height="56" rx="14"/><text x="220" y="474" text-anchor="middle">✨  IA · tema, relevância, resumo</text></g>
+            <g class="no" data-no="6"><rect x="90" y="522" width="260" height="56" rx="14"/><text x="220" y="556" text-anchor="middle">📬  n8n · alerta e radar por e-mail</text></g>
+          </svg>
         </div>
-        <div class="mail reveal d3" id="mailCard">
-          <div class="bar"><i></i><i></i><i></i>&nbsp; 🧭 Radar semanal · top 5 da semana</div>
-          <div class="body" id="mailBody"></div>
+        <div class="passos">
+          <div class="passo" data-passo="0"><div class="n">ETAPA 1</div><h3>A fonte é pública</h3><p>Proposições, votações, votos e despesas vêm da API de Dados Abertos da Câmara. Gratuita, sem chave, atualizada todo dia.</p></div>
+          <div class="passo" data-passo="1"><div class="n">ETAPA 2</div><h3>Extração resiliente</h3><p>Segue a paginação até o fim, repete chamadas que falham e registra o que não voltou. Acima de 5% de falhas, a execução para como <code>erro</code> e o n8n avisa.</p></div>
+          <div class="passo" data-passo="2"><div class="n">ETAPA 3</div><h3>O bruto vem primeiro</h3><p>Cada etapa grava o JSON exatamente como veio, em arquivo e na tabela <code>raw_api</code>, antes de qualquer tratamento. Se algo quebra no meio, nada se perde: <code>--retomar</code> continua de onde parou.</p></div>
+          <div class="passo" data-passo="3"><div class="n">ETAPA 4</div><h3>Qualidade medida</h3><p>Datas válidas, chaves únicas, valores coerentes. Cada regra conta o que barrou em <code>dq_rejeicoes</code>. Passagem cancelada entra como estorno, com valor negativo.</p></div>
+          <div class="passo" data-passo="4"><div class="n">ETAPA 5</div><h3>Um banco de verdade</h3><p>Modelo estrela no Postgres do Supabase, com carga idempotente sobre chaves estáveis. Rodar de novo não duplica nada.</p></div>
+          <div class="passo" data-passo="5"><div class="n">ETAPA 6</div><h3>IA onde muda a decisão</h3><p>Embeddings classificam o tema, um LLM desempata só quando há dúvida e resume só o que vai para o cliente.</p></div>
+          <div class="passo" data-passo="6"><div class="n">ETAPA 7</div><h3>O cliente recebe</h3><p>Às 6h o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal.</p></div>
         </div>
       </div>
-    </div><div class="slide-num">04 / 06</div>
-  </div>
+    </div>
+  </section>
 
-  <!-- 5 · Demo -->
-  <div class="slide" data-slide>
-    <div class="wrap">
-      <div class="kicker reveal">Demo · dados reais de 30 dias</div>
-      <h2 class="title reveal d1">O banco está <span class="grad">no ar e se atualiza sozinho.</span></h2>
-      <div class="stats">
-        <div class="stat reveal d1"><div class="n" data-count="535" data-key="proposicoes">0</div><div class="l">proposições normativas classificadas</div></div>
-        <div class="stat reveal d2"><div class="n" data-count="15878" data-key="votos">0</div><div class="l">votos nominais no Plenário</div></div>
-        <div class="stat reveal d3"><div class="n" data-count="9723" data-key="despesas">0</div><div class="l">despesas da cota parlamentar</div></div>
-        <div class="stat reveal d4"><div class="n"><span data-count="19">0</span>%</div><div class="l">eram outorgas de rádio e TV: ruído que a IA separou sozinha</div></div>
+  <!-- 03 · IA: rolagem horizontal -->
+  <section class="horizontal" id="c3" data-cap>
+    <div class="tela">
+      <div class="cab">
+        <div class="cap-num">03 <b>/</b> 05 · IA APLICADA, NÃO DECORATIVA</div>
+        <h2 class="title" style="margin-bottom:0">Cada proposição chega <span class="grad">classificada e resumida.</span></h2>
       </div>
-      <div class="shots tres reveal d4">
-        <div class="shot"><img src="img/dashboard.png" alt="Dashboard lendo o banco ao vivo"></div>
-        <div class="shot"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Print do workflow n8n (docs/img/n8n-workflow.png)'}))"></div>
-        <div class="shot"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Print do e-mail recebido (docs/img/email-radar.png)'}))"></div>
+      <div class="trilho" id="trilhoIA">
+        <article class="ia-card"><div class="k">01</div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas</div></article>
+        <article class="ia-card"><div class="k">02</div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros. Ele não pode inventar tema fora da lista.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM</div></article>
+        <article class="ia-card"><div class="k">03</div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período</div></article>
+        <article class="ia-card"><div class="k">04</div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas</div></article>
+        <article class="ia-card mail-card"><div class="mail"><div class="bar"><i></i><i></i><i></i>&nbsp; 🧭 Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
       </div>
-      <div style="margin-top:22px;display:flex;gap:12px;flex-wrap:wrap" class="reveal d5">
-        <button class="btn" data-goto="dashboard">Abrir o dashboard ao vivo →</button>
-        <a class="btn ghost" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">Ver o código no GitHub ↗</a>
-      </div>
-    </div><div class="slide-num">05 / 06</div>
-  </div>
+    </div>
+  </section>
 
-  <!-- 6 · Próximos passos -->
-  <div class="slide" data-slide>
+  <!-- 04 · Resultados -->
+  <section class="cap" id="c4" data-cap style="padding-top:40px">
+    <figure>
+      <div class="revela" id="revelaFoto">
+        <img src="https://images.unsplash.com/photo-1749092042994-618ea2d25c87?auto=format&fit=crop&w=2000&q=75" alt="Congresso Nacional, em Brasília" loading="lazy">
+        <div class="veu"></div>
+        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>e se atualiza sozinho.</h2><p>Dados reais, lidos ao vivo do Supabase.</p></div>
+      </div>
+      <figcaption class="credito" style="text-align:center">Foto: <a href="https://unsplash.com/@fabian_lp" target="_blank" rel="noopener">Fabian Lozano</a> / Unsplash</figcaption>
+    </figure>
+    <div class="wrap" style="margin-top:60px">
+      <div class="cap-num reveal">04 <b>/</b> 05 · RESULTADOS</div>
+      <h2 class="title dividido reveal">Nove indicadores, <span class="grad">nove dores respondidas.</span></h2>
+      <p class="lead reveal d2">Últimos 30 dias. Cada número responde a uma pergunta que hoje o analista não consegue responder.</p>
+      <div class="ind-grid" id="indHome"></div>
+      <div class="galeria" id="galeria">
+        <figure class="reveal d1"><img src="img/dashboard.png" alt="Dashboard lendo o banco ao vivo" loading="lazy"><figcaption>Dashboard lendo o banco ao vivo</figcaption></figure>
+        <figure class="reveal d2"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado com sucesso" loading="lazy"><figcaption>n8n: pipeline diário executado</figcaption></figure>
+        <figure class="reveal d3"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"><figcaption>E-mail do radar semanal recebido</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · Impacto -->
+  <section class="cap" id="c5" data-cap>
     <div class="wrap">
-      <div class="kicker reveal">Impacto e próximos passos</div>
-      <h2 class="title reveal d1">O alerta cai de <span class="grad">3 dias para a manhã seguinte.</span></h2>
-      <div class="cards">
+      <div class="cap-num reveal">05 <b>/</b> 05 · IMPACTO E PRÓXIMOS PASSOS</div>
+      <p class="preenche" id="preenche">O alerta cai de três dias para a manhã seguinte. O analista deixa de ler tudo e passa a decidir o que importa. E cada cliente novo custa centavos de IA, não horas de leitura.</p>
+      <div class="cards" style="margin-top:50px">
         <div class="card reveal d1"><div class="ic">🏛️</div><h4>Mais fontes</h4><p>Senado e Diário Oficial: acompanhar a norma até virar lei.</p></div>
         <div class="card reveal d2"><div class="ic">🎯</div><h4>Perfil por cliente</h4><p>Cada cliente escolhe seus temas críticos e recebe o seu alerta.</p></div>
         <div class="card reveal d3"><div class="ic">🔎</div><h4>Busca semântica</h4><p>"Mostre proposições parecidas com esta", com os vetores que já estão no pgvector.</p></div>
-        <div class="card reveal d4"><div class="ic">🏢</div><h4>A mesma máquina, dado privado</h4><p>Contratos, PDFs e e-mails internos de uma empresa. Muda a fonte, o motor é o mesmo.</p></div>
+        <div class="card reveal d4"><div class="ic">🏢</div><h4>A mesma máquina, dado privado</h4><p>Contratos, PDFs e e-mails internos. Muda a fonte; o motor é o mesmo.</p></div>
       </div>
-      <p class="quote reveal d5">"Encare como se o CEO estivesse esperando o seu commit na sexta-feira." O pipeline já roda sozinho, todo dia, às 6h.</p>
-    </div><div class="slide-num">06 / 06</div>
-  </div>
+      <div class="cta-final reveal">
+        <h2>Veja os dados por trás de cada frase deste relatório.</h2>
+        <p>O dashboard lê o banco ao vivo, com recorte de 30 dias e de 3 meses. A documentação explica cada decisão, e o dicionário descreve cada tabela.</p>
+        <div class="hero-ctas">
+          <button class="btn magnetico" data-goto="dashboard">Abrir o dashboard →</button>
+          <button class="btn ghost magnetico" data-goto="documentacao">Documentação</button>
+          <a class="btn ghost magnetico" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">Código no GitHub ↗</a>
+        </div>
+      </div>
+      <p class="credito" style="margin-top:18px">Fotos via Unsplash: <a href="https://unsplash.com/@silverkblack" target="_blank" rel="noopener">Vitaly Gariev</a>, <a href="https://unsplash.com/@fabian_lp" target="_blank" rel="noopener">Fabian Lozano</a>. Dados: API de Dados Abertos da Câmara dos Deputados.</p>
+    </div>
+  </section>
 </section>
 
 <!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
 <section class="panel" id="dashboard" role="tabpanel">
   <div class="wrap">
+    <div class="so-impressao"><img src="img/marca/logo-claro.svg" alt="Bússola Pública" style="height:46px"><span id="impData" style="font-size:12px;color:#46566e"></span></div>
     <div class="dash-head">
       <div>
         <div class="kicker">Direto do banco (Supabase)</div>
@@ -377,9 +669,67 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
           <button class="chip on" data-p="30">Últimos 30 dias</button><button class="chip" data-p="90">Últimos 3 meses</button>
         </div>
         <button class="btn ghost" id="btnRefresh">↻ Atualizar</button>
+        <button class="btn" id="btnPdf">⤓ Exportar PDF</button>
       </div>
     </div>
     <div class="kpis" id="kpis"></div>
+    <div class="leitura" id="leitura"></div>
+
+    <div class="secao-dash">
+      <h2>Indicadores de negócio</h2>
+      <p>Cada número responde a uma dor do caso. Use o botão de período para comparar 30 dias e 3 meses.</p>
+      <div class="ind-grid" id="indDash"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <h3>Proposições críticas por semana</h3>
+        <div class="sub">Tributário, Tecnologia e Trabalho. A última barra é a semana em curso (parcial).</div>
+        <div class="dor-linha">Dor: "quantas entram por semana?"</div>
+        <div class="colunas" id="chartSemanas"></div><div class="eixo-x" id="eixoSemanas"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblSemanas"></div></details>
+      </div>
+      <div class="box">
+        <h3>Funil de tramitação</h3>
+        <div class="sub">Em que etapa estão as proposições do período</div>
+        <div class="dor-linha">Dor: "em que pé está?"</div>
+        <div class="legend"><span><i style="background:var(--azul)"></i>Todas</span><span><i style="background:var(--verde)"></i>Temas críticos</span></div>
+        <div class="funil" id="funil"></div>
+      </div>
+      <div class="box">
+        <h3>Urgência em tema crítico</h3>
+        <div class="sub">Regime de urgência ou prioridade: pode ser votado rápido</div>
+        <div class="dor-linha">Dor: "o que ler primeiro?"</div>
+        <div class="lista-urg" id="urgentes"></div>
+      </div>
+      <div class="box">
+        <h3>Quem propõe nos temas críticos</h3>
+        <div class="sub">Deputados com mais proposições em cada tema crítico</div>
+        <div class="dor-linha">Dor: "com quem conversar?"</div>
+        <div class="autores" id="autores"></div>
+      </div>
+      <div class="box">
+        <h3>De onde vêm as proposições</h3>
+        <div class="sub">Primeiro autor de cada proposição normativa</div>
+        <div class="empilhada" id="origem"></div><div class="leg-emp" id="origemLeg"></div>
+        <h3 style="margin-top:22px">Coesão partidária</h3>
+        <div class="sub">% dos votos iguais ao voto majoritário do próprio partido (votações nominais)</div>
+        <div class="dor-linha">Dor: "dá para prever o voto?"</div>
+        <div class="bars" id="chartCoesao"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblCoesao"></div></details>
+      </div>
+      <div class="box">
+        <h3>Fila de revisão da IA</h3>
+        <div class="sub">Temas críticos com a menor margem entre o 1º e o 2º tema: onde um humano deve olhar</div>
+        <div class="dor-linha">Dor: "posso confiar na classificação?"</div>
+        <div id="tblRevisar"></div>
+        <h3 style="margin-top:22px">Saúde da automação</h3>
+        <div class="sub">Execuções do pipeline no período</div>
+        <div class="saude" id="saude"></div>
+      </div>
+    </div>
+
+    <div class="secao-dash"><h2>Panorama do período</h2><p>Temas, proposições mais relevantes, votações, autoria e cota parlamentar.</p></div>
 
     <div class="grid2">
       <div class="box full">
@@ -441,7 +791,7 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
     <nav class="toc" id="toc">
       <a href="#d-visao">Visão geral</a><a href="#d-arq">Arquitetura</a><a href="#d-etapas">Etapas do pipeline</a>
       <a href="#d-qualidade">Qualidade de dados</a><a href="#d-ia">Camada de IA e prompts</a><a href="#d-auto">Automação</a>
-      <a href="#d-seg">Segurança</a><a href="#d-decisoes">Decisões e por quê</a><a href="#d-rodar">Como rodar</a><a href="#d-limites">Limitações</a>
+      <a href="#d-seg">Segurança</a><a href="#d-decisoes">Decisões e por quê</a><a href="#d-rodar">Como rodar</a><a href="#d-marca">Identidade visual</a><a href="#d-limites">Limitações</a>
     </nav>
     <div>
       <section id="d-visao">
@@ -462,30 +812,30 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
         <h2>Arquitetura</h2>
         <div class="arch">
           <svg viewBox="0 -40 980 340" font-family="Inter,sans-serif" font-size="13">
-            <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#f2b544"/></marker></defs>
-            <g fill="#1b2337" stroke="#3a4766">
+            <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#1b5fb8"/></marker></defs>
+            <g fill="#f4f7fb" stroke="#c9d3e1">
               <rect x="10" y="40" width="130" height="64" rx="12"/><rect x="190" y="40" width="130" height="64" rx="12"/>
-              <rect x="370" y="40" width="130" height="64" rx="12"/><rect x="550" y="40" width="150" height="64" rx="12" stroke="#f2b544"/>
-              <rect x="550" y="190" width="150" height="64" rx="12" stroke="#f2b544"/><rect x="770" y="40" width="200" height="64" rx="12"/>
+              <rect x="370" y="40" width="130" height="64" rx="12"/><rect x="550" y="40" width="150" height="64" rx="12" stroke="#1b5fb8"/>
+              <rect x="550" y="190" width="150" height="64" rx="12" stroke="#1b5fb8"/><rect x="770" y="40" width="200" height="64" rx="12"/>
               <rect x="770" y="190" width="200" height="64" rx="12"/><rect x="190" y="190" width="310" height="64" rx="12" stroke-dasharray="5 5"/>
             </g>
-            <g fill="#eef1f7" font-weight="600" text-anchor="middle">
+            <g fill="#0f1b2d" font-weight="600" text-anchor="middle">
               <text x="75" y="68">API da Câmara</text><text x="255" y="68">02 · Extração</text><text x="435" y="68">03 · Transformação</text>
               <text x="625" y="68">Supabase</text><text x="625" y="218">04 · Camada de IA</text><text x="870" y="68">n8n Cloud</text>
               <text x="870" y="218">E-mail do cliente</text><text x="345" y="218">GitHub Actions (executa 02→03→04)</text>
             </g>
-            <g fill="#a9b3c7" text-anchor="middle" font-size="11.5">
+            <g fill="#46566e" text-anchor="middle" font-size="11.5">
               <text x="75" y="88">dados abertos v2</text><text x="255" y="88">requests · JSON bruto</text><text x="435" y="88">Pandas · validações</text>
               <text x="625" y="88">Postgres + pgvector</text><text x="625" y="238">embeddings · LLM</text><text x="870" y="88">06:00 diário · seg 08:00</text>
               <text x="870" y="238">alerta crítico · top 5</text><text x="345" y="238">disparado pelo n8n via workflow_dispatch</text>
             </g>
-            <g stroke="#f2b544" stroke-width="2" fill="none" marker-end="url(#ah)">
+            <g stroke="#1b5fb8" stroke-width="2" fill="none" marker-end="url(#ah)">
               <path class="flowline" d="M140 72 H186"/><path class="flowline" d="M320 72 H366"/><path class="flowline" d="M500 72 H546"/>
               <path class="flowline" d="M610 104 V186"/><path class="flowline" d="M645 186 V108"/><path class="flowline" d="M700 72 H766" />
               <path class="flowline" d="M870 104 V186"/><path class="flowline" d="M770 60 C 600 -40, 300 -40, 260 36"/>
             </g>
-            <text x="520" y="-26" fill="#f2b544" font-size="11.5" text-anchor="middle">n8n dispara o pipeline às 06:00</text>
-            <text x="740" y="64" fill="#a9b3c7" font-size="11" text-anchor="middle">consulta</text>
+            <text x="520" y="-26" fill="#1b5fb8" font-size="11.5" text-anchor="middle">n8n dispara o pipeline às 06:00</text>
+            <text x="740" y="64" fill="#46566e" font-size="11" text-anchor="middle">consulta</text>
           </svg>
         </div>
         <p>O <b>n8n Cloud</b> não executa Python. Por isso ele <i>dispara</i> o GitHub Actions pela API (<code>workflow_dispatch</code>), espera 5 minutos, confere em <code>pipeline_execucoes</code> se a execução deu certo e então consulta as views para montar os e-mails. Se o pipeline falha, ele avisa por e-mail. O cron do próprio Actions (06:30) é a rede de segurança caso o n8n esteja fora do ar.</p>
@@ -571,7 +921,7 @@ Tema (classificado por IA): {tema}
 Situação atual: {situacao} | Regime: {regime}
 Ementa: {ementa}</pre>
         <h3>Controle de custo</h3>
-        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A carga de 30 dias custou <b>US$ 0,011</b>; a execução diária custa frações de centavo.</p>
+        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, o total registrado era <b>US$ 0,039</b> em 14/12/2026 (o valor atualizado aparece no dashboard). A execução diária custa frações de centavo.</p>
       </section>
 
       <section id="d-auto">
@@ -641,6 +991,29 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
         <p><b>Por que não um link do painel do Supabase?</b> O plano gratuito não tem convite "somente leitura" para o painel: todo membro convidado pode alterar e apagar tabelas. Por isso o acesso de avaliação tem duas camadas sem risco de alteração: o usuário <code>leitor</code>, que só consulta, e este dashboard, que lê ao vivo só as views <code>dash_*</code>, com as tabelas protegidas por RLS.</p>
       </section>
 
+      <section id="d-marca">
+        <h2>Identidade visual</h2>
+        <p>A Bússola Pública usa uma marca própria, inspirada nas cores do Brasil: fundo branco, <b>azul como cor principal</b> e <b>amarelo e verde nos detalhes</b>. O símbolo é uma bússola: o norte aponta para o que importa ao cliente.</p>
+        <div class="marca-logos">
+          <figure><img src="img/marca/logo-claro.svg" alt="Logotipo Bússola Pública para fundo claro"><figcaption>Logotipo · fundo claro (uso principal)</figcaption></figure>
+          <figure class="escuro"><img src="img/marca/logo-escuro.svg" alt="Logotipo Bússola Pública para fundo escuro"><figcaption>Logotipo · fundo azul-escuro</figcaption></figure>
+          <figure><img src="img/marca/simbolo.svg" alt="Símbolo da Bússola Pública" style="height:72px"><figcaption>Símbolo · favicon e avatar</figcaption></figure>
+        </div>
+        <div class="paleta">
+          <div class="cor"><i style="background:#1b5fb8"></i><div><b>Azul Bússola</b><code>#1b5fb8</code><br>cor principal, dados</div></div>
+          <div class="cor"><i style="background:#0b2f63"></i><div><b>Azul-escuro</b><code>#0b2f63</code><br>títulos e texto forte</div></div>
+          <div class="cor"><i style="background:#00953a"></i><div><b>Verde</b><code>#00953a</code><br>tema crítico, sucesso</div></div>
+          <div class="cor"><i style="background:#ffd200"></i><div><b>Amarelo</b><code>#ffd200</code><br>detalhes e destaques (nunca texto)</div></div>
+          <div class="cor"><i style="background:#ffffff;border-bottom:1px solid #dde4ee"></i><div><b>Branco</b><code>#ffffff</code><br>fundo</div></div>
+        </div>
+        <ul>
+          <li><b>Tipografia:</b> Fraunces (títulos, editorial), Inter (texto e interface), JetBrains Mono (números e código).</li>
+          <li><b>Gráficos:</b> azul para a série principal, verde para o tema crítico e cinza para o parcial. As cores passaram no validador de paleta: contraste de pelo menos 3:1 sobre branco e separação para daltonismo. O amarelo não tem contraste sobre branco, então nunca é usado em barra nem em texto.</li>
+          <li><b>Por que não o Brasão da República?</b> O brasão é símbolo nacional de uso oficial. A Lei 9.279/1996 (art. 124) proíbe registrá-lo como marca, e num site público ele faria uma consultoria privada parecer órgão do governo. As cores do Brasil fazem a referência sem esse risco.</li>
+          <li><b>Movimento:</b> todas as animações respeitam a opção do sistema "reduzir movimento".</li>
+        </ul>
+      </section>
+
       <section id="d-limites">
         <h2>Limitações conhecidas</h2>
         <ul>
@@ -663,29 +1036,29 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
     <p class="lead" style="font-size:17px">Gerado a partir dos comentários do próprio banco (<code>COMMENT ON</code> em <code>sql/05_comentarios.sql</code>), então a documentação e o banco nunca se desencontram. Modelo estrela: <b>fatos</b> registram eventos (com IDs e números) e <b>dimensões</b> guardam o cadastro.</p>
     <div class="arch" style="margin-top:22px">
       <svg viewBox="0 0 980 330" font-family="JetBrains Mono,monospace" font-size="12.5">
-        <g stroke="#4a5a80" stroke-width="1.6" fill="none">
+        <g stroke="#9aa8bd" stroke-width="1.6" fill="none">
           <path d="M150 70 H330"/><path d="M450 70 H520 V160 H560"/><path d="M450 85 H500 V250 H560"/><path d="M390 100 V150"/>
           <path d="M150 250 H330"/><path d="M620 115 V135"/>
         </g>
         <g font-weight="600">
-          <rect x="30" y="45" width="120" height="50" rx="10" fill="#2a2414" stroke="#f2b544"/><text x="90" y="75" fill="#ffd27a" text-anchor="middle">partidos</text>
-          <rect x="330" y="45" width="120" height="55" rx="10" fill="#2a2414" stroke="#f2b544"/><text x="390" y="77" fill="#ffd27a" text-anchor="middle">deputados</text>
-          <rect x="30" y="225" width="120" height="50" rx="10" fill="#2a2414" stroke="#f2b544"/><text x="90" y="255" fill="#ffd27a" text-anchor="middle">temas</text>
-          <rect x="330" y="150" width="120" height="50" rx="10" fill="#221f36" stroke="#9887ef"/><text x="390" y="171" fill="#c3b8ff" text-anchor="middle">proposicao_</text><text x="390" y="187" fill="#c3b8ff" text-anchor="middle">autores</text>
-          <rect x="330" y="225" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="390" y="255" fill="#8fc2ff" text-anchor="middle">proposicoes</text>
-          <rect x="560" y="135" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="620" y="165" fill="#8fc2ff" text-anchor="middle">votos</text>
-          <rect x="560" y="225" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="620" y="255" fill="#8fc2ff" text-anchor="middle">despesas</text>
-          <rect x="560" y="65" width="120" height="50" rx="10" fill="#14243c" stroke="#338ced"/><text x="620" y="95" fill="#8fc2ff" text-anchor="middle">votacoes</text>
-          <rect x="790" y="135" width="170" height="50" rx="10" fill="#10261f" stroke="#00a888"/><text x="875" y="165" fill="#6fe3c9" text-anchor="middle">proposicao_embeddings</text>
-          <rect x="790" y="225" width="170" height="70" rx="10" fill="#1b2130" stroke="#5b6680"/><text x="875" y="250" fill="#a9b3c7" text-anchor="middle">pipeline_execucoes</text><text x="875" y="267" fill="#a9b3c7" text-anchor="middle">dq_rejeicoes</text><text x="875" y="284" fill="#a9b3c7" text-anchor="middle">ia_custos</text>
+          <rect x="30" y="45" width="120" height="50" rx="10" fill="#fff8db" stroke="#d9a400"/><text x="90" y="75" fill="#6b5000" text-anchor="middle">partidos</text>
+          <rect x="330" y="45" width="120" height="55" rx="10" fill="#fff8db" stroke="#d9a400"/><text x="390" y="77" fill="#6b5000" text-anchor="middle">deputados</text>
+          <rect x="30" y="225" width="120" height="50" rx="10" fill="#fff8db" stroke="#d9a400"/><text x="90" y="255" fill="#6b5000" text-anchor="middle">temas</text>
+          <rect x="330" y="150" width="120" height="50" rx="10" fill="#f1eefe" stroke="#9887ef"/><text x="390" y="171" fill="#4b3aa8" text-anchor="middle">proposicao_</text><text x="390" y="187" fill="#4b3aa8" text-anchor="middle">autores</text>
+          <rect x="330" y="225" width="120" height="50" rx="10" fill="#e9f1fb" stroke="#1b5fb8"/><text x="390" y="255" fill="#134a91" text-anchor="middle">proposicoes</text>
+          <rect x="560" y="135" width="120" height="50" rx="10" fill="#e9f1fb" stroke="#1b5fb8"/><text x="620" y="165" fill="#134a91" text-anchor="middle">votos</text>
+          <rect x="560" y="225" width="120" height="50" rx="10" fill="#e9f1fb" stroke="#1b5fb8"/><text x="620" y="255" fill="#134a91" text-anchor="middle">despesas</text>
+          <rect x="560" y="65" width="120" height="50" rx="10" fill="#e9f1fb" stroke="#1b5fb8"/><text x="620" y="95" fill="#134a91" text-anchor="middle">votacoes</text>
+          <rect x="790" y="135" width="170" height="50" rx="10" fill="#e6f6ec" stroke="#00953a"/><text x="875" y="165" fill="#00702b" text-anchor="middle">proposicao_embeddings</text>
+          <rect x="790" y="222" width="170" height="90" rx="10" fill="#f4f6f9" stroke="#9aa8bd"/><text x="875" y="245" fill="#46566e" text-anchor="middle">pipeline_execucoes</text><text x="875" y="262" fill="#46566e" text-anchor="middle">dq_rejeicoes</text><text x="875" y="279" fill="#46566e" text-anchor="middle">ia_custos</text><text x="875" y="296" fill="#46566e" text-anchor="middle">raw_api (bruto)</text>
         </g>
-        <g fill="#7b869c" font-size="10.5" font-family="Inter,sans-serif">
+        <g fill="#6b7a90" font-size="10.5" font-family="Inter,sans-serif">
           <text x="240" y="63" text-anchor="middle">id_partido</text><text x="240" y="243" text-anchor="middle">id_tema</text>
           <text x="398" y="128">id_deputado</text><text x="505" y="155">id_deputado</text><text x="300" y="180">N:N</text><text x="640" y="318">id_proposicao (1:1)</text>
           <text x="626" y="128">id_votacao</text>
         </g>
-        <path d="M450 250 C 520 320, 760 320, 790 170" stroke="#4a5a80" stroke-width="1.6" fill="none"/>
-        <path d="M390 200 V225" stroke="#4a5a80" stroke-width="1.6"/>
+        <path d="M450 250 C 520 320, 760 320, 790 170" stroke="#9aa8bd" stroke-width="1.6" fill="none"/>
+        <path d="M390 200 V225" stroke="#9aa8bd" stroke-width="1.6"/>
       </svg>
     </div>
     <div class="db-legend" id="dbLegend"></div>
@@ -720,7 +1093,8 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
    fotografia em data/snapshot.js (gerada por scripts/exportar_portal.py). */
 const SUPABASE_URL = "https://ygmxadoicyedbgsxktod.supabase.co";
 const SUPABASE_KEY = "sb_publishable_hRfXwM0ygOD6voVYjuX4wA_iHnDG61U";   // sb_publishable_...
-const VIEWS = ["dash_resumo","dash_temas","dash_tema_semana","dash_top","dash_partidos","dash_deputados","dash_despesas","dash_execucoes","dash_custos"];
+const VIEWS = ["dash_resumo","dash_temas","dash_tema_semana","dash_top","dash_partidos","dash_deputados","dash_despesas","dash_execucoes","dash_custos",
+               "dash_indicadores","dash_urgentes","dash_funil","dash_autores_criticos","dash_origem","dash_coesao","dash_revisar"];
 
 const $ = (s, el=document) => el.querySelector(s);
 const $$ = (s, el=document) => [...el.querySelectorAll(s)];
@@ -733,10 +1107,10 @@ let DATA = null, FONTE = "snapshot";
 function abrir(tab){
   $$("nav.tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
   $$(".panel").forEach(p => p.classList.toggle("active", p.id === tab));
-  $("#dots").style.display = tab === "apresentacao" ? "" : "none";
   history.replaceState(null, "", "#" + tab);
   observar();
   if (tab === "dashboard") animarBarras();
+  if (tab === "apresentacao") requestAnimationFrame(aoRolar);
 }
 $$("nav.tabs button").forEach(b => b.onclick = () => abrir(b.dataset.tab));
 $$("[data-goto]").forEach(b => b.onclick = () => abrir(b.dataset.goto));
@@ -760,19 +1134,6 @@ function observar(){
   $$(".reveal, .stat, [data-count]", root).forEach(el => io.observe(el));
 }
 
-/* ───────── Navegação dos slides ───────── */
-const slides = $$("[data-slide]"), pres = $("#apresentacao");
-slides.forEach((s, i) => { const b = document.createElement("button"); b.title = "Slide " + (i+1);
-  b.onclick = () => s.scrollIntoView({behavior:"smooth"}); $("#dots").appendChild(b); });
-const marcaSlide = () => { const i = Math.round(pres.scrollTop / pres.clientHeight);
-  $$("#dots button").forEach((b, j) => b.classList.toggle("on", j === i)); };
-pres.addEventListener("scroll", marcaSlide); marcaSlide();
-document.addEventListener("keydown", e => {
-  if (!pres.classList.contains("active") || e.target.matches("input")) return;
-  const i = Math.round(pres.scrollTop / pres.clientHeight);
-  if (["ArrowDown","PageDown","ArrowRight"," "].includes(e.key)) { e.preventDefault(); slides[Math.min(i+1, slides.length-1)].scrollIntoView({behavior:"smooth"}); }
-  if (["ArrowUp","PageUp","ArrowLeft"].includes(e.key)) { e.preventDefault(); slides[Math.max(i-1, 0)].scrollIntoView({behavior:"smooth"}); }
-});
 
 /* ───────── Dados: ao vivo → fotografia ───────── */
 async function carregar(){
@@ -810,7 +1171,7 @@ function barras(alvo, itens, {cor = () => "var(--series-1)", rotulo, valor, fmtV
   });
   requestAnimationFrame(animarBarras);
 }
-function animarBarras(){ $$(".panel.active .fill").forEach(f => f.style.width = f.dataset.w + "%"); }
+function animarBarras(){ $$(".panel.active .fill").forEach(f => f.style.width = f.dataset.w + "%"); if (typeof animarExtras === "function") animarExtras(); }
 function tabela(alvo, cols, linhas){
   alvo.innerHTML = `<table><tr>${cols.map(c => `<th class="${c.num ? "num" : ""}">${c.t}</th>`).join("")}</tr>${
     linhas.map(l => `<tr>${cols.map(c => `<td class="${c.num ? "num" : ""}">${c.f(l)}</td>`).join("")}</tr>`).join("")}</table>`;
@@ -897,11 +1258,8 @@ function render(){
 
   $("#dashFoot").textContent = "Fonte: API de Dados Abertos da Câmara dos Deputados · processado pelo pipeline Bússola Pública";
 
-  // slide 4: e-mail com o top 3 real
-  $("#mailBody").innerHTML = top.slice(0, 3).map(t => `<div style="padding:10px 0;border-bottom:1px solid #e4dfd2">
-    <div class="tag">${esc(t.tema)} · relevância ${fmt(t.relevancia)}</div><h5>${esc(t.identificacao)}</h5><div class="pt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
-  const tot = V.dash_temas.reduce((s, x) => s + +x.qtd, 0), desemp = V.dash_temas.reduce((s, x) => s + +x.desempate_llm, 0);
-  $("#nProps").textContent = fmt(tot); $("#nDesempate").textContent = fmt(desemp);
+  renderDashExtra(V);
+  $("#impData").textContent = `Relatório gerado em ${new Date().toLocaleString("pt-BR")} · período: ${rotuloPeriodo} · fonte: ${FONTE === "ao vivo" ? "Supabase ao vivo" : "fotografia do banco"}`;
 }
 
 /* ───────── Banco de dados (dicionário) ───────── */
@@ -1001,14 +1359,366 @@ docPanel.addEventListener("scroll", () => { let atual = "";
   $$("#toc a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + atual)); });
 $$("#toc a").forEach(a => a.onclick = e => { e.preventDefault(); $(a.getAttribute("href")).scrollIntoView({behavior:"smooth"}); });
 
+/* ───────── Relatório: efeitos de rolagem (código próprio, sem bibliotecas) ───────── */
+const pres = $("#apresentacao");
+const SEM_MOVIMENTO = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const limita = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+// títulos: cada palavra sobe de dentro de uma "janela" (preserva spans internos, como o degradê)
+function dividirPalavras(el){
+  let i = 0;
+  const trata = no => {
+    [...no.childNodes].forEach(n => {
+      if (n.nodeType === 3) {
+        const frag = document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach(p => {
+          if (!p) return;
+          if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); return; }
+          const w = document.createElement("span"); w.className = "palavra";
+          const s = document.createElement("span"); s.textContent = p; s.style.transitionDelay = (i++ * 0.06) + "s";
+          w.appendChild(s); frag.appendChild(w);
+        });
+        n.replaceWith(frag);
+      } else if (n.nodeType === 1) trata(n);
+    });
+  };
+  trata(el);
+}
+$$(".dividido").forEach(dividirPalavras);
+
+// texto que se preenche palavra a palavra com a rolagem
+const preenche = $("#preenche");
+const DESTAQUES = ["três", "dias", "manhã", "seguinte.", "decidir", "centavos"];
+preenche.innerHTML = preenche.textContent.split(/\s+/).map(p =>
+  `<span class="${DESTAQUES.includes(p.toLowerCase()) ? "dest" : ""}">${esc(p)}</span>`).join(" ");
+const palavrasPreenche = $$("span", preenche);
+
+// navegação por capítulos e links internos com rolagem suave
+const caps = $$("[data-cap]", pres);
+$$("#capitulos a, [data-rola]").forEach(a => a.addEventListener("click", e => {
+  e.preventDefault(); const alvo = $(a.getAttribute("href"));
+  pres.scrollTo({top: alvo.offsetTop - 10, behavior: SEM_MOVIMENTO ? "auto" : "smooth"});
+}));
+
+// pipeline fixado: o passo no centro da tela acende o nó correspondente
+const nos = $$("#pipeSvg .no"), passos = $$(".passo"), vivo = $("#pipeVivo");
+const compVivo = vivo.getTotalLength(); vivo.style.strokeDasharray = compVivo; vivo.style.strokeDashoffset = compVivo;
+const ioPassos = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  const k = +e.target.dataset.passo;
+  passos.forEach(p => p.classList.toggle("on", +p.dataset.passo === k));
+  nos.forEach(n => { const j = +n.dataset.no; n.classList.toggle("on", j === k); n.classList.toggle("feito", j < k); });
+  vivo.style.transition = "stroke-dashoffset .8s cubic-bezier(.2,.7,.2,1)";
+  vivo.style.strokeDashoffset = compVivo * (1 - k / (nos.length - 1));
+}), {root: pres, rootMargin: "-45% 0px -45% 0px"});
+passos.forEach(p => ioPassos.observe(p));
+
+// tudo o que depende da posição de rolagem roda num único quadro por vez
+const horiz = $("#c3"), trilhoIA = $("#trilhoIA"), revela = $("#revelaFoto");
+const parallax = $$("[data-parallax]", pres);
+function progressoDe(el){                       // 0 quando o topo entra pela base da tela, 1 quando o fim sai pelo topo
+  const r = el.getBoundingClientRect(), h = pres.clientHeight;
+  return limita((h - r.top) / (h + r.height));
+}
+let pendente = false;
+function aoRolar(){
+  pendente = false;
+  const max = pres.scrollHeight - pres.clientHeight;
+  $("#progresso").style.transform = `scaleX(${max ? pres.scrollTop / max : 0})`;
+
+  let atual = 0; caps.forEach((c, i) => { if (c.getBoundingClientRect().top < pres.clientHeight * .45) atual = i; });
+  $$("#capitulos a").forEach((a, i) => a.classList.toggle("on", i === atual));
+  $("#capitulos").classList.toggle("recolhe", caps[atual] === horiz);   // os cartões horizontais passam por baixo do índice
+
+  if (!SEM_MOVIMENTO) {
+    parallax.forEach(el => { const p = progressoDe(el), v = +el.dataset.parallax;
+      $("img", el).style.transform = `translateY(${(p - .5) * -v * 100}%)`; });
+
+    const pr = limita(progressoDe(revela) * 2.2 - .35);
+    revela.style.clipPath = `inset(${12 * (1 - pr)}% ${14 * (1 - pr)}% ${12 * (1 - pr)}% ${14 * (1 - pr)}% round ${28 * (1 - pr)}px)`;
+    $("img", revela).style.transform = `scale(${1.18 - .18 * pr})`;
+
+    if (innerWidth > 900) {
+      const r = horiz.getBoundingClientRect(), total = horiz.offsetHeight - pres.clientHeight;
+      const ph = limita(-r.top / total), ult = trilhoIA.lastElementChild,
+            dist = ult.offsetLeft + ult.offsetWidth + 40 - trilhoIA.parentElement.clientWidth;   // até o último cartão aparecer inteiro
+      trilhoIA.style.transform = `translateX(${-Math.max(0, dist) * ph}px)`;
+    }
+  }
+
+  const pf = limita((pres.clientHeight * .85 - preenche.getBoundingClientRect().top) / (pres.clientHeight * .55));
+  const n = SEM_MOVIMENTO ? palavrasPreenche.length : Math.round(pf * palavrasPreenche.length);
+  palavrasPreenche.forEach((s, i) => s.classList.toggle("on", i < n));
+
+  window.dispatchEvent(new CustomEvent("rolagem-relatorio", {detail: {topo: pres.scrollTop, altura: pres.clientHeight}}));
+}
+pres.addEventListener("scroll", () => { if (!pendente) { pendente = true; requestAnimationFrame(aoRolar); } }, {passive: true});
+addEventListener("resize", aoRolar);
+
+// botões "magnéticos" e prints que inclinam com o mouse
+if (!SEM_MOVIMENTO && matchMedia("(pointer:fine)").matches) {
+  $$(".magnetico").forEach(b => {
+    b.addEventListener("mousemove", e => { const r = b.getBoundingClientRect();
+      b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .18}px, ${(e.clientY - r.top - r.height / 2) * .3}px)`; });
+    b.addEventListener("mouseleave", () => b.style.transform = "");
+  });
+  $$("#galeria figure").forEach(f => {
+    f.addEventListener("mousemove", e => { const r = f.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      f.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateZ(10px)`; });
+    f.addEventListener("mouseleave", () => f.style.transform = "");
+  });
+}
+
+/* ───────── Indicadores de negócio: um cartão por dor ───────── */
+function indicadoresDe(V, todos){
+  const I = (V.dash_indicadores || [])[0] || {};
+  const temasCrit = new Set((todos.dash_temas || []).filter(t => t.critico).map(t => t.tema));
+  const semanas = {};
+  (V.dash_tema_semana || []).forEach(r => { if (temasCrit.has(r.tema)) semanas[r.semana] = (semanas[r.semana] || 0) + +r.qtd; });
+  const ord = Object.keys(semanas).sort(), ult = ord.length > 1 ? ord[ord.length - 2] : ord[ord.length - 1];   // última semana completa
+  const media = ord.length ? ord.reduce((s, k) => s + semanas[k], 0) / ord.length : 0;
+  const varPct = media ? Math.round(100 * ((semanas[ult] || 0) / media - 1)) : 0;
+  const funil = V.dash_funil || [], pronta = funil.find(f => +f.ordem === 3) || {};
+  const origem = V.dash_origem || [], totOrig = origem.reduce((s, o) => s + +o.qtd, 0);
+  const pctDep = totOrig ? Math.round(100 * (+(origem.find(o => o.origem === "Deputados") || {}).qtd || 0) / totOrig) : 0;
+  const coes = V.dash_coesao || [], votosC = coes.reduce((s, c) => s + +c.votos, 0);
+  const coesMed = votosC ? coes.reduce((s, c) => s + c.coesao * c.votos, 0) / votosC : 0;
+  const maisCoeso = [...coes].sort((a, b) => b.coesao - a.coesao)[0] || {};
+  return [
+    {rot:"Velocidade", v: I.latencia_mediana_h != null ? fmt(I.latencia_mediana_h, 1) : "—", u:"h", d:"mediana da apresentação na Câmara até a entrada no banco",
+     dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.", nota:`Amostra: ${fmt(I.latencia_amostra)} proposições das cargas automáticas. Cresce a cada dia.`},
+    {rot:"Volume crítico", v: fmt(semanas[ult] || 0), u:"na semana", d:`${varPct >= 0 ? "+" : ""}${varPct}% contra a média semanal do período`,
+     dor:"Ninguém sabia quantas proposições por tema entram por semana."},
+    {rot:"Urgência", v: fmt((V.dash_urgentes || []).length), u:"em tema crítico", d:"em regime de urgência ou prioridade",
+     dor:"O que pode ser votado rápido e precisa ser lido primeiro?"},
+    {rot:"Tramitação", v: fmt(pronta.criticas || 0), u:"prontas para votar", d:`entre as críticas · ${fmt(pronta.todas || 0)} no total`,
+     dor:"\"Em que pé está?\" é a primeira pergunta do cliente."},
+    {rot:"Quem propõe", v: pctDep + "%", u:"de deputados", d:"o resto vem de comissões, do Executivo e de outros órgãos",
+     dor:"Com quem a equipe de relações governamentais deve conversar?"},
+    {rot:"Coesão partidária", v: fmt(coesMed, 1) + "%", u:"média", d:`mais coeso: ${esc(maisCoeso.partido || "—")} (${fmt(maisCoeso.coesao, 1)}%)`,
+     dor:"Dá para prever o voto? Partido coeso vota em bloco: basta falar com a liderança."},
+    {rot:"Escala", v: fmt(I.horas_poupadas), u:"h de leitura", d:`${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min (premissa) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} por proposição`,
+     dor:"Cada cliente novo exigia mais horas de analista."},
+    {rot:"Confiança da IA", v: fmt(I.pct_desempate_llm, 1) + "%", u:"desempatadas", d:`${fmt(I.margem_baixa)} com margem baixa vão para revisão humana`,
+     dor:"Posso confiar na classificação? E onde um humano deve olhar?"},
+    {rot:"Saúde da automação", v: fmt(I.pct_sucesso, 1) + "%", u:"de sucesso", d:`${fmt(I.execucoes)} execuções · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h`,
+     dor:"Não veio alerta porque não houve nada ou porque quebrou?"},
+  ];
+}
+function desenharIndicadores(alvo, lista, revelar = false){
+  alvo.innerHTML = lista.map(c => `<div class="ind ${revelar ? "reveal" : ""}"><div class="rot">${c.rot}</div>
+    <div class="v">${c.v}<small>${c.u}</small></div><div class="d">${c.d}</div>
+    <div class="dor"><b>Dor:</b> ${c.dor}</div>${c.nota ? `<div class="nota">${c.nota}</div>` : ""}</div>`).join("");
+}
+function renderRelatorio(){
+  const V30 = porPeriodo(30), V90 = porPeriodo(90);
+  desenharIndicadores($("#indHome"), indicadoresDe(V30, DATA), true);
+  const I = (V30.dash_indicadores || [])[0] || {}, R = (V30.dash_resumo || [])[0] || {};
+  $$("[data-ind]").forEach(el => { const v = I[el.dataset.ind]; if (v != null) el.textContent = fmt(v, el.dataset.ind === "custo_ia_total_usd" ? 4 : el.dataset.ind.startsWith("pct") ? 1 : 0); });
+  $$("#c3 [data-key]").forEach(el => { const v = R[el.dataset.key]; if (v != null) el.textContent = fmt(v); });
+  const top = V90.dash_top || [];
+  const itens = top.slice(0, 18).map(t => `<span class="item"><span class="t ${t.critico ? "crit" : ""}">${esc(t.tema)}</span><b>${esc(t.identificacao)}</b>relevância ${fmt(t.relevancia)}</span>`).join("");
+  $("#faixaProps").innerHTML = itens + itens;      // duplicado para o laço contínuo
+  $("#mailBody").innerHTML = (V30.dash_top || []).slice(0, 3).map(t => `<div style="padding:10px 0;border-bottom:1px solid #e4dfd2">
+    <div class="tag">${esc(t.tema)} · relevância ${fmt(t.relevancia)}</div><h5>${esc(t.identificacao)}</h5><div class="pt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
+  window.CENA_DADOS = {total: +((V90.dash_resumo || [])[0] || {}).proposicoes || 1200,
+                       criticas: +((V90.dash_resumo || [])[0] || {}).criticas || 150,
+                       urgentes: (V90.dash_urgentes || []).length};
+  window.dispatchEvent(new Event("dados-prontos"));
+  observar(); aoRolar();
+}
+function porPeriodo(p){
+  return Object.fromEntries(Object.entries(DATA).map(([k, rows]) =>
+    [k, Array.isArray(rows) && rows.length && "periodo" in rows[0] ? rows.filter(r => +r.periodo === p) : rows]));
+}
+
+/* ───────── Dashboard: indicadores de negócio ───────── */
+function renderDashExtra(V){
+  desenharIndicadores($("#indDash"), indicadoresDe(V, DATA));
+
+  // leitura automática do período: frases geradas a partir dos dados
+  const temas = [...(V.dash_temas || [])].sort((a, b) => b.qtd - a.qtd);
+  const tot = temas.reduce((s, t) => s + +t.qtd, 0), crit = temas.filter(t => t.critico);
+  const totCrit = crit.reduce((s, t) => s + +t.qtd, 0), topCrit = crit[0] || {};
+  const urg = V.dash_urgentes || [], coes = [...(V.dash_coesao || [])].sort((a, b) => b.coesao - a.coesao);
+  const desp = [...(V.dash_despesas || [])].sort((a, b) => b.total - a.total)[0] || {};
+  const rotulo = PERIODO === 90 ? "nos últimos 3 meses" : "nos últimos 30 dias";
+  $("#leitura").innerHTML = `<h3>Leitura do período</h3><ul>
+    <li><b>${fmt(totCrit)}</b> de ${fmt(tot)} proposições (${fmt(tot ? 100 * totCrit / tot : 0, 0)}%) caíram em temas críticos ${rotulo}. O mais movimentado foi <b>${esc(topCrit.tema || "—")}</b>.</li>
+    <li><b>${fmt(urg.length)}</b> proposições críticas tramitam em urgência ou prioridade. Elas vêm primeiro na leitura.</li>
+    <li>Partido mais coeso nas votações nominais: <b>${esc((coes[0] || {}).partido || "—")}</b> (${fmt((coes[0] || {}).coesao, 1)}%). Menos coeso: <b>${esc((coes[coes.length - 1] || {}).partido || "—")}</b> (${fmt((coes[coes.length - 1] || {}).coesao, 1)}%).</li>
+    <li>Na cota parlamentar, o maior gasto é com <b>${esc((desp.tipo_despesa || "—").toLowerCase())}</b> (${brl(desp.total || 0)}), já descontados os estornos.</li></ul>`;
+
+  // críticas por semana (colunas): uma série, com a semana parcial em cinza
+  const temasCrit = new Set((DATA.dash_temas || []).filter(t => t.critico).map(t => t.tema));
+  const sem = {}; (V.dash_tema_semana || []).forEach(r => { if (temasCrit.has(r.tema)) sem[r.semana] = (sem[r.semana] || 0) + +r.qtd; });
+  const ks = Object.keys(sem).sort(), maxS = Math.max(1, ...ks.map(k => sem[k]));
+  const dm = k => new Date(k + "T12:00").toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"});
+  $("#chartSemanas").innerHTML = ks.map((k, i) => `<div class="c" data-tip="Semana de ${dm(k)}: ${fmt(sem[k])} proposições críticas${i === ks.length - 1 ? " (parcial)" : ""}">
+    <span class="vv">${fmt(sem[k])}</span><div class="barra ${i === ks.length - 1 ? "out" : ""}" style="height:0" data-h="${100 * sem[k] / maxS}"></div></div>`).join("");
+  $("#eixoSemanas").innerHTML = ks.map((k, i) => `<span>${ks.length > 8 && i % 2 ? "" : dm(k)}</span>`).join("");
+  $$("#chartSemanas .c").forEach(c => dica(c, `<b>${c.dataset.tip}</b>`));
+  tabela($("#tblSemanas"), [{t:"Semana", f:k => dm(k)}, {t:"Críticas", num:1, f:k => fmt(sem[k])}], ks);
+
+  // funil
+  const funil = [...(V.dash_funil || [])].sort((a, b) => a.ordem - b.ordem), maxF = Math.max(1, ...funil.map(f => +f.todas));
+  $("#funil").innerHTML = funil.map(f => `<div class="et"><span>${esc(f.etapa)}</span>
+    <div class="tr"><i data-w="${100 * f.todas / maxF}"></i><b data-w="${100 * f.criticas / maxF}"></b></div>
+    <span class="n">${fmt(f.todas)} · ${fmt(f.criticas)}</span></div>`).join("");
+
+  // urgentes
+  $("#urgentes").innerHTML = urg.length ? [...urg].sort((a, b) => b.relevancia - a.relevancia).slice(0, 8).map(u =>
+    `<a href="${esc(u.link)}" target="_blank" rel="noopener"><span class="id">${esc(u.identificacao)}</span>
+     <span><b style="font-size:13.5px">${esc(u.tema)}</b><br><span class="s">${esc(u.situacao || "situação não informada")}</span></span>
+     <span class="r">${esc((u.regime || "").split(" (")[0])}</span></a>`).join("")
+    : `<p style="color:var(--text-2)">Nenhuma proposição crítica em urgência no período.</p>`;
+
+  // autores por tema crítico
+  const porTema = {}; (V.dash_autores_criticos || []).forEach(a => (porTema[a.tema] ||= []).push(a));
+  $("#autores").innerHTML = Object.entries(porTema).map(([t, as]) => `<div class="tema-bloco"><h4>${esc(t)}</h4>${
+    as.map(a => `<div class="p"><img src="${esc(a.url_foto)}" alt="" loading="lazy"><span>${esc(a.nome)}<br><small>${esc(a.partido)}-${esc(a.uf)} · ${fmt(a.qtd)} proposição(ões)</small></span></div>`).join("")}</div>`).join("");
+
+  // origem (barra empilhada, 100%)
+  const ordemOrig = ["Deputados", "Comissões", "Poder Executivo", "Outros órgãos"];
+  const corOrig = {"Deputados": "var(--azul)", "Comissões": "var(--verde)", "Poder Executivo": "var(--azul-escuro)", "Outros órgãos": "#8a9ab0"};
+  const org = (V.dash_origem || []).sort((a, b) => ordemOrig.indexOf(a.origem) - ordemOrig.indexOf(b.origem));
+  const totO = org.reduce((s, o) => s + +o.qtd, 0) || 1;
+  $("#origem").innerHTML = org.map(o => `<span style="width:${100 * o.qtd / totO}%;background:${corOrig[o.origem]}">${o.qtd / totO > .08 ? fmt(100 * o.qtd / totO, 0) + "%" : ""}</span>`).join("");
+  $$("#origem span").forEach((s, i) => dica(s, `<b>${esc(org[i].origem)}</b>${fmt(org[i].qtd)} proposições`));
+  $("#origemLeg").innerHTML = org.map(o => `<span><i style="background:${corOrig[o.origem]}"></i>${esc(o.origem)} · ${fmt(o.qtd)}</span>`).join("");
+
+  // coesão
+  barras($("#chartCoesao"), coes, {rotulo: x => x.partido, valor: x => +x.coesao, fmtVal: v => fmt(v, 1) + "%",
+    extra: x => `<br>${fmt(x.votos)} votos em ${fmt(x.votacoes)} votações`});
+  tabela($("#tblCoesao"), [{t:"Partido", f:x => esc(x.partido)}, {t:"Votações", num:1, f:x => fmt(x.votacoes)}, {t:"Votos", num:1, f:x => fmt(x.votos)}, {t:"Coesão %", num:1, f:x => fmt(x.coesao, 1)}], coes);
+
+  // revisão da IA
+  tabela($("#tblRevisar"), [{t:"Proposição", f:x => `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.identificacao)}</a>`},
+    {t:"Tema atribuído", f:x => esc(x.tema)}, {t:"Margem", num:1, f:x => fmt(x.margem, 3)},
+    {t:"Decidido por", f:x => x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
+
+  // saúde
+  const I = (V.dash_indicadores || [])[0] || {};
+  $("#saude").innerHTML = [[fmt(I.execucoes), "execuções"], [fmt(I.pct_sucesso, 1) + "%", "com sucesso"],
+    [I.duracao_media_s ? fmt(I.duracao_media_s / 60, 1) + " min" : "—", "duração média"], [fmt(I.horas_desde_ultima_carga, 1) + " h", "desde a última carga"]]
+    .map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("");
+}
+function animarExtras(){
+  $$(".panel.active #chartSemanas .barra").forEach(b => b.style.height = b.dataset.h + "%");
+  $$(".panel.active #funil [data-w]").forEach(b => b.style.width = b.dataset.w + "%");
+}
+
 /* ───────── Início ───────── */
-$("#btnRefresh").onclick = async () => { await carregar(); render(); animarBarras(); };
+$("#btnRefresh").onclick = async () => { await carregar(); render(); renderRelatorio(); animarBarras(); };
+$("#btnPdf").onclick = () => { abrir("dashboard"); animarBarras(); setTimeout(() => print(), 400); };
 $$("#periodoCtrl .chip").forEach(c => c.onclick = () => {
   PERIODO = +c.dataset.p; $$("#periodoCtrl .chip").forEach(x => x.classList.toggle("on", x === c)); render(); animarBarras(); });
 (async () => {
-  await carregar(); render(); renderBanco(); renderGlossario();
+  await carregar(); render(); renderBanco(); renderGlossario(); renderRelatorio();
   const h = location.hash.slice(1); abrir(["apresentacao","dashboard","documentacao","banco","glossario"].includes(h) ? h : "apresentacao");
 })();
+</script>
+<script type="module">
+/* ───────── Abertura em 3D (three.js) ─────────
+   Cada ponto é uma proposição dos últimos 90 dias. Elas formam um globo que gira devagar;
+   ao rolar, o globo se reorganiza na rosa dos ventos da marca (anel + agulha).
+   Azul = proposição · verde = tema crítico · amarelo = urgência. */
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+const canvas = document.getElementById("cena3d");
+const semMovimento = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let renderer;
+try { renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true}); }
+catch (e) { canvas.remove(); throw e; }                 // sem WebGL: o texto da abertura continua legível
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const cena = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+camera.position.set(0, 0, 9.5);
+
+const grupo = new THREE.Group();
+cena.add(grupo);
+
+function sprite(){                                       // ponto redondo e suave
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.55, "rgba(255,255,255,.9)"); r.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+let pontos, origem, destino, atual;
+function montar({total, criticas, urgentes}){
+  const n = Math.max(300, Math.min(total, 2500));
+  origem = new Float32Array(n * 3); destino = new Float32Array(n * 3); atual = new Float32Array(n * 3);
+  const cores = new Float32Array(n * 3);
+  const azul = new THREE.Color("#1b5fb8"), verde = new THREE.Color("#00953a"), amarelo = new THREE.Color("#e0a800");
+  const nCrit = Math.round(n * criticas / total), nUrg = Math.max(urgentes, 6);
+  const R = 3.1, ouro = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    // globo: espiral de Fibonacci (pontos bem distribuídos)
+    const y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y), t = ouro * i;
+    origem.set([Math.cos(t) * r * R, y * R, Math.sin(t) * r * R], i * 3);
+    // rosa dos ventos: 70% no anel, 30% na agulha (norte em verde e amarelo)
+    let dx, dy, dz = (Math.random() - .5) * .25;
+    if (i % 10 < 7) { const a = (i / n) * Math.PI * 2 * 7, rr = 3.2 + (Math.random() - .5) * .22; dx = Math.cos(a) * rr; dy = Math.sin(a) * rr; }
+    else { const s = Math.random(), lado = (Math.random() - .5) * (1 - Math.abs(s * 2 - 1)) * .9;
+           dy = (s * 2 - 1) * 2.7; dx = lado; }
+    destino.set([dx, dy, dz], i * 3);
+    const cor = i < nUrg ? amarelo : i < nUrg + nCrit ? verde : azul;
+    cores.set([cor.r, cor.g, cor.b], i * 3);
+  }
+  atual.set(origem);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(atual, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(cores, 3));
+  const mat = new THREE.PointsMaterial({size: .085, map: sprite(), vertexColors: true, transparent: true, depthWrite: false, opacity: .95});
+  pontos = new THREE.Points(geo, mat);
+  grupo.add(pontos);
+
+  // anéis finos: a moldura da bússola
+  const anel = (raio, cor, op) => { const m = new THREE.Mesh(new THREE.TorusGeometry(raio, .012, 8, 160),
+      new THREE.MeshBasicMaterial({color: cor, transparent: true, opacity: op})); grupo.add(m); return m; };
+  anel(3.55, "#1b5fb8", .35); anel(3.75, "#00953a", .22).rotation.x = .5; anel(3.95, "#e0a800", .25).rotation.y = .6;
+}
+
+function tamanho(){
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  grupo.position.x = w > 900 ? 2.6 : 0;              // no desktop a cena fica à direita do texto
+}
+addEventListener("resize", tamanho);
+
+let mouseX = 0, mouseY = 0, morf = 0, alvoMorf = 0;
+addEventListener("pointermove", e => { mouseX = e.clientX / innerWidth - .5; mouseY = e.clientY / innerHeight - .5; });
+addEventListener("rolagem-relatorio", e => { alvoMorf = Math.min(1, e.detail.topo / (e.detail.altura * .7)); });
+
+let visivel = true;
+new IntersectionObserver(([e]) => visivel = e.isIntersecting).observe(canvas);
+const relogio = new THREE.Clock();
+function quadro(){
+  requestAnimationFrame(quadro);
+  const pres = document.getElementById("apresentacao");
+  if (!pontos || !visivel || !pres || pres.offsetParent === null) return;   // só desenha com o relatório na tela
+  const t = relogio.getElapsedTime();
+  morf += (alvoMorf - morf) * .06;
+  const e = morf * morf * (3 - 2 * morf);            // suaviza o início e o fim da transição
+  for (let i = 0; i < atual.length; i++) atual[i] = origem[i] + (destino[i] - origem[i]) * e;
+  pontos.geometry.attributes.position.needsUpdate = true;
+  if (!semMovimento) {
+    grupo.rotation.y = t * .12 * (1 - e) + mouseX * .5;
+    grupo.rotation.x = mouseY * .3 + Math.sin(t * .3) * .05 * (1 - e);
+  }
+  renderer.render(cena, camera);
+}
+
+function iniciar(){
+  if (pontos) return;
+  montar(window.CENA_DADOS || {total: 1200, criticas: 150, urgentes: 12});
+  tamanho(); quadro();
+}
+if (window.CENA_DADOS) iniciar(); else addEventListener("dados-prontos", iniciar, {once: true});
+setTimeout(iniciar, 2500);                             // se os dados demorarem, a cena sobe com valores padrão
 </script>
 </body>
 </html>

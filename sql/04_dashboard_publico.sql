@@ -103,6 +103,141 @@ create or replace view dash_custos as
 select etapa, modelo, sum(itens) as itens, round(sum(custo_usd), 5) as custo_usd
 from ia_custos group by 1, 2;
 
+-- ───────────── Indicadores de negócio (cada um responde a uma dor do caso) ─────────────
+drop view if exists dash_indicadores, dash_urgentes, dash_funil, dash_autores_criticos, dash_origem, dash_coesao, dash_revisar;
+
+-- Etapa de tramitação a partir da "situação" da Câmara (texto livre → 5 etapas legíveis)
+create or replace view dash_etapa as   -- auxiliar (não é exposta)
+select p.id_proposicao,
+       case
+         when p.situacao is null or p.situacao ilike 'Aguardando Despacho%' or p.situacao ilike 'Aguardando Encaminhamento%'
+              or p.situacao ilike 'Aguardando Autoriza%' or p.situacao ilike 'Aguardando Chancela%' then 1
+         when p.situacao ilike 'Pronta para Pauta%' or p.situacao ilike 'Aguardando Delibera%' then 3
+         when p.situacao ilike 'Transformad%' or p.situacao ilike 'Aguardando Envio%' or p.situacao ilike 'Tramitação Finalizada%'
+              or p.situacao ilike 'Aguardando Sanção%' then 4
+         when p.situacao ilike 'Prejudicialidade%' or p.situacao ilike 'Retirad%' or p.situacao ilike 'Arquivad%' then 5
+         else 2
+       end as ordem
+from proposicoes p;
+revoke all on dash_etapa from anon, authenticated;
+
+-- Dor "em que pé está?": funil de tramitação (todas × temas críticos)
+create view dash_funil as
+select j.periodo, e.ordem,
+       (array['Protocolo e despacho','Nas comissões','Pronta para votar','Aprovada ou enviada ao Senado','Encerrada sem aprovação'])[e.ordem] as etapa,
+       count(*) as todas,
+       count(*) filter (where t.critico) as criticas
+from dash_janelas j
+join proposicoes p on p.data_apresentacao >= j.desde
+join dash_etapa e using (id_proposicao)
+left join temas t using (id_tema)
+group by 1, 2, 3;
+
+-- Dor "o que pode ser votado rápido?": tema crítico em regime de urgência ou prioridade
+create view dash_urgentes as
+select j.periodo, p.identificacao, t.nome as tema, p.regime, p.situacao, p.data_apresentacao::date as data,
+       round(p.relevancia) as relevancia,
+       'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
+from dash_janelas j
+join proposicoes p on p.data_apresentacao >= j.desde
+join temas t using (id_tema)
+where t.critico and (p.regime ilike '%urg%' or p.regime ilike '%priorid%');
+
+-- Dor "com quem conversar?": quem propõe em cada tema crítico (top 3 deputados por tema)
+create view dash_autores_criticos as
+select periodo, tema, nome, partido, uf, url_foto, qtd
+from (
+  select j.periodo, t.nome as tema, d.nome, d.sigla_partido as partido, d.sigla_uf as uf, d.url_foto,
+         count(distinct p.id_proposicao) as qtd,
+         row_number() over (partition by j.periodo, t.nome order by count(distinct p.id_proposicao) desc, d.nome) as posicao
+  from dash_janelas j
+  join proposicoes p on p.data_apresentacao >= j.desde
+  join temas t on t.id_tema = p.id_tema and t.critico
+  join proposicao_autores a on a.id_proposicao = p.id_proposicao and a.proponente
+  join deputados d on d.id_deputado = a.id_deputado
+  group by 1, 2, 3, 4, 5, 6
+) r
+where posicao <= 3;
+
+-- ...e de onde vêm as proposições (Legislativo × Executivo × comissões)
+create view dash_origem as
+select j.periodo,
+       case when a.tipo_autor ilike 'Deputad%' then 'Deputados'
+            when a.tipo_autor ilike '%Executivo%' then 'Poder Executivo'
+            when a.tipo_autor ilike '%COMISS%' then 'Comissões'
+            else 'Outros órgãos' end as origem,
+       count(distinct p.id_proposicao) as qtd
+from dash_janelas j
+join proposicoes p on p.data_apresentacao >= j.desde
+join proposicao_autores a on a.id_proposicao = p.id_proposicao and a.ordem = 1
+group by 1, 2;
+
+-- Dor "dá para prever o voto?": coesão = % dos votos do partido iguais ao voto majoritário do próprio partido
+create view dash_coesao as
+with por_votacao as (
+  select v.id_votacao, v.data, vo.sigla_partido, vo.tipo_voto, count(*) as n
+  from votacoes v join votos vo using (id_votacao)
+  where vo.tipo_voto in ('Sim', 'Não') and vo.sigla_partido is not null
+  group by 1, 2, 3, 4
+), maioria as (
+  select id_votacao, data, sigla_partido, sum(n) as total, max(n) as alinhados
+  from por_votacao group by 1, 2, 3
+)
+select j.periodo, m.sigla_partido as partido, count(*) as votacoes, sum(m.total) as votos,
+       round(100.0 * sum(m.alinhados) / sum(m.total), 1) as coesao
+from dash_janelas j
+join maioria m on m.data >= j.desde::date
+group by 1, 2
+having sum(m.total) >= 100;
+
+-- Dor "posso confiar na IA?": fila de revisão humana (menor margem entre o 1º e o 2º tema)
+create view dash_revisar as
+select periodo, identificacao, tema, margem, metodo, link
+from (
+  select j.periodo, p.identificacao, t.nome as tema, p.tema_margem as margem, p.tema_metodo as metodo,
+         'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link,
+         row_number() over (partition by j.periodo order by p.tema_margem nulls last, p.relevancia desc) as posicao
+  from dash_janelas j
+  join proposicoes p on p.data_apresentacao >= j.desde
+  join temas t using (id_tema)
+  where t.critico
+) r
+where posicao <= 8;
+
+-- Indicadores-síntese por período: velocidade, escala, custo, confiança da IA e saúde da automação
+create view dash_indicadores as
+select
+  j.periodo,
+  -- velocidade (dor: "o alerta chega pelo jornal de segunda"): horas da apresentação à entrada no banco,
+  -- só nas proposições que entraram pelas cargas automáticas (até 4 dias depois de apresentadas)
+  (select round(percentile_cont(0.5) within group (order by
+          extract(epoch from p.criado_em - (p.data_apresentacao at time zone 'America/Sao_Paulo')) / 3600)::numeric, 1)
+     from proposicoes p
+    where p.data_apresentacao >= j.desde
+      and p.criado_em > (p.data_apresentacao at time zone 'America/Sao_Paulo')
+      and p.criado_em < (p.data_apresentacao at time zone 'America/Sao_Paulo') + interval '4 days') as latencia_mediana_h,
+  (select count(*) from proposicoes p
+    where p.data_apresentacao >= j.desde
+      and p.criado_em > (p.data_apresentacao at time zone 'America/Sao_Paulo')
+      and p.criado_em < (p.data_apresentacao at time zone 'America/Sao_Paulo') + interval '4 days') as latencia_amostra,
+  -- escala (dor: "cada cliente novo exige mais horas de analista"): 6 min de leitura por proposição (premissa)
+  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.id_tema is not null) as triadas,
+  6 as minutos_por_leitura,
+  (select round(count(*) * 6 / 60.0) from proposicoes p where p.data_apresentacao >= j.desde and p.id_tema is not null) as horas_poupadas,
+  (select round(sum(custo_usd), 4) from ia_custos) as custo_ia_total_usd,
+  (select round(sum(custo_usd) / nullif((select count(*) from proposicoes where id_tema is not null), 0), 6) from ia_custos) as custo_por_proposicao_usd,
+  -- confiança da IA (dor: "posso confiar na classificação?")
+  (select round(100.0 * avg((p.tema_metodo = 'llm_desempate')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde) as pct_desempate_llm,
+  (select round(avg(p.tema_margem), 3) from proposicoes p where p.data_apresentacao >= j.desde) as margem_media,
+  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.tema_margem < 0.03) as margem_baixa,
+  -- saúde da automação (dor: "não chegou alerta porque não houve nada ou porque quebrou?")
+  (select count(*) from pipeline_execucoes where iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
+  (select round(100.0 * avg((status = 'sucesso')::int), 1) from pipeline_execucoes where iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
+  (select round(avg(extract(epoch from finalizado_em - iniciado_em))) from pipeline_execucoes
+    where iniciado_em >= (j.desde at time zone 'America/Sao_Paulo') and status = 'sucesso') as duracao_media_s,
+  (select round(extract(epoch from now() - max(finalizado_em)) / 3600, 1) from pipeline_execucoes where status = 'sucesso') as horas_desde_ultima_carga
+from dash_janelas j;
+
 -- Camada 1: fecha tudo para anon/authenticated (tabelas, views vw_* e objetos criados no futuro)
 revoke all on all tables in schema public from anon, authenticated;
 revoke all on all sequences in schema public from anon, authenticated;
@@ -114,7 +249,9 @@ do $$
 declare v text;
 begin
   foreach v in array array['dash_resumo','dash_temas','dash_tema_semana','dash_top','dash_partidos',
-                           'dash_deputados','dash_despesas','dash_execucoes','dash_custos']
+                           'dash_deputados','dash_despesas','dash_execucoes','dash_custos',
+                           'dash_indicadores','dash_urgentes','dash_funil','dash_autores_criticos','dash_origem',
+                           'dash_coesao','dash_revisar']
   loop
     execute format('grant select on %I to anon', v);
     if exists (select 1 from pg_roles where rolname = 'leitor') then
