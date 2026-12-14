@@ -54,6 +54,7 @@ create table if not exists proposicoes (
     id_tema           integer references temas (id_tema),
     tema_similaridade numeric(5,4),
     tema_margem       numeric(5,4),     -- distância para o 2º tema: baixa = classificação ambígua
+    tema_metodo       text,             -- 'embedding' ou 'llm_desempate'
     resumo_executivo  text,
     relevancia        numeric(6,2),
     atualizado_em     timestamptz not null default now()
@@ -162,3 +163,6 @@ begin
     execute format('alter table %I enable row level security', t);
   end loop;
 end $$;
+
+-- migrações idempotentes (bancos criados antes da coluna existir)
+alter table proposicoes add column if not exists tema_metodo text;

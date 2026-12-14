@@ -12,7 +12,9 @@ insert into temas (nome, descricao, critico) values
  ('Segurança Pública e Justiça', 'Código Penal, crimes, penas, polícia, sistema prisional, armas, violência, processo penal, Poder Judiciário, combate ao crime organizado e à corrupção', false),
  ('Direitos Sociais e Cidadania', 'Direitos humanos, mulheres, crianças e adolescentes, idosos, pessoas com deficiência, assistência social, programas de transferência de renda, igualdade racial, moradia', false),
  ('Infraestrutura e Transporte', 'Rodovias, ferrovias, portos, aeroportos, trânsito, mobilidade urbana, obras públicas, concessões, parcerias público-privadas, habitação, cidades', false),
- ('Administração Pública e Política', 'Servidores públicos, organização do Estado, eleições, partidos políticos, licitações e contratos, transparência, homenagens, datas comemorativas, denominação de bens públicos', false)
+ ('Administração Pública e Política', 'Servidores públicos, organização do Estado, eleições, partidos políticos, licitações e contratos, transparência, controle e fiscalização, regras do processo legislativo', false),
+ ('Relações Exteriores e Acordos', 'Aprova o texto de acordo, tratado, convenção ou protocolo internacional entre a República Federativa do Brasil e outro país ou organismo internacional; cooperação internacional, diplomacia, comércio bilateral, defesa nacional', false),
+ ('Homenagens e Datas Comemorativas', 'Concede título de capital nacional a município, institui dia nacional, semana ou data comemorativa, inscreve nome no Livro dos Heróis e Heroínas da Pátria, denomina rodovia, viaduto ou bem público, declara patrono ou patrimônio cultural imaterial', false)
 on conflict (nome) do update set descricao = excluded.descricao, critico = excluded.critico;
 
 -- ───────────── Views de negócio (o "relatório de R$ 15 mil", agora uma query) ─────────────
