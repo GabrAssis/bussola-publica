@@ -1,0 +1,141 @@
+-- Dicionário de dados VIVO: a documentação fica no próprio banco (COMMENT ON).
+-- O portal (docs/index.html) lê estes comentários via scripts/exportar_portal.py.
+
+comment on table partidos is 'DIMENSÃO · Partidos políticos com representação na Câmara. Fonte: /partidos.';
+comment on column partidos.id_partido is 'Identificador do partido na API da Câmara (chave primária).';
+comment on column partidos.sigla is 'Sigla do partido (ex.: PT, PL, MDB). Única.';
+comment on column partidos.nome is 'Nome completo do partido.';
+comment on column partidos.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
+
+comment on table deputados is 'DIMENSÃO · Deputados da legislatura 57 (2023–2027), incluindo licenciados e suplentes que assumiram. Fonte: /deputados?idLegislatura=57.';
+comment on column deputados.id_deputado is 'Identificador do deputado na API da Câmara (chave primária).';
+comment on column deputados.nome is 'Nome parlamentar.';
+comment on column deputados.sigla_partido is 'Partido ATUAL do deputado (para o partido na data de um voto, ver votos.sigla_partido).';
+comment on column deputados.id_partido is 'Chave estrangeira para partidos.';
+comment on column deputados.sigla_uf is 'Estado (UF) pelo qual foi eleito.';
+comment on column deputados.id_legislatura is 'Número da legislatura (57 = 2023–2027).';
+comment on column deputados.url_foto is 'Foto oficial.';
+comment on column deputados.email is 'E-mail institucional do gabinete (dado público).';
+comment on column deputados.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
+
+comment on table temas is 'DIMENSÃO · Taxonomia oficial de temas da Bússola Pública (única para todos os analistas). A descrição vira embedding.';
+comment on column temas.id_tema is 'Identificador do tema (chave primária).';
+comment on column temas.nome is 'Nome do tema exibido nos relatórios.';
+comment on column temas.descricao is 'Vocabulário que caracteriza o tema; é o texto transformado em embedding.';
+comment on column temas.critico is 'Tema crítico para os clientes: dispara resumo por IA, pontua relevância e entra no alerta.';
+comment on column temas.embedding is 'Vetor de 1.536 dimensões (text-embedding-3-small) do texto "nome: descrição".';
+
+comment on table proposicoes is 'FATO · Proposições normativas (PL, PLP, PEC, MPV, PDL) apresentadas na Câmara, enriquecidas por IA. Fonte: /proposicoes e /proposicoes/{id}.';
+comment on column proposicoes.id_proposicao is 'Identificador da proposição na API da Câmara (chave primária).';
+comment on column proposicoes.sigla_tipo is 'Tipo: PL (lei ordinária), PLP (lei complementar), PEC (emenda constitucional), MPV (medida provisória), PDL (decreto legislativo).';
+comment on column proposicoes.numero is 'Número da proposição no ano.';
+comment on column proposicoes.ano is 'Ano de apresentação.';
+comment on column proposicoes.identificacao is 'Calculada: "TIPO número/ano" (ex.: PL 6155/2026).';
+comment on column proposicoes.ementa is 'Resumo oficial do conteúdo da proposição (texto que a IA lê).';
+comment on column proposicoes.data_apresentacao is 'Data e hora em que foi apresentada.';
+comment on column proposicoes.situacao is 'Situação atual na tramitação (ex.: Aguardando Despacho).';
+comment on column proposicoes.orgao_atual is 'Sigla do órgão onde está agora (comissão, Plenário...).';
+comment on column proposicoes.regime is 'Regime de tramitação (Urgência, Ordinário...). Urgência soma pontos na relevância.';
+comment on column proposicoes.apreciacao is 'Quem aprecia: Plenário ou conclusiva nas comissões.';
+comment on column proposicoes.ultimo_despacho is 'Texto do último despacho registrado.';
+comment on column proposicoes.url_inteiro_teor is 'Link para o PDF do texto completo.';
+comment on column proposicoes.keywords is 'Palavras-chave da indexação oficial (quando existem).';
+comment on column proposicoes.id_tema is 'IA · Tema atribuído (FK para temas): maior similaridade de cosseno, ou escolha do LLM no desempate.';
+comment on column proposicoes.tema_similaridade is 'IA · Similaridade de cosseno entre a ementa e o tema escolhido (0 a 1).';
+comment on column proposicoes.tema_margem is 'IA · Diferença de similaridade entre o 1º e o 2º tema. Abaixo de 0,03 = ambígua.';
+comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding ou llm_desempate.';
+comment on column proposicoes.resumo_executivo is 'IA · Resumo em 3 linhas (o que muda · quem é afetado · status), só para tema crítico e top da semana.';
+comment on column proposicoes.relevancia is 'Score 0–100: peso do tipo + urgência (+20) + tema crítico (+25) + confiança da IA (até +15).';
+comment on column proposicoes.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
+
+comment on table proposicao_embeddings is 'APOIO IA · Vetor da ementa de cada proposição (pgvector). Permite busca semântica futura.';
+comment on column proposicao_embeddings.id_proposicao is 'Chave primária e estrangeira para proposicoes.';
+comment on column proposicao_embeddings.modelo is 'Modelo de embedding usado.';
+comment on column proposicao_embeddings.embedding is 'Vetor de 1.536 dimensões da ementa + keywords.';
+comment on column proposicao_embeddings.gerado_em is 'Quando o vetor foi gerado.';
+
+comment on table proposicao_autores is 'PONTE (N:N) · Autores de cada proposição. Uma proposição tem vários autores; um deputado assina várias. Fonte: /proposicoes/{id}/autores.';
+comment on column proposicao_autores.id_proposicao is 'FK para proposicoes.';
+comment on column proposicao_autores.ordem is 'Ordem de assinatura (1 = primeiro autor).';
+comment on column proposicao_autores.nome_autor is 'Nome do autor (deputado, comissão ou órgão do Executivo).';
+comment on column proposicao_autores.tipo_autor is 'Tipo do autor (Deputado(a), Comissão Permanente, Poder Executivo...).';
+comment on column proposicao_autores.id_deputado is 'FK para deputados; nulo quando o autor não é deputado.';
+comment on column proposicao_autores.proponente is 'Indica se o autor é proponente.';
+
+comment on table votacoes is 'FATO · Votações realizadas no Plenário (órgão 180). Fonte: /votacoes?idOrgao=180.';
+comment on column votacoes.id_votacao is 'Identificador da votação na API (chave primária, texto).';
+comment on column votacoes.data is 'Data da votação.';
+comment on column votacoes.data_hora_registro is 'Data e hora do registro.';
+comment on column votacoes.sigla_orgao is 'Órgão que votou (PLEN = Plenário).';
+comment on column votacoes.descricao is 'Descrição do que foi votado e do resultado.';
+comment on column votacoes.aprovacao is '1 = aprovada, 0 = rejeitada (quando informado).';
+comment on column votacoes.proposicao_objeto is 'Identificação da proposição votada (ex.: REQ 4636/2026).';
+comment on column votacoes.id_proposicao_objeto is 'Id da proposição votada (sem FK: muitas são requerimentos fora do escopo).';
+comment on column votacoes.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
+
+comment on table votos is 'FATO · Voto de cada deputado em cada votação NOMINAL do Plenário (votações simbólicas não têm lista). Fonte: /votacoes/{id}/votos.';
+comment on column votos.id_votacao is 'FK para votacoes (parte da chave primária).';
+comment on column votos.id_deputado is 'FK para deputados (parte da chave primária).';
+comment on column votos.tipo_voto is 'Sim, Não, Abstenção, Obstrução ou Artigo 17 (presidente).';
+comment on column votos.sigla_partido is 'Partido do deputado NA DATA do voto (pode ser diferente do atual).';
+comment on column votos.data_registro is 'Data e hora do registro do voto.';
+
+comment on table despesas is 'FATO · Despesas da cota parlamentar (CEAP) por documento fiscal. Fonte: /deputados/{id}/despesas.';
+comment on column despesas.id_despesa is 'Hash MD5 determinístico de deputado+documento+parcela+valor+tipo (a API não tem id único).';
+comment on column despesas.id_deputado is 'FK para deputados.';
+comment on column despesas.ano is 'Ano de competência.';
+comment on column despesas.mes is 'Mês de competência (1–12).';
+comment on column despesas.tipo_despesa is 'Categoria (passagens, combustível, divulgação...).';
+comment on column despesas.data_documento is 'Data do documento fiscal.';
+comment on column despesas.valor_documento is 'Valor do documento fiscal (deve ser > 0).';
+comment on column despesas.valor_liquido is 'Valor efetivamente reembolsado, NORMALIZADO para positivo (CHECK >= 0).';
+comment on column despesas.valor_liquido_api is 'Valor líquido como veio da API (sinal invertido: despesa = negativo). Mantido para auditoria.';
+comment on column despesas.valor_glosa is 'Valor glosado (não reembolsado).';
+comment on column despesas.nome_fornecedor is 'Fornecedor do produto/serviço.';
+comment on column despesas.cnpj_cpf_fornecedor is 'CNPJ ou CPF do fornecedor.';
+comment on column despesas.url_documento is 'Link para a nota fiscal.';
+comment on column despesas.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
+
+comment on table pipeline_execucoes is 'OPERAÇÃO · Uma linha por execução do pipeline: status, janela e linhas carregadas.';
+comment on column pipeline_execucoes.id is 'Número da execução.';
+comment on column pipeline_execucoes.iniciado_em is 'Início da execução.';
+comment on column pipeline_execucoes.finalizado_em is 'Fim da execução.';
+comment on column pipeline_execucoes.status is 'rodando, sucesso ou erro.';
+comment on column pipeline_execucoes.janela_inicio is 'Primeiro dia da janela de dados processada.';
+comment on column pipeline_execucoes.janela_fim is 'Último dia da janela.';
+comment on column pipeline_execucoes.linhas is 'JSON com quantas linhas foram carregadas por tabela.';
+comment on column pipeline_execucoes.erro is 'Mensagem do erro, quando houver.';
+
+comment on table dq_rejeicoes is 'OPERAÇÃO · Qualidade de dados: quantas linhas cada regra rejeitou em cada execução.';
+comment on column dq_rejeicoes.id is 'Identificador.';
+comment on column dq_rejeicoes.id_execucao is 'FK para pipeline_execucoes.';
+comment on column dq_rejeicoes.tabela is 'Tabela validada.';
+comment on column dq_rejeicoes.regra is 'Regra violada (obrigatório nulo, data fora do intervalo, duplicado, valor inválido...).';
+comment on column dq_rejeicoes.qtd is 'Quantidade de linhas rejeitadas.';
+comment on column dq_rejeicoes.registrado_em is 'Quando foi registrado.';
+
+comment on table ia_custos is 'OPERAÇÃO · Custo de cada etapa de IA por execução, calculado a partir dos tokens informados pela OpenAI.';
+comment on column ia_custos.id is 'Identificador.';
+comment on column ia_custos.id_execucao is 'FK para pipeline_execucoes.';
+comment on column ia_custos.etapa is 'embedding_temas, embedding_proposicoes, desempate_tema ou resumo_executivo.';
+comment on column ia_custos.modelo is 'Modelo da OpenAI usado.';
+comment on column ia_custos.itens is 'Quantos itens foram processados.';
+comment on column ia_custos.tokens_entrada is 'Tokens enviados.';
+comment on column ia_custos.tokens_saida is 'Tokens gerados (0 para embeddings).';
+comment on column ia_custos.custo_usd is 'Custo em dólares.';
+comment on column ia_custos.registrado_em is 'Quando foi registrado.';
+
+comment on view vw_proposicoes_semana is 'Proposições dos últimos 7 dias com tema, resumo e link, ordenadas por relevância.';
+comment on view vw_top5_email is 'As 5 mais relevantes da semana: o conteúdo do e-mail semanal do n8n.';
+comment on view vw_kpi_tema_semana is 'Quantidade de proposições por tema e por semana.';
+comment on view vw_partido_votacoes is 'Participação e % de votos Sim por partido nas votações nominais.';
+comment on view vw_deputado_atividade is 'Por deputado: proposições de autoria, votos no Plenário e gasto da cota.';
+comment on view dash_resumo is 'Dashboard público · números gerais e status da última execução.';
+comment on view dash_temas is 'Dashboard público · volume por tema (total e 7 dias), similaridade média e desempates.';
+comment on view dash_tema_semana is 'Dashboard público · volume por tema e semana.';
+comment on view dash_top is 'Dashboard público · 30 proposições mais relevantes com resumo da IA.';
+comment on view dash_partidos is 'Dashboard público · % Sim/Não por partido nas votações nominais.';
+comment on view dash_deputados is 'Dashboard público · 10 deputados com mais proposições de autoria.';
+comment on view dash_despesas is 'Dashboard público · gasto da cota por tipo de despesa.';
+comment on view dash_execucoes is 'Dashboard público · últimas 15 execuções do pipeline.';
+comment on view dash_custos is 'Dashboard público · custo acumulado da IA por etapa.';
