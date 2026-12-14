@@ -1,0 +1,1014 @@
+"""Gera os notebooks do projeto Bússola Pública (markdown explicativo + código comentado)."""
+import sys
+from pathlib import Path
+
+import nbformat as nbf
+
+DEST = Path(sys.argv[1])
+DEST.mkdir(parents=True, exist_ok=True)
+
+
+def nb(nome, celulas):
+    n = nbf.v4.new_notebook()
+    n.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
+    n.cells = [nbf.v4.new_markdown_cell(c[1].strip()) if c[0] == "md" else nbf.v4.new_code_cell(c[1].strip())
+               for c in celulas]
+    nbf.write(n, DEST / nome)
+    print("ok", nome)
+
+
+# ════════════════════════════════════════════════════════════════════════════
+nb("00_config.ipynb", [
+("md", '''
+# 00 · Configuração compartilhada
+
+Este notebook **não é rodado sozinho**: os outros notebooks começam com `%run ./00_config.ipynb`,
+que executa este arquivo e deixa disponíveis as variáveis e funções abaixo.
+
+Por que centralizar? Para que caminhos, parâmetros e a conexão com o banco existam **em um lugar só**.
+Se amanhã mudarmos a janela de ingestão ou o modelo de IA, mudamos aqui e vale para o pipeline inteiro.
+'''),
+("md", '''
+## 1. Bibliotecas e caminhos
+- `Path` monta caminhos que funcionam no Windows e no Linux (o GitHub Actions roda em Linux).
+- `load_dotenv` lê o arquivo `.env` (que **não vai para o GitHub**) e coloca as chaves secretas em variáveis de ambiente.
+'''),
+("code", '''
+import os
+import json
+import logging
+from pathlib import Path
+from datetime import date, timedelta
+
+from dotenv import load_dotenv
+
+# Descobre a raiz do projeto: se o notebook está rodando dentro de /notebooks, a raiz é a pasta de cima
+ROOT = Path.cwd().parent if Path.cwd().name == "notebooks" else Path.cwd()
+load_dotenv(ROOT / ".env")             # carrega DATABASE_URL, OPENAI_API_KEY etc.
+
+RAW_DIR = ROOT / "data" / "raw"        # onde o JSON bruto é salvo (camada "bronze")
+SQL_DIR = ROOT / "sql"                 # scripts que criam as tabelas e views
+API_BASE = "https://dadosabertos.camara.leg.br/api/v2"
+print("Raiz do projeto:", ROOT)
+'''),
+("md", '''
+## 2. Parâmetros de negócio
+Decisões que tomei na exploração (notebook 01):
+- **`DIAS`**: janela de ingestão. Carga inicial = 30 dias; a execução diária usa uma janela curta (ex.: 3 dias), porque a carga é idempotente (rodar de novo não duplica).
+- **`TIPOS_PROPOSICAO`**: só os tipos que **mudam regra para empresas** (PL, PLP, PEC, MPV, PDL). Requerimentos e indicações são ~90% do volume e quase nunca afetam o cliente.
+- **`ID_ORGAO_PLENARIO = 180`**: votações do Plenário são as que decidem; votações de comissão são numerosas e quase nunca nominais.
+- **`AMOSTRA`**: se definida, a camada de IA roda só para N proposições — é como medimos custo antes de rodar para tudo.
+'''),
+("code", '''
+DIAS = int(os.getenv("DIAS", "30"))
+FIM = date.fromisoformat(os.getenv("DATA_FIM")) if os.getenv("DATA_FIM") else date.today()
+INICIO = FIM - timedelta(days=DIAS)
+
+TIPOS_PROPOSICAO = ["PL", "PLP", "PEC", "MPV", "PDL"]
+ID_ORGAO_PLENARIO = 180
+ID_LEGISLATURA = 57                    # legislatura atual (2023–2027)
+
+# Camada de IA
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
+CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-4o-mini")
+AMOSTRA = int(os.getenv("AMOSTRA")) if os.getenv("AMOSTRA") else None
+
+# Id da execução do pipeline (preenchido pelo pipeline.py; vazio quando rodamos o notebook na mão)
+EXEC_ID = int(os.getenv("EXEC_ID")) if os.getenv("EXEC_ID") else None
+
+print(f"Janela: {INICIO} → {FIM} ({DIAS} dias) | tipos: {TIPOS_PROPOSICAO} | amostra IA: {AMOSTRA}")
+'''),
+("md", '''
+## 3. Log e conexão com o banco
+- O `logging` imprime data/hora + mensagem: quando o pipeline roda sozinho às 6h, é o log que conta o que aconteceu.
+- `engine()` cria a conexão com o PostgreSQL do Supabase via **SQLAlchemy** usando o driver **psycopg 3**.
+  A connection string vem do `.env` — a senha nunca aparece no código.
+'''),
+("code", '''
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", force=True)
+log = logging.getLogger("bussola")
+
+
+def engine():
+    """Cria a conexão com o Postgres (Supabase) a partir da variável DATABASE_URL do .env."""
+    from sqlalchemy import create_engine
+    url = os.getenv("DATABASE_URL", "")
+    if not url:
+        raise RuntimeError("DATABASE_URL não definido no .env")
+    # o SQLAlchemy precisa saber qual driver usar: postgresql+psycopg
+    url = url.replace("postgresql://", "postgresql+psycopg://", 1).replace("postgres://", "postgresql+psycopg://", 1)
+    return create_engine(url, pool_pre_ping=True)   # pre_ping: testa a conexão antes de usar
+'''),
+])
+
+# ════════════════════════════════════════════════════════════════════════════
+nb("01_exploracao_api.ipynb", [
+("md", '''
+# 01 · Exploração da API da Câmara
+
+> *Curiosidade primeiro, código depois.* Antes de construir o pipeline, entendemos o terreno:
+> que endpoints existem, que formato devolvem, quanto volume há e quais campos valem a pena.
+
+Documentação: https://dadosabertos.camara.leg.br/swagger/api.html
+'''),
+("code", '''
+%run ./00_config.ipynb
+import requests
+import pandas as pd
+
+def espiar(path, **params):
+    """Faz uma chamada e devolve o JSON + o total de registros informado no cabeçalho X-Total-Count."""
+    r = requests.get(f"{API_BASE}{path}", params=params, headers={"Accept": "application/json"}, timeout=30)
+    r.raise_for_status()
+    return r.json(), r.headers.get("X-Total-Count")
+'''),
+("md", '''
+## 1. Formato da resposta
+Toda resposta tem duas chaves: **`dados`** (os registros) e **`links`** (navegação: `self`, `next`, `first`, `last`).
+A paginação é feita seguindo o link `next` até ele deixar de existir — é exatamente o `while` do notebook 02.
+'''),
+("code", '''
+dados, total = espiar("/proposicoes", dataApresentacaoInicio=INICIO.isoformat(), dataApresentacaoFim=FIM.isoformat(), itens=2)
+print("Total de proposições na janela (TODOS os tipos):", total)
+print(json.dumps(dados, ensure_ascii=False, indent=1)[:1500])
+'''),
+("md", '''
+## 2. Hipótese: a maior parte do volume é "ruído" para o cliente
+Contamos o volume por tipo. Se a hipótese estiver certa, filtrar os tipos normativos reduz muito o custo de IA
+sem perder o que importa.
+'''),
+("code", '''
+volume = {}
+for tipo in ["PL", "PLP", "PEC", "MPV", "PDL", "REQ", "INC", "RIC"]:
+    _, n = espiar("/proposicoes", siglaTipo=tipo, dataApresentacaoInicio=INICIO.isoformat(),
+                  dataApresentacaoFim=FIM.isoformat(), itens=1)
+    volume[tipo] = int(n or 0)
+pd.Series(volume, name="qtd").sort_values(ascending=False).to_frame()
+'''),
+("md", '''
+## 3. Detalhe de uma proposição
+A listagem traz só ementa e data. O endpoint `/proposicoes/{id}` traz **situação, órgão atual e regime de tramitação**
+(urgência!) — informação essencial para o alerta. Também existe `/proposicoes/{id}/autores`.
+'''),
+("code", '''
+exemplo_id = dados["dados"][0]["id"]
+det, _ = espiar(f"/proposicoes/{exemplo_id}")
+pd.json_normalize(det["dados"]).T.head(30)
+'''),
+("md", '''
+## 4. Votações, votos, deputados, partidos e despesas
+'''),
+("code", '''
+vot, total_vot = espiar("/votacoes", dataInicio=INICIO.isoformat(), dataFim=FIM.isoformat(), idOrgao=ID_ORGAO_PLENARIO, itens=3)
+print("Votações no Plenário na janela:", total_vot)
+pd.json_normalize(vot["dados"])
+'''),
+("code", '''
+deps, total_dep = espiar("/deputados", idLegislatura=ID_LEGISLATURA, itens=3)
+parts, total_part = espiar("/partidos", itens=3)
+print("Deputados na legislatura:", total_dep, "| Partidos:", total_part)
+display(pd.json_normalize(deps["dados"]))
+pd.json_normalize(parts["dados"])
+'''),
+("code", '''
+desp, _ = espiar(f"/deputados/{deps['dados'][0]['id']}/despesas", ano=FIM.year, mes=FIM.month, itens=5)
+pd.json_normalize(desp["dados"])[["tipoDespesa", "dataDocumento", "valorDocumento", "valorLiquido", "nomeFornecedor"]]
+'''),
+("md", '''
+## 5. Conclusões da exploração → decisões de modelagem
+
+| Endpoint | Uso | Campos que **uso** | Campos que **ignoro** (e por quê) |
+|---|---|---|---|
+| `/proposicoes` + `/{id}` | Fato `proposicoes` | id, tipo, número, ano, ementa, data, situação, órgão, regime, apreciação, despacho, url do inteiro teor, keywords | `uri*` (deriváveis do id), `texto`/`justificativa` (quase sempre nulos) |
+| `/proposicoes/{id}/autores` | Ponte `proposicao_autores` | nome, tipo, ordem, proponente, id do deputado | — |
+| `/votacoes?idOrgao=180` | Fato `votacoes` | id, data, descrição, aprovação, proposição objeto | `uriEvento` (sem uso no produto) |
+| `/votacoes/{id}/votos` | Fato `votos` | deputado, partido na data, tipo de voto | — |
+| `/deputados?idLegislatura=57` | Dimensão `deputados` | id, nome, partido, UF, foto, e-mail | — |
+| `/partidos` | Dimensão `partidos` | id, sigla, nome | — |
+| `/deputados/{id}/despesas` | Fato `despesas` | tipo, data, valores, fornecedor, CNPJ, url do documento | `codLote`, `numRessarcimento` (controle interno) |
+
+**Armadilhas encontradas (e documentadas):**
+1. **~90% das proposições são requerimentos** → filtramos 5 tipos normativos.
+2. **A maioria das votações é simbólica** → `/votos` responde **404**; isso é esperado, não é erro.
+3. **`valorLiquido` vem negativo em ~98% das linhas**: a API usa sinal invertido (despesa = saída) → normalizamos para valor absoluto e guardamos o original.
+4. **`regime = "."`** significa "não informado" → vira nulo.
+5. Deputados **licenciados** votam/aparecem em despesas → a dimensão usa a **legislatura inteira**, não só quem está em exercício.
+'''),
+])
+
+# ════════════════════════════════════════════════════════════════════════════
+nb("02_extracao.ipynb", [
+("md", '''
+# 02 · Extração (camada bruta / "bronze")
+
+O que este notebook faz:
+1. Chama a API da Câmara com `requests`.
+2. **Trata paginação** seguindo o link `next` num `while`.
+3. **Trata erros**: timeout, erro de conexão, HTTP 429 (muitas requisições) e 5xx são repetidos com espera crescente; 404 vira "sem dados".
+4. **Salva o JSON bruto** em `data/raw/<data>/` **antes de qualquer transformação** — se o transform quebrar, não precisamos chamar a API de novo.
+'''),
+("code", '''
+%run ./00_config.ipynb
+import time
+import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
+'''),
+("md", '''
+## 1. Uma chamada HTTP robusta: `get_json`
+- `requests.Session()` reaproveita a conexão TCP → bem mais rápido em centenas de chamadas.
+- Até **5 tentativas** com *backoff exponencial* (espera 2s, 4s, 8s, 16s...) para erros temporários.
+- **404** é tratado como "recurso não existe" (ex.: votação simbólica não tem lista de votos).
+- Outros 4xx (parâmetro errado) **não** são repetidos: repetir não resolve, então falhamos rápido com mensagem clara.
+'''),
+("code", '''
+SESSION = requests.Session()
+SESSION.headers.update({"Accept": "application/json", "User-Agent": "bussola-publica-pipeline/1.0"})
+MAX_TENTATIVAS = 5
+
+
+class ErroTemporario(Exception):
+    """Erro que vale a pena tentar de novo (servidor sobrecarregado, instável...)."""
+
+
+def get_json(url, params=None):
+    for tentativa in range(1, MAX_TENTATIVAS + 1):
+        try:
+            resp = SESSION.get(url, params=params, timeout=30)
+            if resp.status_code == 404:
+                return {"dados": [], "links": []}                     # não existe → sem dados
+            if resp.status_code == 429 or resp.status_code >= 500:
+                raise ErroTemporario(f"HTTP {resp.status_code}")     # temporário → tenta de novo
+            resp.raise_for_status()                                  # outros 4xx → erro definitivo
+            return resp.json()
+        except (requests.Timeout, requests.ConnectionError, ErroTemporario) as exc:
+            espera = 2 ** tentativa
+            log.warning(f"Tentativa {tentativa}/{MAX_TENTATIVAS} falhou em {url} ({exc}). Esperando {espera}s")
+            time.sleep(espera)
+    raise RuntimeError(f"API não respondeu após {MAX_TENTATIVAS} tentativas: {url}")
+'''),
+("md", '''
+## 2. Paginação: `get_paginado`
+A API devolve no máximo 100 itens por página. O `while` segue o link `rel="next"` até ele não existir mais.
+O link `next` já traz todos os parâmetros, por isso zeramos `params` depois da primeira página.
+'''),
+("code", '''
+def get_paginado(path, params=None, itens=100):
+    url = f"{API_BASE}{path}"
+    params = {**(params or {}), "itens": itens}
+    registros = []
+    while url:                                                   # enquanto houver próxima página...
+        payload = get_json(url, params)
+        registros.extend(payload.get("dados", []))
+        url = next((l["href"] for l in payload.get("links", []) if l.get("rel") == "next"), None)
+        params = None
+    return registros
+'''),
+("md", '''
+## 3. Salvar o bruto e paralelizar com educação
+- `salvar` grava o JSON exatamente como veio (só junta as páginas).
+- `em_paralelo` faz até **6 chamadas simultâneas** (detalhe de 500 proposições em segundos, não minutos) sem sobrecarregar a API pública.
+  Se **uma** chamada falhar, registramos e seguimos: uma proposição com problema não derruba a ingestão inteira.
+'''),
+("code", '''
+PASTA = RAW_DIR / FIM.isoformat()      # ex.: data/raw/2026-12-14
+
+
+def salvar(nome, dados):
+    PASTA.mkdir(parents=True, exist_ok=True)
+    (PASTA / f"{nome}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    log.info(f"Salvo {nome}.json ({len(dados)} registros)")
+
+
+def em_paralelo(func, itens, descricao, workers=6):
+    resultado, falhas = {}, []
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futuros = {pool.submit(func, item): item for item in itens}
+        for futuro in as_completed(futuros):
+            item = futuros[futuro]
+            try:
+                resultado[item] = futuro.result()
+            except Exception as exc:
+                falhas.append(item)
+                log.error(f"{descricao}: falhou para {item}: {exc}")
+    log.info(f"{descricao}: {len(resultado)} ok, {len(falhas)} falhas")
+    return resultado
+
+
+salvar("_janela", {"inicio": INICIO.isoformat(), "fim": FIM.isoformat(), "dias": DIAS})
+'''),
+("md", '''
+## 4. Dimensões: partidos e deputados
+Deputados da **legislatura inteira** (inclui licenciados e suplentes que assumiram), para que todo voto e toda despesa tenham a quem se ligar.
+'''),
+("code", '''
+partidos = get_paginado("/partidos")
+salvar("partidos", partidos)
+
+deputados = get_paginado("/deputados", {"idLegislatura": ID_LEGISLATURA})
+salvar("deputados", deputados)
+'''),
+("md", '''
+## 5. Fato proposições (+ detalhe + autores)
+Filtramos os 5 tipos normativos na própria API (`siglaTipo=PL,PLP,...`) — menos dado trafegado, menos custo de IA depois.
+'''),
+("code", '''
+proposicoes = get_paginado("/proposicoes", {
+    "siglaTipo": ",".join(TIPOS_PROPOSICAO),
+    "dataApresentacaoInicio": INICIO.isoformat(),
+    "dataApresentacaoFim": FIM.isoformat(),
+    "ordem": "ASC", "ordenarPor": "id",
+})
+salvar("proposicoes", proposicoes)
+
+ids = sorted({p["id"] for p in proposicoes})
+detalhes = em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}")["dados"], ids, "detalhe das proposições")
+salvar("proposicoes_detalhe", list(detalhes.values()))
+
+autores = em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}/autores")["dados"], ids, "autores")
+salvar("proposicoes_autores", {str(k): v for k, v in autores.items()})
+'''),
+("md", '''
+## 6. Fato votações do Plenário (+ votos nominais)
+'''),
+("code", '''
+votacoes = get_paginado("/votacoes", {"dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat(),
+                                      "idOrgao": ID_ORGAO_PLENARIO})
+salvar("votacoes", votacoes)
+
+votos = em_paralelo(lambda i: get_json(f"{API_BASE}/votacoes/{i}/votos")["dados"],
+                    [v["id"] for v in votacoes], "votos")
+votos = {k: v for k, v in votos.items() if v}        # só votações nominais têm lista de votos
+print(f"{len(votos)} de {len(votacoes)} votações são nominais")
+salvar("votos", votos)
+'''),
+("md", '''
+## 7. Fato despesas (cota parlamentar)
+A API organiza despesas por **deputado × mês**. Geramos a lista de meses da janela e buscamos para cada deputado em exercício
+(quem está fora do mandato não usa a cota).
+'''),
+("code", '''
+def meses_entre(inicio, fim):
+    meses, d = [], date(inicio.year, inicio.month, 1)
+    while d <= fim:
+        meses.append((d.year, d.month))
+        d = date(d.year + (d.month == 12), d.month % 12 + 1, 1)   # avança um mês
+    return meses
+
+
+em_exercicio = get_paginado("/deputados")                              # só quem está no mandato hoje
+tarefas = [(d["id"], ano, mes) for d in em_exercicio for ano, mes in meses_entre(INICIO, FIM)]
+despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}),
+                       tarefas, "despesas")
+linhas = [{**registro, "idDeputado": tarefa[0]} for tarefa, regs in despesas.items() for registro in regs]
+salvar("despesas", linhas)
+'''),
+("code", '''
+# Resumo do que foi salvo nesta execução
+for arq in sorted(PASTA.glob("*.json")):
+    print(f"{arq.name:28s} {arq.stat().st_size/1024:8.0f} KB")
+'''),
+])
+
+# ════════════════════════════════════════════════════════════════════════════
+nb("03_transformacao_carga.ipynb", [
+("md", '''
+# 03 · Transformação com Pandas e carga no PostgreSQL (Supabase)
+
+Lê o JSON bruto (sem chamar a API), **normaliza**, **valida** e **carrega** no modelo estrela:
+
+```
+              partidos ─┐
+                        ├─< deputados >─┬─< votos >── votacoes
+ temas ─< proposicoes ──┘   (dimensão)  ├─< despesas
+          (fato)  └─< proposicao_autores┘
+```
+Regras de qualidade aplicadas: **obrigatórios não nulos · datas em intervalo válido · valores monetários positivos · deduplicação**.
+Toda linha descartada é **contada e gravada** na tabela `dq_rejeicoes` — qualidade de dado medida, não escondida.
+'''),
+("code", '''
+%run ./00_config.ipynb
+import hashlib
+import numpy as np
+import pandas as pd
+from sqlalchemy import MetaData, Table, text
+from sqlalchemy.dialects.postgresql import insert
+
+PASTA = RAW_DIR / FIM.isoformat()
+if not PASTA.exists():                                   # se não extraiu hoje, usa a última extração
+    PASTA = sorted(p for p in RAW_DIR.iterdir() if p.is_dir())[-1]
+DATA_MAX = pd.Timestamp(json.loads((PASTA / "_janela.json").read_text())["fim"]) + pd.Timedelta(days=1)
+DATA_MIN = pd.Timestamp("1988-10-05")                    # Constituição de 1988: nada legítimo antes disso
+
+
+def ler(nome):
+    arq = PASTA / f"{nome}.json"
+    return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
+
+print("Transformando:", PASTA)
+'''),
+("md", '''
+## 1. Funções de validação
+Cada função recebe um DataFrame, remove as linhas que violam a regra e **anota quantas foram removidas e por quê**
+na lista `REJEICOES`. É o mesmo raciocínio de `df[df["valor"] < 0]`, só que reaproveitável.
+'''),
+("code", '''
+REJEICOES = []
+
+
+def rejeitar(tabela, regra, mascara, df):
+    """Remove as linhas onde mascara == True e registra a rejeição."""
+    qtd = int(mascara.sum())
+    if qtd:
+        REJEICOES.append({"tabela": tabela, "regra": regra, "qtd": qtd})
+    return df[~mascara]
+
+
+def obrigatorios(tabela, df, colunas):
+    """Campos obrigatórios: não podem ser nulos nem texto vazio."""
+    for c in colunas:
+        vazio = df[c].isna() | (df[c].astype("string").str.strip() == "")
+        df = rejeitar(tabela, f"obrigatório nulo: {c}", vazio.fillna(True), df)
+    return df
+
+
+def deduplicar(tabela, df, chave):
+    """Mantém a última ocorrência de cada chave (a mais recente)."""
+    return rejeitar(tabela, f"duplicado por {chave}", df.duplicated(chave, keep="last"), df)
+
+
+def datas_validas(tabela, df, coluna):
+    """Datas não podem ser anteriores a 1988 nem posteriores ao fim da janela."""
+    fora = df[coluna].notna() & ((df[coluna] < DATA_MIN) | (df[coluna] > DATA_MAX))
+    return rejeitar(tabela, f"{coluna} fora do intervalo", fora, df)
+
+
+def normalizar(registros, colunas):
+    """json_normalize que GARANTE as colunas esperadas. Num dia sem sessão a API devolve lista vazia
+    ou omite campos (ex.: votação sem proposição) — sem isso o pipeline quebraria com KeyError."""
+    df = pd.json_normalize(registros) if registros else pd.DataFrame()
+    for c in colunas:
+        if c not in df.columns:
+            df[c] = pd.NA
+    return df
+
+
+def id_da_uri(serie):
+    """Extrai o número final de uma URI: '.../deputados/204379' → 204379."""
+    return pd.to_numeric(serie.astype("string").str.extract(r"/(\\d+)$")[0], errors="coerce").astype("Int64")
+'''),
+("md", '''
+## 2. Dimensão `partidos`
+`pd.json_normalize` transforma a lista de dicionários em tabela. Renomeamos para **snake_case em português** (padrão do banco).
+'''),
+("code", '''
+partidos = normalizar(ler("partidos"), ["id", "sigla", "nome"]).rename(columns={"id": "id_partido"})[["id_partido", "sigla", "nome"]]
+partidos = obrigatorios("partidos", partidos, ["id_partido", "sigla"])
+partidos = deduplicar("partidos", partidos, ["id_partido"])
+partidos.head()
+'''),
+("md", '''
+## 3. Dimensão `deputados`
+A API da lista de deputados não traz o id do partido, só a sigla → fazemos o "lookup" pela dimensão de partidos.
+'''),
+("code", '''
+deputados = normalizar(ler("deputados"), ["id", "nome", "siglaPartido", "siglaUf", "idLegislatura", "urlFoto", "email"]).rename(columns={
+    "id": "id_deputado", "siglaPartido": "sigla_partido", "siglaUf": "sigla_uf",
+    "idLegislatura": "id_legislatura", "urlFoto": "url_foto"})
+deputados["id_partido"] = deputados["sigla_partido"].map(dict(zip(partidos["sigla"], partidos["id_partido"]))).astype("Int64")
+deputados = deputados[["id_deputado", "nome", "sigla_partido", "id_partido", "sigla_uf", "id_legislatura", "url_foto", "email"]]
+deputados = obrigatorios("deputados", deputados, ["id_deputado", "nome"])
+deputados = deduplicar("deputados", deputados, ["id_deputado"])
+DEPUTADOS_VALIDOS = set(deputados["id_deputado"])
+print(len(deputados), "deputados")
+deputados.head()
+'''),
+("md", '''
+## 4. Fato `proposicoes`
+Juntamos a **listagem** (ementa, data) com o **detalhe** (situação, regime, órgão). Colunas aninhadas como
+`statusProposicao.regime` viram colunas planas graças ao `json_normalize`.
+Limpeza: espaços duplicados na ementa e `regime = "."` → nulo.
+'''),
+("code", '''
+detalhe = normalizar(ler("proposicoes_detalhe"), ["id", "statusProposicao.descricaoSituacao", "statusProposicao.siglaOrgao",
+    "statusProposicao.regime", "statusProposicao.apreciacao", "statusProposicao.despacho", "urlInteiroTeor", "keywords"]).rename(columns={
+    "id": "id_proposicao",
+    "statusProposicao.descricaoSituacao": "situacao", "statusProposicao.siglaOrgao": "orgao_atual",
+    "statusProposicao.regime": "regime", "statusProposicao.apreciacao": "apreciacao",
+    "statusProposicao.despacho": "ultimo_despacho", "urlInteiroTeor": "url_inteiro_teor"})
+detalhe = detalhe[["id_proposicao", "situacao", "orgao_atual", "regime", "apreciacao", "ultimo_despacho",
+                   "url_inteiro_teor", "keywords"]]
+
+proposicoes = normalizar(ler("proposicoes"), ["id", "siglaTipo", "numero", "ano", "ementa", "dataApresentacao"]).rename(columns={
+    "id": "id_proposicao", "siglaTipo": "sigla_tipo", "dataApresentacao": "data_apresentacao"})
+proposicoes = proposicoes[["id_proposicao", "sigla_tipo", "numero", "ano", "ementa", "data_apresentacao"]]
+proposicoes = proposicoes.merge(detalhe, on="id_proposicao", how="left")       # LEFT: não perde proposição sem detalhe
+
+proposicoes["data_apresentacao"] = pd.to_datetime(proposicoes["data_apresentacao"], errors="coerce")
+proposicoes["ementa"] = proposicoes["ementa"].astype("string").str.strip().str.replace(r"\\s+", " ", regex=True)
+proposicoes["regime"] = proposicoes["regime"].replace({".": None})
+
+proposicoes = obrigatorios("proposicoes", proposicoes, ["id_proposicao", "sigla_tipo", "ementa", "data_apresentacao"])
+proposicoes = datas_validas("proposicoes", proposicoes, "data_apresentacao")
+proposicoes = deduplicar("proposicoes", proposicoes, ["id_proposicao"])
+print(len(proposicoes), "proposições")
+proposicoes["sigla_tipo"].value_counts()
+'''),
+("md", '''
+## 5. Ponte `proposicao_autores`
+Uma proposição pode ter vários autores e um deputado assina várias proposições (relação N:N).
+Quando o autor é o Poder Executivo ou uma comissão, `id_deputado` fica nulo, mas o nome é preservado.
+'''),
+("code", '''
+linhas = []
+for id_prop, lista in ler("proposicoes_autores").items():
+    for a in lista:
+        linhas.append({"id_proposicao": int(id_prop), "ordem": a.get("ordemAssinatura") or 0,
+                       "nome_autor": a.get("nome"), "tipo_autor": a.get("tipo"),
+                       "uri": a.get("uri") or "", "proponente": bool(a.get("proponente"))})
+autores = pd.DataFrame(linhas, columns=["id_proposicao", "ordem", "nome_autor", "tipo_autor", "uri", "proponente"])
+autores["id_deputado"] = id_da_uri(autores["uri"]).where(autores["uri"].str.contains("/deputados/"))
+autores.loc[~autores["id_deputado"].isin(DEPUTADOS_VALIDOS), "id_deputado"] = pd.NA
+autores = autores[autores["id_proposicao"].isin(set(proposicoes["id_proposicao"]))].drop(columns="uri")
+autores = obrigatorios("proposicao_autores", autores, ["nome_autor"])
+autores = deduplicar("proposicao_autores", autores, ["id_proposicao", "ordem", "nome_autor"])
+autores["tipo_autor"].value_counts()
+'''),
+("md", '''
+## 6. Fato `votacoes` e fato `votos`
+O id da proposição votada vem dentro de uma URI → extraímos o número.
+Cada voto guarda o **partido na data do voto** (o deputado pode trocar de partido depois).
+'''),
+("code", '''
+votacoes = normalizar(ler("votacoes"), ["id", "data", "dataHoraRegistro", "siglaOrgao", "descricao", "aprovacao",
+    "proposicaoObjeto", "uriProposicaoObjeto"]).rename(columns={
+    "id": "id_votacao", "dataHoraRegistro": "data_hora_registro", "siglaOrgao": "sigla_orgao",
+    "proposicaoObjeto": "proposicao_objeto"})
+votacoes["id_proposicao_objeto"] = id_da_uri(votacoes["uriProposicaoObjeto"])
+votacoes["data"] = pd.to_datetime(votacoes["data"], errors="coerce")
+votacoes["data_hora_registro"] = pd.to_datetime(votacoes["data_hora_registro"], errors="coerce")
+votacoes["aprovacao"] = pd.to_numeric(votacoes["aprovacao"], errors="coerce").astype("Int64")
+votacoes = votacoes[["id_votacao", "data", "data_hora_registro", "sigla_orgao", "descricao", "aprovacao",
+                     "proposicao_objeto", "id_proposicao_objeto"]]
+votacoes = obrigatorios("votacoes", votacoes, ["id_votacao", "data"])
+votacoes = datas_validas("votacoes", votacoes, "data")
+votacoes = deduplicar("votacoes", votacoes, ["id_votacao"])
+votacoes["data"] = votacoes["data"].dt.date
+
+votos = pd.DataFrame(
+    [{"id_votacao": id_vot, "id_deputado": v["deputado_"]["id"], "tipo_voto": v.get("tipoVoto"),
+      "sigla_partido": v["deputado_"].get("siglaPartido"), "data_registro": v.get("dataRegistroVoto")}
+     for id_vot, lista in ler("votos").items() for v in lista],
+    columns=["id_votacao", "id_deputado", "tipo_voto", "sigla_partido", "data_registro"])
+votos["data_registro"] = pd.to_datetime(votos["data_registro"], errors="coerce")
+votos = votos[votos["id_votacao"].isin(set(votacoes["id_votacao"]))]
+votos = rejeitar("votos", "deputado fora da dimensão", ~votos["id_deputado"].isin(DEPUTADOS_VALIDOS), votos)
+votos = obrigatorios("votos", votos, ["tipo_voto"])
+votos = deduplicar("votos", votos, ["id_votacao", "id_deputado"])
+print(len(votacoes), "votações |", len(votos), "votos")
+votos["tipo_voto"].value_counts()
+'''),
+("md", '''
+## 7. Fato `despesas` — a validação monetária (e uma armadilha real)
+Ao aplicar a regra "valores monetários positivos" com `despesas[despesas["valor_liquido"] < 0]`, **98% das linhas** caíram.
+Investigando (comparando com meses de 2025), descobrimos que a API publica `valorLiquido` com **sinal invertido**
+(`valorLiquido = -valorDocumento`): é uma convenção de "saída de caixa", não dado inválido. Decisões:
+- **`valor_documento <= 0` → rejeitado** (documento fiscal sem valor é inconsistente).
+- **`valor_liquido` = valor absoluto** (sempre positivo, com `CHECK` no banco); o valor original fica em `valor_liquido_api` para auditoria.
+- **Liquido maior que o documento → rejeitado** (não dá para reembolsar mais do que a nota).
+- A API não tem id único de despesa → criamos um **hash MD5 determinístico** de deputado + documento + parcela + valor.
+  Determinístico = a mesma despesa gera sempre o mesmo id, então recarregar não duplica.
+'''),
+("code", '''
+despesas = normalizar(ler("despesas"), ["idDeputado", "tipoDespesa", "dataDocumento", "valorDocumento", "valorLiquido",
+    "valorGlosa", "nomeFornecedor", "cnpjCpfFornecedor", "urlDocumento", "codDocumento", "numDocumento", "parcela", "ano", "mes"]).rename(columns={
+    "idDeputado": "id_deputado", "tipoDespesa": "tipo_despesa", "dataDocumento": "data_documento",
+    "valorDocumento": "valor_documento", "valorLiquido": "valor_liquido", "valorGlosa": "valor_glosa",
+    "nomeFornecedor": "nome_fornecedor", "cnpjCpfFornecedor": "cnpj_cpf_fornecedor", "urlDocumento": "url_documento"})
+despesas["data_documento"] = pd.to_datetime(despesas["data_documento"], errors="coerce")
+despesas["tipo_despesa"] = despesas["tipo_despesa"].str.strip().str.rstrip(".")
+
+despesas = obrigatorios("despesas", despesas, ["id_deputado", "tipo_despesa", "valor_documento", "valor_liquido"])
+negativos = (despesas["valor_liquido"] < 0).mean()
+print(f"valor_liquido negativo em {negativos:.0%} das linhas → convenção de sinal da API, não erro")
+despesas = rejeitar("despesas", "valor_documento <= 0", despesas["valor_documento"] <= 0, despesas)
+despesas["valor_liquido_api"] = despesas["valor_liquido"]
+despesas["valor_liquido"] = despesas["valor_liquido"].abs()
+despesas = rejeitar("despesas", "valor_liquido maior que o documento",
+                    despesas["valor_liquido"] > despesas["valor_documento"] + 0.01, despesas)
+despesas = datas_validas("despesas", despesas, "data_documento")
+
+partes = ["id_deputado", "codDocumento", "numDocumento", "parcela", "valor_liquido", "tipo_despesa"]
+chave = despesas[partes].astype("string").fillna("").agg("|".join, axis=1)
+despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
+despesas = deduplicar("despesas", despesas, ["id_despesa"])
+despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
+despesas["data_documento"] = despesas["data_documento"].dt.date
+despesas = despesas[["id_despesa", "id_deputado", "ano", "mes", "tipo_despesa", "data_documento", "valor_documento",
+                     "valor_liquido", "valor_liquido_api", "valor_glosa", "nome_fornecedor", "cnpj_cpf_fornecedor", "url_documento"]]
+print(f"{len(despesas)} despesas | total líquido R$ {despesas['valor_liquido'].sum():,.2f}")
+despesas.groupby("tipo_despesa")["valor_liquido"].sum().sort_values(ascending=False).head(8)
+'''),
+("md", '''
+## 8. Relatório de qualidade de dados
+'''),
+("code", '''
+dq = pd.DataFrame(REJEICOES, columns=["tabela", "regra", "qtd"])
+dq if not dq.empty else "Nenhuma linha rejeitada"
+'''),
+("md", '''
+## 9. Carga no PostgreSQL
+1. **Cria/atualiza o schema** rodando os scripts de `sql/` (todos idempotentes: `create ... if not exists`). O banco "nasce" do repositório.
+2. **Upsert** (`INSERT ... ON CONFLICT DO UPDATE`): se a linha já existe, atualiza; se não, insere.
+   Isso torna a carga **idempotente** — rodar 2x o mesmo dia não duplica nada, e a situação de uma proposição é atualizada.
+3. A ordem respeita as chaves estrangeiras: **dimensões antes dos fatos**.
+4. As colunas de IA (`id_tema`, `resumo_executivo`...) **não estão** no DataFrame → o upsert não as apaga.
+'''),
+("code", '''
+eng = engine()
+with eng.begin() as con:
+    # Usamos a conexão "crua" do psycopg: ela executa o script inteiro de uma vez e não confunde
+    # o '%' do SQL (ex.: format('%I')) com marcador de parâmetro, como o SQLAlchemy faria.
+    driver = con.connection.driver_connection
+    for arq in sorted(SQL_DIR.glob("0*.sql")):
+        driver.execute(arq.read_text(encoding="utf-8"))
+        print("Schema aplicado:", arq.name)
+'''),
+("code", '''
+def para_registros(df):
+    """Converte o DataFrame em lista de dicts com tipos Python puros (NaN/NA → None)."""
+    df = df.astype(object).where(pd.notna(df), None)
+    return [{k: (v.item() if isinstance(v, np.generic) else v) for k, v in r.items()} for r in df.to_dict("records")]
+
+
+def upsert(tabela, df, lote=1000):
+    if df.empty:
+        return 0
+    t = Table(tabela, MetaData(), autoload_with=eng)                 # lê a estrutura da tabela no banco
+    colunas = [c for c in df.columns if c in t.c]
+    pk = [c.name for c in t.primary_key.columns]
+    registros = para_registros(df[colunas])
+    with eng.begin() as con:                                          # uma transação por tabela
+        for i in range(0, len(registros), lote):
+            stmt = insert(t).values(registros[i:i + lote])
+            atualizar = {c: stmt.excluded[c] for c in colunas if c not in pk}
+            if "atualizado_em" in t.c:
+                atualizar["atualizado_em"] = text("now()")
+            stmt = stmt.on_conflict_do_update(index_elements=pk, set_=atualizar) if atualizar else stmt.on_conflict_do_nothing()
+            con.execute(stmt)
+    log.info(f"upsert {tabela}: {len(registros)} linhas")
+    return len(registros)
+
+
+CARGA = {}
+for nome, df in [("partidos", partidos), ("deputados", deputados), ("proposicoes", proposicoes),
+                 ("proposicao_autores", autores), ("votacoes", votacoes), ("votos", votos), ("despesas", despesas)]:
+    CARGA[nome] = upsert(nome, df)
+CARGA
+'''),
+("md", '''
+## 10. Registro da execução (observabilidade)
+Grava quantas linhas foram carregadas e o relatório de qualidade. Assim respondemos "o pipeline rodou hoje? carregou quanto?" com uma query.
+'''),
+("code", '''
+with eng.begin() as con:
+    if EXEC_ID:
+        con.execute(text("update pipeline_execucoes set linhas = cast(:l as jsonb), janela_inicio = :i, janela_fim = :f where id = :id"),
+                    {"l": json.dumps(CARGA), "i": INICIO, "f": FIM, "id": EXEC_ID})
+    for r in REJEICOES:
+        con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, :t, :r, :q)"),
+                    {"e": EXEC_ID, "t": r["tabela"], "r": r["regra"], "q": r["qtd"]})
+pd.read_sql("select 'proposicoes' t, count(*) from proposicoes union all select 'votacoes', count(*) from votacoes "
+            "union all select 'votos', count(*) from votos union all select 'despesas', count(*) from despesas "
+            "union all select 'deputados', count(*) from deputados", eng)
+'''),
+])
+
+# ════════════════════════════════════════════════════════════════════════════
+nb("04_camada_ia.ipynb", [
+("md", '''
+# 04 · Camada de IA — classificação temática (A) + resumo executivo (B)
+
+**Problema que resolve:** "cada analista chama do que quer" e "ninguém sabe quantas proposições por tema entram por semana".
+
+**Caminho A — embeddings (todas as proposições).** Cada ementa vira um vetor de 1.536 números (`text-embedding-3-small`)
+que representa seu *significado*. Fazemos o mesmo para a descrição de 12 temas. O tema da proposição é o de **maior similaridade de cosseno**.
+
+**Por que embeddings e não pedir ao LLM "qual o tema?"**
+1. **Consistente**: mesma ementa → mesmo vetor → mesmo tema. LLM pode variar a resposta.
+2. **Barato**: ~US$ 0,02 por 1 milhão de tokens. 500 ementas ≈ fração de centavo.
+3. **Mede a dúvida**: guardamos a *margem* para o 2º tema. Margem baixa = caso ambíguo (candidato a revisão humana).
+4. **Reaproveitável**: o vetor fica salvo no pgvector → busca semântica ("proposições parecidas com esta") de graça no futuro.
+
+**Caminho B — resumo por LLM (só onde agrega).** Resumo de 3 linhas para executivos **apenas** para proposições de tema crítico
+e o top 20 da semana — é exatamente o que vai no e-mail. Resumir homenagem a município seria gastar token com teatro.
+
+> 💡 **Controle de custo:** rode primeiro com `AMOSTRA=10`, veja o custo na tabela `ia_custos`, multiplique, decida.
+'''),
+("code", '''
+%run ./00_config.ipynb
+import numpy as np
+import pandas as pd
+from openai import OpenAI
+from sqlalchemy import text
+
+if not OPENAI_API_KEY:
+    raise RuntimeError("Defina OPENAI_API_KEY no .env")
+cliente = OpenAI(api_key=OPENAI_API_KEY)
+eng = engine()
+
+# Preço público por 1 milhão de tokens (entrada, saída) — usado para calcular o custo de cada etapa
+PRECO_POR_MILHAO = {"text-embedding-3-small": (0.02, 0.0), "gpt-4o-mini": (0.15, 0.60), "gpt-4.1-mini": (0.40, 1.60)}
+'''),
+("md", '''
+## 1. Funções de apoio
+- `registrar_custo`: calcula o custo em dólar a partir dos tokens que a própria API informa e grava em `ia_custos`.
+- `gerar_embeddings`: envia os textos em lotes de 100 (menos chamadas, mais rápido).
+- `vetor_sql`: o pgvector recebe o vetor como texto `'[0.12, -0.03, ...]'`.
+'''),
+("code", '''
+def registrar_custo(etapa, modelo, itens, tokens_in, tokens_out=0):
+    p_in, p_out = PRECO_POR_MILHAO.get(modelo, (0, 0))
+    custo = (tokens_in * p_in + tokens_out * p_out) / 1_000_000
+    with eng.begin() as con:
+        con.execute(text("""insert into ia_custos (id_execucao, etapa, modelo, itens, tokens_entrada, tokens_saida, custo_usd)
+                            values (:e, :et, :m, :i, :ti, :to, :c)"""),
+                    {"e": EXEC_ID, "et": etapa, "m": modelo, "i": itens, "ti": tokens_in, "to": tokens_out, "c": custo})
+    print(f"[custo] {etapa}: {itens} itens · {tokens_in} tokens entrada · {tokens_out} saída → US$ {custo:.6f}")
+    return custo
+
+
+def gerar_embeddings(textos, lote=100):
+    vetores, tokens = [], 0
+    for i in range(0, len(textos), lote):
+        resp = cliente.embeddings.create(model=EMBEDDING_MODEL, input=textos[i:i + lote])
+        vetores += [d.embedding for d in resp.data]
+        tokens += resp.usage.total_tokens
+    return np.array(vetores, dtype=np.float32), tokens
+
+
+def vetor_sql(v):
+    return "[" + ",".join(f"{x:.7f}" for x in v) + "]"
+'''),
+("md", '''
+## 2. Embeddings dos temas
+Os 12 temas e suas descrições estão em `sql/02_temas_e_views.sql` — **taxonomia única e versionada no Git**.
+Embedamos `"nome: descrição"` (não só o nome): a descrição traz o vocabulário legislativo (ICMS, CLT, LGPD...) que melhora muito a separação.
+Só gera para temas ainda sem embedding → roda uma vez, custo quase zero.
+'''),
+("code", '''
+temas = pd.read_sql("select id_tema, nome, descricao, critico, embedding is null as falta from temas order by id_tema", eng)
+faltando = temas[temas["falta"]]
+if not faltando.empty:
+    vets, tok = gerar_embeddings((faltando["nome"] + ": " + faltando["descricao"]).tolist())
+    with eng.begin() as con:
+        for id_tema, v in zip(faltando["id_tema"], vets):
+            con.execute(text("update temas set embedding = cast(:v as vector) where id_tema = :i"),
+                        {"v": vetor_sql(v), "i": int(id_tema)})
+    registrar_custo("embedding_temas", EMBEDDING_MODEL, len(faltando), tok)
+
+temas = pd.read_sql("select id_tema, nome, critico, embedding::text as emb from temas order by id_tema", eng)
+M = np.stack(temas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))    # matriz 12 × 1536
+temas[["id_tema", "nome", "critico"]]
+'''),
+("md", '''
+## 3. Embeddings das proposições (incremental)
+Só processa proposições **que ainda não têm embedding** (`LEFT JOIN ... IS NULL`). Na execução diária isso é só o que entrou de novo.
+'''),
+("code", '''
+sql = """select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords
+         from proposicoes p left join proposicao_embeddings e using (id_proposicao)
+         where e.id_proposicao is null order by p.data_apresentacao desc"""
+if AMOSTRA:
+    sql += f" limit {AMOSTRA}"
+novas = pd.read_sql(sql, eng)
+print(len(novas), "proposições para classificar")
+
+if len(novas):
+    textos = (novas["ementa"] + " " + novas["keywords"]).str.strip().tolist()
+    P, tok = gerar_embeddings(textos)
+    registrar_custo("embedding_proposicoes", EMBEDDING_MODEL, len(novas), tok)
+'''),
+("md", '''
+## 4. Similaridade de cosseno → tema
+Similaridade de cosseno = produto escalar de vetores **normalizados** (comprimento 1).
+Com álgebra matricial, `P @ M.T` calcula de uma vez a similaridade de **todas** as proposições com **todos** os temas.
+- `tema` = coluna de maior similaridade (`argsort` decrescente, posição 0)
+- `margem` = 1º colocado − 2º colocado
+'''),
+("code", '''
+if len(novas):
+    Pn = P / np.linalg.norm(P, axis=1, keepdims=True)
+    Mn = M / np.linalg.norm(M, axis=1, keepdims=True)
+    similaridade = Pn @ Mn.T                                  # (n_proposicoes × n_temas)
+
+    ordem = np.argsort(-similaridade, axis=1)                 # temas do mais ao menos parecido
+    linhas = np.arange(len(Pn))
+    novas["id_tema"] = temas["id_tema"].to_numpy()[ordem[:, 0]]
+    novas["similaridade"] = similaridade[linhas, ordem[:, 0]]
+    novas["margem"] = similaridade[linhas, ordem[:, 0]] - similaridade[linhas, ordem[:, 1]]
+    novas["metodo"] = "embedding"
+    print("Ambíguas (margem < 0,03):", int((novas["margem"] < 0.03).sum()), "de", len(novas))
+'''),
+("md", '''
+## 4b. Desempate por LLM — só nos casos ambíguos
+No teste com 10 proposições, um acordo internacional sobre serviços aéreos caiu em "Trabalho e Emprego" com **margem de 0,003**:
+o embedding ficou em dúvida entre temas quase empatados. Em vez de mandar **tudo** para o LLM (caro e menos consistente),
+usamos um modelo **híbrido**:
+- margem ≥ 0,03 → fica o tema do embedding (a maioria, custo ~zero);
+- margem < 0,03 → o LLM escolhe **entre os 3 temas mais próximos** (não pode inventar tema fora da taxonomia).
+
+O método usado fica gravado em `tema_metodo`, para auditar quantas foram decididas por cada caminho.
+'''),
+("code", '''
+MARGEM_AMBIGUA = 0.03
+nomes = temas["nome"].to_numpy()
+tokens_in = tokens_out = 0
+if len(novas):
+    for pos in np.where(novas["margem"].to_numpy() < MARGEM_AMBIGUA)[0]:
+        candidatos = list(nomes[ordem[pos, :3]])                  # os 3 temas mais próximos
+        pergunta = (f"Ementa de uma proposição legislativa brasileira:\\n{novas.at[pos, 'ementa']}\\n\\n"
+                    f"Qual destes temas descreve melhor a proposição? Opções: {'; '.join(candidatos)}.\\n"
+                    "Responda APENAS com o nome exato de uma das opções.")
+        resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0, max_tokens=20,
+                                               messages=[{"role": "user", "content": pergunta}])
+        tokens_in += resp.usage.prompt_tokens
+        tokens_out += resp.usage.completion_tokens
+        escolha = resp.choices[0].message.content.strip().strip('."')
+        if escolha in candidatos:                                 # só aceita resposta dentro da taxonomia
+            j = int(np.where(nomes == escolha)[0][0])
+            novas.at[pos, "id_tema"] = int(temas.at[j, "id_tema"])
+            novas.at[pos, "similaridade"] = float(similaridade[pos, j])
+            novas.at[pos, "metodo"] = "llm_desempate"
+    if tokens_in:
+        registrar_custo("desempate_tema", CHAT_MODEL, int((novas["metodo"] == "llm_desempate").sum()), tokens_in, tokens_out)
+    print(novas["metodo"].value_counts())
+'''),
+("md", '''
+## 4c. Grava os embeddings (pgvector) e o tema
+'''),
+("code", '''
+if len(novas):
+    with eng.begin() as con:
+        for r, v in zip(novas.itertuples(), P):
+            con.execute(text("""insert into proposicao_embeddings (id_proposicao, modelo, embedding)
+                                values (:i, :m, cast(:v as vector))
+                                on conflict (id_proposicao) do update set embedding = excluded.embedding"""),
+                        {"i": int(r.id_proposicao), "m": EMBEDDING_MODEL, "v": vetor_sql(v)})
+            con.execute(text("""update proposicoes set id_tema = :t, tema_similaridade = :s, tema_margem = :mg,
+                                tema_metodo = :me where id_proposicao = :i"""),
+                        {"t": int(r.id_tema), "s": round(float(r.similaridade), 4), "mg": round(float(r.margem), 4),
+                         "me": r.metodo, "i": int(r.id_proposicao)})
+
+    amostra = novas.merge(temas[["id_tema", "nome"]], on="id_tema")
+    display(amostra[["ementa", "nome", "similaridade", "margem", "metodo"]].head(10))
+'''),
+("md", '''
+## 5. Score de relevância (regra transparente)
+Para o e-mail escolher "as 5 mais relevantes" precisamos de um critério **explicável para o cliente** (nada de caixa-preta):
+
+| Componente | Pontos |
+|---|---|
+| Tipo: PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10 | peso normativo |
+| Regime de **urgência** | +20 |
+| Tema **crítico** para os clientes (Tributário, Tecnologia, Trabalho) | +25 |
+| Confiança da classificação (similaridade × 15) | até +15 |
+'''),
+("code", '''
+with eng.begin() as con:
+    con.execute(text("""
+        update proposicoes p set relevancia =
+            case p.sigla_tipo when 'PEC' then 40 when 'MPV' then 35 when 'PLP' then 30 when 'PL' then 20 else 10 end
+          + case when p.regime ilike '%urg%' then 20 else 0 end
+          + case when t.critico then 25 else 0 end
+          + coalesce(p.tema_similaridade, 0) * 15
+        from temas t where t.id_tema = p.id_tema"""))
+print("Relevância recalculada")
+'''),
+("md", '''
+## 6. Resumo executivo com LLM (Caminho B)
+**Prompt** (versionado aqui e no README): papel de analista de RelGov, formato fixo de 3 linhas
+(*o que muda · quem é afetado · status*), proibição de inventar fatos, `temperature=0.2` para respostas estáveis e `max_tokens` para limitar custo.
+'''),
+("code", '''
+PROMPT_SISTEMA = ("Você é analista sênior de relações governamentais da consultoria Bússola Pública. "
+                  "Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.")
+
+PROMPT_USUARIO = """Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
+O que muda: o efeito prático da proposta.
+Quem é afetado: setores, empresas ou públicos impactados.
+Status: em que pé está e o que observar a seguir.
+Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+
+Proposição: {identificacao}
+Tema (classificado por IA): {tema}
+Situação atual: {situacao} | Regime: {regime}
+Ementa: {ementa}"""
+'''),
+("code", '''
+alvo = pd.read_sql(text("""
+    with base as (
+        select p.*, t.nome as tema, t.critico,
+               row_number() over (order by p.relevancia desc nulls last) as posicao
+        from proposicoes p join temas t using (id_tema))
+    select id_proposicao, identificacao, tema, situacao, regime, ementa from base
+    where resumo_executivo is null
+      and (critico or (posicao <= 20 and data_apresentacao >= now() - interval '7 days'))
+    order by relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 150})
+print(len(alvo), "proposições vão receber resumo")
+
+tokens_in = tokens_out = 0
+for r in alvo.itertuples():
+    mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
+                                     regime=r.regime or "não informado", ementa=r.ementa)
+    resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0.2, max_tokens=220,
+                                           messages=[{"role": "system", "content": PROMPT_SISTEMA},
+                                                     {"role": "user", "content": mensagem}])
+    tokens_in += resp.usage.prompt_tokens
+    tokens_out += resp.usage.completion_tokens
+    with eng.begin() as con:                    # grava um a um: se cair no meio, o que já foi feito não se perde
+        con.execute(text("update proposicoes set resumo_executivo = :r where id_proposicao = :i"),
+                    {"r": resp.choices[0].message.content.strip(), "i": int(r.id_proposicao)})
+if len(alvo):
+    registrar_custo("resumo_executivo", CHAT_MODEL, len(alvo), tokens_in, tokens_out)
+'''),
+("md", '''
+## 7. Resultado: a IA aparecendo no produto
+'''),
+("code", '''
+pd.read_sql("""select t.nome as tema, t.critico, count(*) as proposicoes,
+                      round(avg(p.tema_similaridade), 3) as similaridade_media,
+                      sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
+               from proposicoes p join temas t using (id_tema) group by 1, 2 order by 3 desc""", eng)
+'''),
+("code", '''
+pd.set_option("display.max_colwidth", 300)
+pd.read_sql("select identificacao, tema, relevancia, resumo_executivo from vw_top5_email", eng)
+'''),
+("code", '''
+pd.read_sql("""select etapa, modelo, sum(itens) itens, sum(tokens_entrada) tokens_in, sum(tokens_saida) tokens_out,
+                      round(sum(custo_usd), 4) as custo_usd from ia_custos group by 1, 2""", eng)
+'''),
+])
+
+# ════════════════════════════════════════════════════════════════════════════
+nb("05_indicadores.ipynb", [
+("md", '''
+# 05 · Indicadores — o que o CEO nunca conseguiu medir
+
+Perguntas do cenário que agora viram **uma query**:
+1. Quantas proposições por tema entram por semana?
+2. Qual partido vota mais?
+3. Qual deputado é mais ativo?
+4. Para onde vai a cota parlamentar?
+'''),
+("code", '''
+%run ./00_config.ipynb
+import pandas as pd
+import matplotlib.pyplot as plt
+eng = engine()
+FIG = ROOT / "docs" / "img"
+FIG.mkdir(parents=True, exist_ok=True)
+'''),
+("md", '''
+## 1. Proposições por tema por semana
+'''),
+("code", '''
+kpi = pd.read_sql("select * from vw_kpi_tema_semana", eng)
+tabela = kpi.pivot_table(index="tema", columns="semana", values="qtd", fill_value=0)
+tabela["total"] = tabela.sum(axis=1)
+tabela = tabela.sort_values("total")
+ax = tabela.drop(columns="total").plot.barh(stacked=True, figsize=(10, 6), colormap="tab20c")
+ax.set_title("Proposições apresentadas por tema (classificação por IA) · por semana")
+ax.set_xlabel("proposições")
+plt.tight_layout(); plt.savefig(FIG / "kpi_tema_semana.png", dpi=150); plt.show()
+'''),
+("md", '''
+## 2. Partidos nas votações nominais do Plenário
+'''),
+("code", '''
+pd.read_sql("select * from vw_partido_votacoes order by votos_registrados desc limit 12", eng)
+'''),
+("md", '''
+## 3. Deputados mais ativos (autoria de proposições normativas)
+'''),
+("code", '''
+pd.read_sql("""select nome, sigla_partido, sigla_uf, proposicoes_autor, votos_plenario, gasto_cota
+               from vw_deputado_atividade order by proposicoes_autor desc, votos_plenario desc limit 10""", eng)
+'''),
+("md", '''
+## 4. Cota parlamentar por tipo de despesa
+'''),
+("code", '''
+desp = pd.read_sql("""select tipo_despesa, sum(valor_liquido) as total from despesas group by 1 order by 2 desc limit 8""", eng)
+ax = desp.set_index("tipo_despesa")["total"].sort_values().plot.barh(figsize=(10, 5), color="#2b6cb0")
+ax.set_title("Cota parlamentar — gasto líquido por tipo (R$)")
+plt.tight_layout(); plt.savefig(FIG / "despesas_tipo.png", dpi=150); plt.show()
+'''),
+("md", '''
+## 5. Saúde do pipeline
+'''),
+("code", '''
+pd.read_sql("select id, iniciado_em, finalizado_em, status, linhas from pipeline_execucoes order by id desc limit 5", eng)
+'''),
+])

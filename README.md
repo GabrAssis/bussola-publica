@@ -229,6 +229,14 @@ O banco nasce do repositório: o notebook 03 aplica `sql/*.sql`, e todos os scri
 **Automação:** importe os dois JSON de [`n8n/`](n8n/) no n8n e crie três credenciais: Postgres (Supabase), Gmail e Header Auth `Authorization: Bearer <token GitHub com Actions: write>`.
 No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 
+**Geradores:** os notebooks e os fluxos do n8n são gerados por script, para manter as explicações e o código num só lugar. Para mudar um notebook, edite o gerador e rode de novo:
+
+| Comando | O que gera |
+|---|---|
+| `python scripts/gerar_notebooks.py notebooks` | Os 6 notebooks comentados (sem saídas; o `05_indicadores` executado volta com `git checkout notebooks/05_indicadores.ipynb`) |
+| `python scripts/gerar_n8n.py n8n` | Os 2 JSON de workflow do n8n, com credenciais e e-mail de exemplo |
+| `python scripts/exportar_portal.py` | Os dados do portal (`docs/data/`): cópia das views do dashboard e dicionário do banco |
+
 ## 8. Próximos passos
 
 - **Mais fontes:** Senado Federal e Diário Oficial da União, para acompanhar a norma até virar lei.
