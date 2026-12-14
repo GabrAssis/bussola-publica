@@ -65,6 +65,22 @@ O [`pipeline.py`](pipeline.py) executa os notebooks em ordem e registra cada exe
 
 ## 3. Resultados
 
+### 🔎 Consulte o banco você mesmo (somente leitura)
+
+```
+postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.pooler.supabase.com:5432/postgres
+```
+Funciona em qualquer cliente Postgres (DBeaver, psql, pgAdmin, Metabase). O usuário `leitor` **só tem permissão de SELECT**:
+não pode inserir, alterar, apagar nem criar objetos. A sessão é somente leitura, as consultas param em 15 segundos e há no máximo 5 conexões.
+Criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). Os dados são públicos, da API da Câmara.
+
+```sql
+select * from vw_top5_email;                                  -- o que vai no e-mail desta semana
+select * from vw_kpi_tema_semana order by semana, qtd desc;   -- proposições por tema por semana
+select * from vw_partido_votacoes order by votos_registrados desc;
+select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
+```
+
 **Carga de 30 dias (16/11 a 14/12/2026) no Supabase:**
 
 | Tabela | Linhas | | Qualidade de dados | |
