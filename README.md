@@ -35,12 +35,6 @@ Dois analistas montam esse relatório lendo o site da Câmara à mão. O resulta
 
 ## 2. A solução
 
-![Diagrama do pipeline feito no Excalidraw](docs/img/diagrama-pipeline.png)
-
-Diagrama feito no **Excalidraw**: o arquivo editável é [`docs/diagrama-pipeline.excalidraw`](docs/diagrama-pipeline.excalidraw) (abra em [excalidraw.com](https://excalidraw.com) pelo menu *Abrir*). Ele é gerado por [`scripts/gerar_diagrama_excalidraw.py`](scripts/gerar_diagrama_excalidraw.py).
-
-<details><summary>Mesmo fluxo em Mermaid (texto, renderizado pelo GitHub)</summary>
-
 ```mermaid
 flowchart LR
     subgraph Fonte
@@ -67,7 +61,6 @@ flowchart LR
     AL & WK --> CLI[📧 Cliente / diretoria]
 ```
 
-</details>
 
 | Etapa | O que faz | Onde |
 |---|---|---|

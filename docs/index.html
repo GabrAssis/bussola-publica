@@ -484,8 +484,6 @@ footer{color:var(--text-3);font-size:13px;text-align:center;padding:30px 0 10px}
           </svg>
         </div>
         <p>O <b>n8n Cloud</b> não executa Python. Por isso ele <i>dispara</i> o GitHub Actions pela API (<code>workflow_dispatch</code>), espera 5 minutos, confere em <code>pipeline_execucoes</code> se a execução deu certo e então consulta as views para montar os e-mails. Se o pipeline falha, ele avisa por e-mail. O cron do próprio Actions (06:30) é a rede de segurança caso o n8n esteja fora do ar.</p>
-        <p><b>Diagrama no Excalidraw</b> (arquivo editável: <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/diagrama-pipeline.excalidraw" target="_blank" rel="noopener">docs/diagrama-pipeline.excalidraw</a>):</p>
-        <div class="shot" style="background:#fff;padding:8px"><img src="img/diagrama-pipeline.png" alt="Diagrama do pipeline feito no Excalidraw" loading="lazy" style="width:100%;height:auto"></div>
       </section>
 
       <section id="d-etapas">
