@@ -1,0 +1,43 @@
+name: pipeline-diario
+
+# Disparado pelo n8n (workflow_dispatch via API) às 06h.
+# O cron abaixo é só rede de segurança caso o n8n esteja fora do ar.
+on:
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Janela de ingestão em dias"
+        default: "3"
+  schedule:
+    - cron: "30 9 * * *"   # 06h30 em Brasília (UTC-3)
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt && python -m ipykernel install --user --name python3
+      - name: Executa o pipeline (extração → transformação/carga → IA)
+        run: python pipeline.py --dias "${{ github.event.inputs.dias || '3' }}"
+      - name: Guarda JSON bruto e notebooks executados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: execucao-${{ github.run_id }}
+          path: |
+            data/raw/
+            execucoes/
+          retention-days: 14
