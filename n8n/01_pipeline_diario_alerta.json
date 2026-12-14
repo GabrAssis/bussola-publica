@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "d4dfcbc6-eebe-4964-bb94-39112895a5b3",
+      "id": "e96c1533-6d78-4cfd-bffa-5c2459c8cc26",
       "name": "Todo dia 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -41,7 +41,7 @@
         "jsonBody": "{\"ref\": \"main\", \"inputs\": {\"dias\": \"3\"}}",
         "options": {}
       },
-      "id": "1a8f4d68-cd94-40cf-9c81-fed0ad3835ca",
+      "id": "671cab05-8846-4326-9094-4fb2b5ee8682",
       "name": "Dispara pipeline (GitHub Actions)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -58,11 +58,11 @@
     },
     {
       "parameters": {
-        "amount": 15,
+        "amount": 5,
         "unit": "minutes"
       },
-      "id": "0e5f18f0-807f-42fc-a8c0-20664f39dc10",
-      "name": "Espera o pipeline (15 min)",
+      "id": "368b0620-5b41-4e93-926e-340b35ebe0dc",
+      "name": "Espera o pipeline (5 min)",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
@@ -76,7 +76,7 @@
         "query": "select status, finalizado_em, linhas from pipeline_execucoes order by id desc limit 1;",
         "options": {}
       },
-      "id": "63902cd7-4982-44fa-80ee-fa8617b4da4a",
+      "id": "c0f85703-dbea-4f7e-92f5-c8253e25aaaf",
       "name": "Última execução do pipeline",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -112,7 +112,7 @@
         },
         "options": {}
       },
-      "id": "4451eaa5-27f0-4916-9bc4-005538e3dc2b",
+      "id": "0e1ec5ff-89e4-4667-9216-e65b424c7cfc",
       "name": "Pipeline OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -127,7 +127,7 @@
         "query": "select p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,\n       coalesce(p.resumo_executivo, p.ementa) as texto, p.situacao,\n       'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link\nfrom proposicoes p join temas t using (id_tema)\nwhere t.critico and p.atualizado_em >= now() - interval '1 day'\n  and p.data_apresentacao >= now() - interval '3 days'\norder by p.relevancia desc limit 15;",
         "options": {}
       },
-      "id": "58e732b0-0fb5-4696-8418-722da2f91dea",
+      "id": "5bef0c4f-5fee-4b87-813a-d776863fac33",
       "name": "Busca proposições críticas",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -146,7 +146,7 @@
       "parameters": {
         "jsCode": "// Monta o HTML do alerta com as proposições de tema crítico que entraram desde ontem\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nif (itens.length === 0) return [];           // nada crítico hoje → não envia e-mail\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${r.tema.toUpperCase()} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${r.link}\">${r.identificacao}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${r.texto}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${r.situacao || 'não informada'}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html } }];"
       },
-      "id": "e7db17ec-fcfa-4f25-8b6c-4a2eb5ffc17d",
+      "id": "5d4352d0-2567-4d89-a85d-85a7c5deb4f4",
       "name": "Monta e-mail de alerta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -164,7 +164,7 @@
           "appendAttribution": false
         }
       },
-      "id": "43bf5ff8-9a68-44d7-920c-6446703560f9",
+      "id": "c82a525c-7826-45c3-8df8-e126f057f3ba",
       "name": "Envia alerta",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -188,7 +188,7 @@
           "appendAttribution": false
         }
       },
-      "id": "57d52451-783a-46d9-884c-2a259f233702",
+      "id": "419b2efa-1875-4384-8275-949944b3bc65",
       "name": "Avisa falha do pipeline",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -220,14 +220,14 @@
       "main": [
         [
           {
-            "node": "Espera o pipeline (15 min)",
+            "node": "Espera o pipeline (5 min)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Espera o pipeline (15 min)": {
+    "Espera o pipeline (5 min)": {
       "main": [
         [
           {
