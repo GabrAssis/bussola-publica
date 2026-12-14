@@ -7,11 +7,11 @@
 Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenAI · n8n · GitHub Actions
 
 **🌐 Portal do projeto: https://gabrassis.github.io/bussola-publica/**
-Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados ao vivo), dashboard lendo o banco ao vivo com recorte de **30 dias e 3 meses** e **9 indicadores de negócio**, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
+Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados reais), dashboard lendo o banco (carga diária às 6h) com recorte de **30 dias e 3 meses** e indicadores que apoiam a tomada de decisão, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
 
 > **Para quem vai avaliar, os atalhos:**
 > [apresentação executiva](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
-> [dashboard ao vivo](https://gabrassis.github.io/bussola-publica/#dashboard) ·
+> [dashboard](https://gabrassis.github.io/bussola-publica/#dashboard) ·
 > [como acessar o banco (somente leitura)](#-como-acessar-o-banco-somente-leitura) ·
 > [workflows do n8n](n8n/) e [prints da execução](#automação-rodando-n8n-14122026) ·
 > [diagrama, modelo, decisões e prompts](#2-a-solução)
@@ -76,7 +76,7 @@ O [`pipeline.py`](pipeline.py) executa os notebooks em ordem e registra cada exe
 
 ## 3. Resultados
 
-### 📊 Dashboard ao vivo e modelo do banco
+### Dashboard e modelo do banco
 
 O [dashboard do portal](https://gabrassis.github.io/bussola-publica/#dashboard) consulta o Supabase direto pelo navegador, só nas views `dash_*` (as tabelas ficam bloqueadas por RLS).
 Um botão troca o recorte entre **últimos 30 dias** e **últimos 3 meses**, e outro exporta o painel em PDF. Além dos gráficos de tema, partido, deputado e cota, ele traz **9 indicadores**, cada um ligado a uma dor do caso:
@@ -90,12 +90,12 @@ Um botão troca o recorte entre **últimos 30 dias** e **últimos 3 meses**, e o
 | Quem propõe (deputados, comissões, Executivo) e autores por tema crítico | "Com quem a equipe de relações governamentais deve conversar?" |
 | Coesão partidária | "Dá para prever o voto?" |
 | Escala (horas de leitura poupadas e custo de IA por proposição) | "Cada cliente novo exige mais horas de analista" |
-| Confiança da IA (% desempatada pelo LLM e casos para revisar) | "Posso confiar na classificação?" |
-| Saúde da automação (sucesso, duração, horas desde a última carga) | "Não veio alerta porque não houve nada ou porque quebrou?" |
+| Classificação da IA (% decidida direto pelos embeddings, % desempatada pelo LLM e casos para revisar) | "Posso confiar na classificação?" |
+| Saúde da automação (sucesso e duração das execuções automáticas, horas desde a última carga) | "Não veio alerta porque não houve nada ou porque quebrou?" |
 
 A identidade visual (marca própria em [`docs/img/marca/`](docs/img/marca/), cores do Brasil com azul como principal) está documentada na aba Documentação do portal.
 
-![Dashboard lendo o banco ao vivo](docs/img/dashboard.png)
+![Dashboard lendo o banco](docs/img/dashboard.png)
 
 ![Modelo das tabelas no portal](docs/img/banco-modelo.png)
 
@@ -104,7 +104,7 @@ A identidade visual (marca própria em [`docs/img/marca/`](docs/img/marca/), cor
 O banco é um PostgreSQL no Supabase. Há **duas formas de acessar**, as duas só de leitura: ninguém consegue alterar ou apagar dados por elas.
 
 **Forma 1: sem instalar nada (navegador).**
-Abra o **[dashboard ao vivo](https://gabrassis.github.io/bussola-publica/#dashboard)**. Ele consulta o banco na hora em que a página abre e mostra as proposições, os temas, as votações, as despesas e a saúde do pipeline.
+Abra o **[dashboard](https://gabrassis.github.io/bussola-publica/#dashboard)**. Ele consulta o banco na hora em que a página abre e mostra as proposições, os temas, as votações, as despesas e a saúde do pipeline.
 A aba **[Banco de dados](https://gabrassis.github.io/bussola-publica/#banco)** do mesmo portal lista todas as tabelas e colunas, com a quantidade de linhas de cada uma.
 
 **Forma 2: SQL direto nas tabelas (qualquer cliente Postgres: DBeaver, pgAdmin, psql, Metabase).**

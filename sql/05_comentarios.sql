@@ -137,7 +137,7 @@ comment on view dash_top is 'Dashboard público · 30 proposições mais relevan
 comment on view dash_partidos is 'Dashboard público · % Sim/Não por partido nas votações nominais.';
 comment on view dash_deputados is 'Dashboard público · 10 deputados com mais proposições de autoria.';
 comment on view dash_despesas is 'Dashboard público · gasto líquido da cota por tipo de despesa (despesas menos estornos).';
-comment on view dash_execucoes is 'Dashboard público · últimas 15 execuções do pipeline.';
+comment on view dash_execucoes is 'Dashboard público · últimas 15 execuções do pipeline, com a origem (n8n, agendado ou manual).';
 comment on view dash_custos is 'Dashboard público · custo acumulado da IA por etapa.';
 
 comment on table raw_api is 'BRUTO · Camada bruta (landing zone): os registros como vieram da API da Câmara, gravados antes de qualquer tratamento, consolidados por dia e etapa (reexecutar no mesmo dia substitui). Cada execução também fica como artefato do GitHub Actions por 14 dias.';

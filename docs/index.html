@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bússola Pública · Inteligência legislativa automatizada</title>
-<meta name="description" content="Pipeline de dados com IA que monitora a Câmara dos Deputados: apresentação, dashboard ao vivo, documentação, dicionário do banco e glossário.">
+<meta name="description" content="Pipeline de dados com IA que monitora a Câmara dos Deputados: apresentação, dashboard atualizado todo dia às 6h, documentação, dicionário do banco e glossário.">
 <link rel="icon" type="image/svg+xml" href="img/marca/simbolo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200;300;400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.tema=localStorage.getItem("tema")||"escuro"}catch(e){document.documentElement.dataset.tema="escuro"}</script>
 <style>
 /* ═══ Identidade visual Bússola Pública ═══
    Fundo branco · azul como cor principal · amarelo e verde do Brasil nos detalhes.
@@ -28,7 +29,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;background:#fff}
+html,body{height:100%;background:var(--bg)}
 body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow:hidden}
 a{color:var(--azul);text-decoration:none} a:hover{text-decoration:underline}
 code,.mono{font-family:var(--mono);font-size:.88em}
@@ -57,8 +58,7 @@ nav.tabs button[aria-selected=true]{color:#fff;background:var(--azul);font-weigh
 .header-right{margin-left:auto;display:flex;gap:10px;align-items:center}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--text-2);white-space:nowrap;background:#fff}
 .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
-.pill.live .dot{background:var(--verde);box-shadow:0 0 0 0 rgba(0,149,58,.6);animation:pulse 2s infinite}
-@keyframes pulse{70%{box-shadow:0 0 0 9px rgba(0,149,58,0)}100%{box-shadow:0 0 0 0 rgba(0,149,58,0)}}
+.pill.live .dot{background:var(--verde)}
 
 main{position:relative;z-index:1;height:100%;padding-top:var(--header)}
 .panel{display:none;height:calc(100vh - var(--header));overflow-y:auto;scroll-behavior:smooth}
@@ -299,15 +299,6 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
   border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;backdrop-filter:blur(6px)}
 .legenda3d i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:0}
 
-/* faixa em movimento */
-.faixa-mov{border-block:1px solid var(--line);background:var(--bg-2);overflow:hidden;padding:14px 0;position:relative;z-index:2}
-.faixa-mov .trilho{display:flex;gap:42px;width:max-content;animation:marquee 60s linear infinite}
-.faixa-mov:hover .trilho{animation-play-state:paused}
-.faixa-mov .item{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:14px;color:var(--text-2)}
-.faixa-mov .item b{color:var(--azul-escuro);font-family:var(--mono);font-size:13px}
-.faixa-mov .item .t{font:700 10.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--azul-claro);color:var(--azul-2)}
-.faixa-mov .item .t.crit{background:var(--verde-claro);color:var(--verde-2)}
-@keyframes marquee{to{transform:translateX(-50%)}}
 
 /* foto com parallax e revelação por recorte */
 .foto-par{position:relative;border-radius:22px;overflow:hidden;box-shadow:var(--sombra)}
@@ -461,7 +452,6 @@ footer .assinatura{display:inline-flex;align-items:center;gap:8px;color:var(--az
 }
 @media (prefers-reduced-motion:reduce){
   .palavra>span{transform:none}
-  .faixa-mov .trilho{animation:none}
   .revela{clip-path:none}
   .preenche span{color:var(--azul-escuro)}
 }
@@ -586,10 +576,6 @@ header .pill .ico{width:13px;height:13px}
 .abertura .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 .abertura .btn.ghost:hover{border-color:#fff}
 .legenda3d{background:rgba(255,255,255,.05);border:1px solid var(--linha-noite);color:var(--texto-noite-2);border-radius:18px;font-size:12px}
-.faixa-mov{background:var(--noite-2);border-color:var(--linha-noite)}
-.faixa-mov .item{color:var(--texto-noite-2)}.faixa-mov .item b{color:#fff}
-.faixa-mov .item .t{background:rgba(255,255,255,.08);color:#cfe0ff}
-.faixa-mov .item .t.crit{background:rgba(47,208,106,.14);color:#7fe3a5}
 
 /* ── 02 · pipeline ── */
 .pipeline-svg .no rect{fill:#fff;stroke:var(--line-2);stroke-width:1}
@@ -651,13 +637,17 @@ header .pill .ico{width:13px;height:13px}
 .cta-final .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.35)}
 .cta-foto{width:100%;height:100%;min-height:320px;object-fit:cover;border-radius:26px}
 
+.palavra{padding-bottom:.16em;margin-bottom:-.1em}
+.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.stat .n{font-size:clamp(36px,3.4vw,54px)}
 /* ── dashboard e gráficos: mais finos e silenciosos ── */
 .box{border-radius:24px;box-shadow:none;padding:24px 24px 18px}
 .box h3{font:500 17px var(--serif);letter-spacing:-.01em}
 .kpi{border-left:1px solid var(--line);border-radius:20px;box-shadow:none;padding:18px 20px}
 .kpi .v{font:300 30px/1.15 var(--serif);letter-spacing:-.03em}
 .kpi .t{font-size:12.5px}
-.brow{grid-template-columns:minmax(120px,36%) 1fr 70px;padding:5px 4px}
+.brow{grid-template-columns:minmax(120px,36%) 1fr 92px;padding:5px 4px}
+.brow .val{white-space:nowrap}
 .brow .lb{font-size:13px;color:var(--text-2)}
 .brow .track{height:8px;background:var(--bg-2);border-radius:4px}
 .brow .fill{border-radius:0 4px 4px 0}
@@ -686,6 +676,196 @@ header .pill .ico{width:13px;height:13px}
   .vidro{min-height:200px}
 }
 
+/* ═══════════ Fase 2 · trilha, dashboard executivo, páginas e tema escuro ═══════════ */
+
+/* ── tema escuro: mesmas famílias de cor, tons próprios (não é inversão automática) ── */
+[data-tema=escuro]{
+  --bg:#0a1322;--bg-2:#0f1a2d;--card:#0f1a2e;--card-2:#13213a;--line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.16);
+  --text:#e8eef8;--text-2:#a6b3c7;--text-3:#7a879c;
+  --azul:#6fa6ff;--azul-2:#9cc3ff;--azul-escuro:#eef3fb;--azul-claro:rgba(111,166,255,.12);
+  --verde:#2fbf62;--verde-2:#62d991;--verde-claro:rgba(47,191,98,.13);
+  --amarelo-claro:rgba(255,210,0,.09);--series-1:#4d8ef0;--series-2:#2fbf62;--neutro:#46566d;
+  --noite:#060d19;--noite-2:#0b1526;--linha-noite:rgba(255,255,255,.1);
+  --sombra:none;color-scheme:dark}
+[data-tema=escuro] header{background:rgba(10,19,34,.86);border-bottom-color:var(--line)}
+[data-tema=escuro] :is(.pill,.card,.box,.kpi,.ind,.prop,.tbcard,.term,.search,.cor,.arch,.node,.ai-step,.galeria figure,.saude div,.lista-urg a,.tip,.empilhada){background:var(--card)}
+[data-tema=escuro] .chip{background:transparent}
+[data-tema=escuro] .chip.on{background:var(--azul);border-color:var(--azul)}
+[data-tema=escuro] :is(.chip.on,nav.tabs button[aria-selected=true]){color:var(--noite)}
+[data-tema=escuro] .btn{color:var(--noite)}
+[data-tema=escuro] .btn .ico-c{background:var(--noite);color:#fff}
+[data-tema=escuro] .btn.ghost{color:var(--text)}
+[data-tema=escuro] code{border-color:rgba(111,166,255,.2);color:var(--azul-2)}
+[data-tema=escuro] .marca-logos figure{background:#fff}
+[data-tema=escuro] .marca-logos figure.escuro{background:#0b2f63}
+[data-tema=escuro] .arch svg{background:#fff;border-radius:14px;padding:8px}
+[data-tema=escuro] .callout{color:var(--text)}
+[data-tema=escuro] .kind{background:rgba(255,255,255,.06)!important;color:var(--text-2)!important}
+[data-tema=escuro] .k.pk{color:#3d2e00}
+[data-tema=escuro] .lista-urg a:hover{background:var(--card-2)}
+[data-tema=escuro] .autores img{border-color:var(--card-2)}
+[data-tema=escuro] .galeria figure img{opacity:.92}
+[data-tema=escuro] .status.err{color:#ff8a9a;background:rgba(200,16,46,.16)}
+[data-tema=escuro] .mail .pt{color:#1f2430}
+[data-tema=escuro] .ind:hover{border-color:var(--line-2)}
+[data-tema=escuro] .revela .veu{background:linear-gradient(180deg,rgba(6,13,25,.2),rgba(6,13,25,.85))}
+[data-tema=escuro] .so-impressao{display:none}
+[data-tema=escuro] .banda{border:1px solid var(--line)}
+[data-tema=escuro] .pagina-topo,[data-tema=escuro] .cap.escuro,[data-tema=escuro] .horizontal.escuro .tela{border-bottom:1px solid var(--line)}
+
+/* botão de tema */
+.tema-btn{margin-left:auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text-2);display:grid;place-items:center;cursor:pointer;transition:border-color .25s,color .25s}
+.tema-btn:hover{border-color:var(--azul);color:var(--azul-escuro)}
+.tema-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tema-btn .sol,[data-tema=escuro] .tema-btn .lua{display:none}
+[data-tema=escuro] .tema-btn .sol{display:block}
+.header-right{margin-left:0}
+@media (max-width:900px){.tema-btn{margin-left:auto;flex:none}}
+
+/* ── 02 · trilha editorial ── */
+.fixa{grid-template-columns:minmax(320px,.9fr) 1.1fr;gap:72px}
+.fixa .palco{flex-direction:column;align-items:flex-start;justify-content:center;border-right:1px solid var(--line);padding-right:40px}
+.etapa-num{display:flex;align-items:flex-end;gap:14px;margin-bottom:40px}
+.etapa-num span{font:200 clamp(110px,11vw,168px)/.82 var(--serif);letter-spacing:-.07em;color:var(--azul-escuro);font-variant-numeric:tabular-nums}
+.etapa-num small{font:500 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--text-3);margin-bottom:10px}
+.trilha{position:relative;display:flex;flex-direction:column;gap:20px;padding-left:34px}
+.trilha .linha,.trilha .linha-viva{position:absolute;left:5px;top:8px;bottom:8px;width:1px;background:var(--line-2)}
+.trilha .linha-viva{background:var(--amarelo-2);transform-origin:top;transform:scaleY(0);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.trilha .no{position:relative;display:flex;align-items:baseline;gap:14px;color:var(--text-3);font:400 15px var(--sans);transition:color .4s}
+.trilha .no i{position:absolute;left:-34px;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;background:var(--bg);border:1px solid var(--line-2);transition:background .4s,border-color .4s,box-shadow .4s}
+.trilha .no small{font:500 10.5px var(--mono);letter-spacing:.14em;color:var(--text-3);min-width:20px}
+.trilha .no.feito{color:var(--text-2)}
+.trilha .no.feito i{background:var(--amarelo-2);border-color:var(--amarelo-2)}
+.trilha .no.on{color:var(--azul-escuro);font-weight:600}
+.trilha .no.on small{color:var(--azul)}
+.trilha .no.on i{background:var(--azul-escuro);border-color:var(--azul-escuro);box-shadow:0 0 0 5px var(--bg),0 0 0 6px var(--azul-escuro)}
+.passos{gap:32vh;padding:14vh 0 30vh}
+.passo{background:none!important;border:0;border-radius:0;box-shadow:none;padding:0;opacity:.16;transform:translateY(16px);transition:opacity .6s,transform .6s}
+.passo.on{opacity:1;transform:none}
+.passo .n{font:500 11px var(--mono);letter-spacing:.18em;color:var(--text-3)}
+.passo.on .n{color:var(--azul)}
+.passo h3{font:300 clamp(30px,3vw,46px)/1.06 var(--serif);letter-spacing:-.035em;margin:12px 0 14px;color:var(--azul-escuro)}
+.passo p{font-size:17px;line-height:1.65;max-width:520px;color:var(--text-2)}
+
+/* ── topo escuro das abas ── */
+.pagina-topo{padding:86px 0 70px}
+.pagina-topo .wrap{padding-top:0;padding-bottom:0;position:relative;z-index:1}
+.pagina-topo h2{font:200 clamp(40px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.04em;color:#fff;margin:16px 0 18px;max-width:960px}
+.pagina-topo h2 b{font-weight:700}
+.pagina-topo p{color:var(--texto-noite-2);max-width:720px;font-size:17px}
+.pagina-topo p code{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#fff}
+.pagina-topo .status-line{color:var(--texto-noite-2);font-size:13.5px}
+.pagina-topo .status.ok{background:rgba(47,191,98,.14);color:#7fe3a5}
+.pagina-topo .status.err{background:rgba(200,16,46,.18);color:#ff9aa8}
+.topo-ctrl{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px;align-items:center}
+.topo-ctrl .ctrl{margin:0}
+.pagina-topo .chip{background:transparent;border-color:rgba(255,255,255,.25);color:#cfd9ea;height:38px;padding:0 16px}
+.pagina-topo .chip:hover{border-color:#fff;color:#fff}
+.pagina-topo .chip.on{background:#fff;color:var(--noite);border-color:#fff}
+.pagina-topo .btn{background:#fff;color:var(--noite);height:38px;padding:0 18px}
+.pagina-topo .btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.pagina-topo .btn.ghost:hover{border-color:#fff}
+#banco>.wrap,#glossario>.wrap,#documentacao>.wrap{padding-top:56px}
+
+/* ── dashboard em atos ── */
+.wrap.estreito{max-width:1040px;padding-top:12px}
+.ato{padding-top:76px}
+.ato:first-of-type{padding-top:44px}
+.ato-cab{display:grid;gap:14px;margin-bottom:28px;max-width:880px}
+.ato-n{font:500 11px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--azul);display:flex;align-items:center;gap:12px}
+.ato-n::after{content:"";flex:0 0 56px;height:1px;background:currentColor;opacity:.5}
+.ato-cab h2{font:300 clamp(28px,3.3vw,44px)/1.14 var(--serif);letter-spacing:-.03em;color:var(--azul-escuro)}
+.ato-cab h2 b{font-weight:700}
+.ato-cab p{color:var(--text-2);font-size:16.5px;max-width:720px}
+.ato-cab p b{color:var(--text)}
+.ato .box+.box{margin-top:18px}
+.ato .box{padding:28px 30px 22px}
+.ato .box .sub{margin-bottom:18px}
+.kpis{grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.kpis .kpi{border:0;border-radius:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 24px}
+.kpis .kpi:nth-child(3n){border-right:0}.kpis .kpi:nth-last-child(-n+3){border-bottom:0}
+.leitura{background:none;border:0;border-radius:0;padding:0;margin-top:34px}
+.leitura h3{font:500 11px var(--mono);letter-spacing:.18em;color:var(--text-3);margin-bottom:6px}
+.leitura ul{list-style:none;padding:0;counter-reset:frase}
+.leitura li{counter-increment:frase;display:block;position:relative;padding:16px 0 16px 48px;border-bottom:1px solid var(--line);font:300 19px/1.5 var(--serif);color:var(--text);margin:0}
+.leitura li::before{content:counter(frase,decimal-leading-zero);position:absolute;left:0;top:24px;font:500 11px var(--mono);letter-spacing:.14em;color:var(--azul)}
+.leitura li b{font-weight:600}
+.props{display:flex;flex-direction:column;gap:12px}
+.prop{border-radius:18px;padding:18px 20px}
+.prop:hover{transform:none;box-shadow:none;border-color:var(--line-2)}
+.prop .rel{background:none;border:1px solid var(--line-2);color:var(--text-2);font:500 11.5px var(--mono)}
+.prop .tema{font:500 10.5px var(--mono);letter-spacing:.14em}
+.prop h4{font:500 17px var(--serif);margin:8px 0 6px}
+.prop .txt{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.lista-urg a{grid-template-columns:120px 1fr auto;border-radius:16px;padding:14px 16px}
+.lista-urg .r{background:none;border:1px solid currentColor;font:500 10px var(--mono);letter-spacing:.12em}
+.autores .tema-bloco{border-radius:18px;padding:16px 18px}
+.autores h4{font:500 10.5px var(--mono);letter-spacing:.16em}
+.saude{grid-template-columns:repeat(4,1fr)}
+.saude span{font-size:12px}
+details.tbl summary{font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);list-style:none;display:inline-flex;align-items:center;gap:8px}
+details.tbl summary::-webkit-details-marker{display:none}
+details.tbl summary::before{content:"+";font-size:14px;color:var(--azul)}
+details.tbl[open] summary::before{content:"−"}
+.legend{font-size:12.5px}
+.legend i,.leg-emp i{width:10px;height:10px;border-radius:50%}
+#dashFoot{padding-top:60px}
+
+/* ── documentação, banco e glossário ── */
+th{background:none;color:var(--text-3);font:500 10.5px var(--mono);letter-spacing:.14em}
+th,td{border-bottom-color:var(--line);padding:11px 12px}
+tr:hover td{background:var(--bg-2)}
+.doc{grid-template-columns:220px 1fr;gap:56px}
+.toc{top:28px}
+.toc a{border-left:1px solid var(--line);font-size:13.5px;padding:7px 14px;color:var(--text-3)}
+.toc a:hover,.toc a.on{background:none;border-left:1px solid var(--azul-escuro);color:var(--azul-escuro)}
+.toc a.on{font-weight:600}
+.doc section{padding-bottom:48px;margin-bottom:48px}
+.doc h2{font:300 clamp(30px,3vw,40px)/1.1 var(--serif);letter-spacing:-.03em;margin-bottom:16px}
+.doc h3{font:600 17px var(--serif);margin:26px 0 10px}
+.doc p,.doc li{color:var(--text-2);font-size:15.5px;line-height:1.7}
+.doc b{color:var(--text)}
+.callout{background:var(--amarelo-claro);border:0;border-left:2px solid var(--amarelo-2);border-radius:0 16px 16px 0;padding:16px 20px}
+.arch{box-shadow:none;border-radius:22px;padding:22px}
+.tbcard{box-shadow:none;border-radius:20px}
+.tbcard:hover{border-color:var(--line-2)}
+.tbcard summary .nm{font:500 15px var(--mono)}
+.kind{font:500 10px var(--mono);letter-spacing:.12em;border-radius:999px;padding:3px 10px}
+.gl-grid{gap:16px}
+.term{box-shadow:none;border-radius:20px;padding:20px 22px}
+.term h4{font:600 17px var(--serif)}
+.term h4 small{font:500 10px var(--mono);letter-spacing:.14em}
+.search{border-radius:999px;padding:12px 20px;height:46px}
+.chip{border-radius:999px;font:500 12.5px var(--sans)}
+.marca-logos figure,.cor{border-radius:18px}
+footer{font-size:12.5px}
+
+@media (max-width:1000px){.kpis{grid-template-columns:repeat(2,1fr)}
+  .kpis .kpi:nth-child(3n){border-right:1px solid var(--line)}.kpis .kpi:nth-child(2n){border-right:0}
+  .kpis .kpi:nth-last-child(-n+3){border-bottom:1px solid var(--line)}.kpis .kpi:nth-last-child(-n+2){border-bottom:0}}
+@media (max-width:900px){
+  .fixa .palco{display:none}
+  .passos{gap:44px;padding:30px 0 10px}
+  .passo{opacity:1;transform:none}
+  .pagina-topo{padding:56px 0 44px}
+  .ato .box{padding:20px 18px 16px}
+  .saude{grid-template-columns:1fr 1fr}
+  .leitura li{font-size:17px;padding-left:36px}
+  .lista-urg a{grid-template-columns:1fr auto}.lista-urg a .id{grid-column:1/-1}
+  .kpis .kpi{padding:16px 16px}.kpis .kpi .v{font-size:22px}
+  .box [id^=tbl]{overflow-x:auto}
+  .doc table,.tbcard table{display:block;overflow-x:auto}
+  .doc table td,.doc table th{min-width:120px}
+}
+@media print{
+  .pagina-topo{background:none!important;padding:0 0 10px;color:#000}
+  .pagina-topo .formas,.topo-ctrl,.tema-btn{display:none!important}
+  .pagina-topo h2{color:#0b2f63;font-size:26px;margin:4px 0}
+  .pagina-topo .rotulo-sec,.pagina-topo .status-line{color:#46566e}
+  .ato{padding-top:24px;break-inside:auto}
+  .ato-cab h2{font-size:20px}
+}
+
 </style>
 </head>
 <body>
@@ -698,11 +878,15 @@ header .pill .ico{width:13px;height:13px}
   </div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="apresentacao" aria-selected="true">Relatório</button>
-    <button role="tab" data-tab="dashboard" aria-selected="false">Dashboard ao vivo</button>
+    <button role="tab" data-tab="dashboard" aria-selected="false">Dashboard</button>
     <button role="tab" data-tab="documentacao" aria-selected="false">Documentação</button>
     <button role="tab" data-tab="banco" aria-selected="false">Banco de dados</button>
     <button role="tab" data-tab="glossario" aria-selected="false">Glossário</button>
   </nav>
+  <button class="tema-btn" id="temaBtn" type="button" aria-label="Alternar entre tema claro e escuro" title="Tema claro / escuro">
+    <svg class="lua" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+    <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  </button>
   <div class="header-right">
     <span class="pill" id="fontePill"><span class="dot"></span><span id="fonteTxt">carregando…</span></span>
     <a class="pill" href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">GitHub <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></a>
@@ -735,7 +919,7 @@ header .pill .ico{width:13px;height:13px}
         <a href="#c5"><small>05</small><span>Impacto</span></a>
       </nav>
     </div>
-    <button class="lado-cta" data-goto="dashboard"><span>Dashboard ao vivo</span><i><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></i></button>
+    <button class="lado-cta" data-goto="dashboard"><span>Abrir o dashboard</span><i><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></i></button>
   </aside>
 
   <!-- Abertura: cena 3D -->
@@ -748,7 +932,7 @@ header .pill .ico{width:13px;height:13px}
         <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil por mês, por cliente</b>. Hoje isso significa dois analistas lendo o site da Câmara o dia inteiro. Este relatório mostra como um pipeline de dados com IA faz esse trabalho sozinho, todo dia, às 6h.</p>
         <div class="hero-ctas reveal d3">
           <a class="btn magnetico" href="#c1" data-rola>Ler o relatório <span class="ico-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span></a>
-          <button class="btn ghost magnetico" data-goto="dashboard">Dashboard ao vivo</button>
+          <button class="btn ghost magnetico" data-goto="dashboard">Ver o dashboard</button>
         </div>
       </div>
     </div>
@@ -759,7 +943,6 @@ header .pill .ico{width:13px;height:13px}
     </div>
   </div>
 
-  <div class="faixa-mov" aria-label="Proposições mais relevantes do período"><div class="trilho" id="faixaProps"></div></div>
 
   <!-- 01 · Problema -->
   <section class="cap" id="c1" data-cap>
@@ -801,29 +984,29 @@ header .pill .ico{width:13px;height:13px}
     <div class="wrap">
       <div class="cap-num reveal">02 <b>/</b> 05 · A SOLUÇÃO</div>
       <h2 class="title dividido reveal">Um pipeline que <span class="grad">acorda às 6h</span> e trabalha sozinho.</h2>
-      <p class="lead reveal d2">Role a página: cada etapa acende no desenho à esquerda, da API da Câmara até o e-mail do cliente.</p>
+      <p class="lead reveal d2">Role a página e acompanhe as sete etapas, da API da Câmara até o e-mail do cliente.</p>
       <div class="fixa">
         <div class="palco">
-          <svg class="pipeline-svg" id="pipeSvg" viewBox="0 0 440 640" role="img" aria-label="Etapas do pipeline">
-            <path class="liga" d="M220 60 V580"/>
-            <path class="liga-viva" id="pipeVivo" d="M220 60 V580"/>
-            <g class="no" data-no="0"><rect x="90" y="30" width="260" height="56" rx="28"/><text class="nn" x="116" y="64">01</text><text x="150" y="64">API de Dados Abertos da Câmara</text></g>
-            <g class="no" data-no="1"><rect x="90" y="112" width="260" height="56" rx="28"/><text class="nn" x="116" y="146">02</text><text x="150" y="146">Extração · paginação · retry</text></g>
-            <g class="no" data-no="2"><rect x="90" y="194" width="260" height="56" rx="28"/><text class="nn" x="116" y="228">03</text><text x="150" y="228">Bruto salvo (arquivo + raw_api)</text></g>
-            <g class="no" data-no="3"><rect x="90" y="276" width="260" height="56" rx="28"/><text class="nn" x="116" y="310">04</text><text x="150" y="310">Pandas · regras de qualidade</text></g>
-            <g class="no" data-no="4"><rect x="90" y="358" width="260" height="56" rx="28"/><text class="nn" x="116" y="392">05</text><text x="150" y="392">Supabase · Postgres + pgvector</text></g>
-            <g class="no" data-no="5"><rect x="90" y="440" width="260" height="56" rx="28"/><text class="nn" x="116" y="474">06</text><text x="150" y="474">IA · tema, relevância, resumo</text></g>
-            <g class="no" data-no="6"><rect x="90" y="522" width="260" height="56" rx="28"/><text class="nn" x="116" y="556">07</text><text x="150" y="556">n8n · alerta e radar por e-mail</text></g>
-          </svg>
+          <div class="etapa-num" aria-hidden="true"><span id="etapaNum">01</span><small>de 07</small></div>
+          <div class="trilha" id="pipeSvg" role="list" aria-label="Etapas do pipeline">
+            <span class="linha"></span><span class="linha-viva" id="pipeVivo"></span>
+            <div class="no" data-no="0"><i></i><small>01</small><span>API de Dados Abertos da Câmara</span></div>
+            <div class="no" data-no="1"><i></i><small>02</small><span>Extração com paginação e novas tentativas</span></div>
+            <div class="no" data-no="2"><i></i><small>03</small><span>Bruto salvo em arquivo e em raw_api</span></div>
+            <div class="no" data-no="3"><i></i><small>04</small><span>Regras de qualidade com Pandas</span></div>
+            <div class="no" data-no="4"><i></i><small>05</small><span>Postgres + pgvector no Supabase</span></div>
+            <div class="no" data-no="5"><i></i><small>06</small><span>IA: tema, relevância e resumo</span></div>
+            <div class="no" data-no="6"><i></i><small>07</small><span>n8n: alerta e radar por e-mail</span></div>
+          </div>
         </div>
         <div class="passos">
-          <div class="passo" data-passo="0"><div class="n">ETAPA 1</div><h3>A fonte é pública</h3><p>Proposições, votações, votos e despesas vêm da API de Dados Abertos da Câmara. Gratuita, sem chave, atualizada todo dia.</p></div>
-          <div class="passo" data-passo="1"><div class="n">ETAPA 2</div><h3>Extração resiliente</h3><p>Segue a paginação até o fim, repete chamadas que falham e registra o que não voltou. Acima de 5% de falhas, a execução para como <code>erro</code> e o n8n avisa.</p></div>
-          <div class="passo" data-passo="2"><div class="n">ETAPA 3</div><h3>O bruto vem primeiro</h3><p>Cada etapa grava o JSON exatamente como veio, em arquivo e na tabela <code>raw_api</code>, antes de qualquer tratamento. Se algo quebra no meio, nada se perde: <code>--retomar</code> continua de onde parou.</p></div>
-          <div class="passo" data-passo="3"><div class="n">ETAPA 4</div><h3>Qualidade medida</h3><p>Datas válidas, chaves únicas, valores coerentes. Cada regra conta o que barrou em <code>dq_rejeicoes</code>. Passagem cancelada entra como estorno, com valor negativo.</p></div>
-          <div class="passo" data-passo="4"><div class="n">ETAPA 5</div><h3>Um banco de verdade</h3><p>Modelo estrela no Postgres do Supabase, com carga idempotente sobre chaves estáveis. Rodar de novo não duplica nada.</p></div>
-          <div class="passo" data-passo="5"><div class="n">ETAPA 6</div><h3>IA onde muda a decisão</h3><p>Embeddings classificam o tema, um LLM desempata só quando há dúvida e resume só o que vai para o cliente.</p></div>
-          <div class="passo" data-passo="6"><div class="n">ETAPA 7</div><h3>O cliente recebe</h3><p>Às 6h o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal.</p></div>
+          <div class="passo" data-passo="0"><div class="n">ETAPA 01 / 07</div><h3>A fonte é pública</h3><p>Proposições, votações, votos e despesas vêm da API de Dados Abertos da Câmara. Gratuita, sem chave, atualizada todo dia.</p></div>
+          <div class="passo" data-passo="1"><div class="n">ETAPA 02 / 07</div><h3>Extração resiliente</h3><p>Segue a paginação até o fim, repete chamadas que falham e registra o que não voltou. Acima de 5% de falhas, a execução para como <code>erro</code> e o n8n avisa.</p></div>
+          <div class="passo" data-passo="2"><div class="n">ETAPA 03 / 07</div><h3>O bruto vem primeiro</h3><p>Cada etapa grava o JSON exatamente como veio, em arquivo e na tabela <code>raw_api</code>, antes de qualquer tratamento. Se algo quebra no meio, nada se perde: <code>--retomar</code> continua de onde parou.</p></div>
+          <div class="passo" data-passo="3"><div class="n">ETAPA 04 / 07</div><h3>Qualidade medida</h3><p>Datas válidas, chaves únicas, valores coerentes. Cada regra conta o que barrou em <code>dq_rejeicoes</code>. Passagem cancelada entra como estorno, com valor negativo.</p></div>
+          <div class="passo" data-passo="4"><div class="n">ETAPA 05 / 07</div><h3>Um banco de verdade</h3><p>Modelo estrela no Postgres do Supabase, com carga idempotente sobre chaves estáveis. Rodar de novo não duplica nada.</p></div>
+          <div class="passo" data-passo="5"><div class="n">ETAPA 06 / 07</div><h3>IA onde muda a decisão</h3><p>Embeddings classificam o tema, um LLM desempata só quando há dúvida e resume só o que vai para o cliente.</p></div>
+          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Às 6h o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal.</p></div>
         </div>
       </div>
     </div>
@@ -853,17 +1036,17 @@ header .pill .ico{width:13px;height:13px}
       <div class="revela" id="revelaFoto">
         <img src="https://images.unsplash.com/photo-1749092042994-618ea2d25c87?auto=format&fit=crop&w=2000&q=75" alt="Congresso Nacional, em Brasília" loading="lazy">
         <div class="veu"></div>
-        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>e se atualiza sozinho.</h2><p>Dados reais, lidos ao vivo do Supabase.</p></div>
+        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>e se atualiza sozinho.</h2><p>Dados reais da Câmara, carregados todo dia às 6h.</p></div>
       </div>
       <figcaption class="credito" style="text-align:center">Foto: <a href="https://unsplash.com/@fabian_lp" target="_blank" rel="noopener">Fabian Lozano</a> / Unsplash</figcaption>
     </figure>
     <div class="wrap" style="margin-top:60px">
       <div class="cap-num reveal">04 <b>/</b> 05 · RESULTADOS</div>
-      <h2 class="title dividido reveal">Nove indicadores, <span class="grad">nove dores respondidas.</span></h2>
-      <p class="lead reveal d2">Últimos 30 dias. Cada número responde a uma pergunta que hoje o analista não consegue responder.</p>
+      <h2 class="title dividido reveal">Indicadores que <span class="grad">apoiam a tomada de decisão.</span></h2>
+      <p class="lead reveal d2">Uma leitura do período em números: o que entrou, o que pede ação, quem move os temas, como o Plenário vota e se a automação é confiável. Últimos 30 dias, direto do banco.</p>
       <div class="ind-grid" id="indHome"></div>
       <div class="galeria" id="galeria">
-        <figure class="reveal d1"><img src="img/dashboard.png" alt="Dashboard lendo o banco ao vivo" loading="lazy"><figcaption>Dashboard lendo o banco ao vivo</figcaption></figure>
+        <figure class="reveal d1"><img src="img/dashboard.png" alt="Dashboard lendo o banco" loading="lazy"><figcaption>Dashboard lendo o banco</figcaption></figure>
         <figure class="reveal d2"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado com sucesso" loading="lazy"><figcaption>n8n: pipeline diário executado</figcaption></figure>
         <figure class="reveal d3"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"><figcaption>E-mail do radar semanal recebido</figcaption></figure>
       </div>
@@ -884,9 +1067,9 @@ header .pill .ico{width:13px;height:13px}
       </div>
       <div class="cta-final reveal">
         <div class="cta-txt">
-        <span class="rotulo">Dados abertos · banco ao vivo</span>
+        <span class="rotulo">Dados abertos · carga diária às 6h</span>
         <h2>Veja os dados por trás de cada frase deste relatório.</h2>
-        <p>O dashboard lê o banco ao vivo, com recorte de 30 dias e de 3 meses. A documentação explica cada decisão, e o dicionário descreve cada tabela.</p>
+        <p>O dashboard lê o banco, atualizado todo dia às 6h, com recorte de 30 dias e de 3 meses. A documentação explica cada decisão, e o dicionário descreve cada tabela.</p>
         <div class="hero-ctas">
           <button class="btn magnetico" data-goto="dashboard">Abrir o dashboard <span class="ico-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg></span></button>
           <button class="btn ghost magnetico" data-goto="documentacao">Documentação</button>
@@ -902,137 +1085,141 @@ header .pill .ico{width:13px;height:13px}
 
 <!-- ═══════════════════════ DASHBOARD ═══════════════════════ -->
 <section class="panel" id="dashboard" role="tabpanel">
-  <div class="wrap">
-    <div class="so-impressao"><img src="img/marca/logo-claro.svg" alt="Bússola Pública" style="height:46px"><span id="impData" style="font-size:12px;color:#46566e"></span></div>
-    <div class="dash-head">
-      <div>
-        <div class="kicker">Direto do banco (Supabase)</div>
-        <h2>Radar legislativo</h2>
-        <div class="status-line" id="statusLine"></div>
-      </div>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <div class="ctrl" id="periodoCtrl" role="group" aria-label="Período" style="margin:0">
+  <div class="pagina-topo escuro">
+    <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
+    <div class="wrap">
+      <span class="rotulo-sec">Radar legislativo · atualizado todo dia às 6h</span>
+      <h2>O que mudou na Câmara <b>e o que fazer com isso.</b></h2>
+      <div class="status-line" id="statusLine"></div>
+      <div class="topo-ctrl">
+        <div class="ctrl" id="periodoCtrl" role="group" aria-label="Período">
           <button class="chip on" data-p="30">Últimos 30 dias</button><button class="chip" data-p="90">Últimos 3 meses</button>
         </div>
         <button class="btn ghost" id="btnRefresh"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></svg> Atualizar</button>
-        <button class="btn" id="btnPdf">⤓ Exportar PDF</button>
+        <button class="btn" id="btnPdf"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg> Exportar PDF</button>
       </div>
     </div>
-    <div class="kpis" id="kpis"></div>
-    <div class="leitura" id="leitura"></div>
-
-    <div class="secao-dash">
-      <h2>Indicadores de negócio</h2>
-      <p>Cada número responde a uma dor do caso. Use o botão de período para comparar 30 dias e 3 meses.</p>
-      <div class="ind-grid" id="indDash"></div>
-    </div>
-
-    <div class="grid2">
+  </div>
+  <div class="wrap estreito">
+    <div class="so-impressao"><img src="img/marca/logo-claro.svg" alt="Bússola Pública" style="height:46px"><span id="impData" style="font-size:12px;color:#46566e"></span></div>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">Resumo executivo</span><h2 id="m0">&nbsp;</h2></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="leitura" id="leitura"></div>
+    </section>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">01 · O que entrou</span><h2 id="m1">&nbsp;</h2><p id="p1"></p></div>
       <div class="box">
         <h3>Proposições críticas por semana</h3>
-        <div class="sub">Tributário, Tecnologia e Trabalho. A última barra é a semana em curso (parcial).</div>
-        <div class="dor-linha">Dor: "quantas entram por semana?"</div>
+        <div class="sub">Tributário, Tecnologia e Trabalho. A última barra é a semana em curso, ainda parcial.</div>
         <div class="colunas" id="chartSemanas"></div><div class="eixo-x" id="eixoSemanas"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblSemanas"></div></details>
       </div>
       <div class="box">
-        <h3>Funil de tramitação</h3>
-        <div class="sub">Em que etapa estão as proposições do período</div>
-        <div class="dor-linha">Dor: "em que pé está?"</div>
+        <h3>Proposições por tema</h3>
+        <div class="sub">Classificação automática por embeddings, com desempate por LLM</div>
+        <div class="ctrl" id="temaCtrl"><button class="chip on" data-k="qtd">30 dias</button><button class="chip" data-k="qtd_7d">Últimos 7 dias</button></div>
+        <div class="legend"><span><i style="background:var(--series-2)"></i>Tema crítico</span><span><i style="background:var(--series-1)"></i>Demais temas</span></div>
+        <div class="bars" id="chartTemas"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblTemas"></div></details>
+      </div>
+    </section>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">02 · O que exige ação</span><h2 id="m2">&nbsp;</h2><p id="p2"></p></div>
+      <div class="box">
+        <h3>Em urgência, nos temas críticos</h3>
+        <div class="sub">Regime de urgência ou prioridade: pode ser votado a qualquer momento</div>
+        <div class="lista-urg" id="urgentes"></div>
+      </div>
+      <div class="box">
+        <h3>Em que etapa estão</h3>
+        <div class="sub">Funil de tramitação das proposições do período</div>
         <div class="legend"><span><i style="background:var(--azul)"></i>Todas</span><span><i style="background:var(--verde)"></i>Temas críticos</span></div>
         <div class="funil" id="funil"></div>
       </div>
       <div class="box">
-        <h3>Urgência em tema crítico</h3>
-        <div class="sub">Regime de urgência ou prioridade: pode ser votado rápido</div>
-        <div class="dor-linha">Dor: "o que ler primeiro?"</div>
-        <div class="lista-urg" id="urgentes"></div>
+        <h3>As mais relevantes, já resumidas</h3>
+        <div class="sub">Tema e resumo gerados por IA. Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema.</div>
+        <div class="ctrl" id="topFilter"></div>
+        <div class="props" id="topList"></div>
       </div>
+    </section>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">03 · Com quem conversar</span><h2 id="m3">&nbsp;</h2><p id="p3"></p></div>
       <div class="box">
         <h3>Quem propõe nos temas críticos</h3>
         <div class="sub">Deputados com mais proposições em cada tema crítico</div>
-        <div class="dor-linha">Dor: "com quem conversar?"</div>
         <div class="autores" id="autores"></div>
       </div>
       <div class="box">
         <h3>De onde vêm as proposições</h3>
         <div class="sub">Primeiro autor de cada proposição normativa</div>
         <div class="empilhada" id="origem"></div><div class="leg-emp" id="origemLeg"></div>
-        <h3 style="margin-top:22px">Coesão partidária</h3>
-        <div class="sub">% dos votos iguais ao voto majoritário do próprio partido (votações nominais)</div>
-        <div class="dor-linha">Dor: "dá para prever o voto?"</div>
-        <div class="bars" id="chartCoesao"></div>
-        <details class="tbl"><summary>ver tabela</summary><div id="tblCoesao"></div></details>
       </div>
-      <div class="box">
-        <h3>Fila de revisão da IA</h3>
-        <div class="sub">Temas críticos com a menor margem entre o 1º e o 2º tema: onde um humano deve olhar</div>
-        <div class="dor-linha">Dor: "posso confiar na classificação?"</div>
-        <div id="tblRevisar"></div>
-        <h3 style="margin-top:22px">Saúde da automação</h3>
-        <div class="sub">Execuções do pipeline no período</div>
-        <div class="saude" id="saude"></div>
-      </div>
-    </div>
-
-    <div class="secao-dash"><h2>Panorama do período</h2><p>Temas, proposições mais relevantes, votações, autoria e cota parlamentar.</p></div>
-
-    <div class="grid2">
-      <div class="box full">
-        <h3>Proposições mais relevantes</h3>
-        <div class="sub">Tema e resumo gerados por IA. Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema.</div>
-        <div class="ctrl" id="topFilter"></div>
-        <div class="props" id="topList"></div>
-      </div>
-
-      <div class="box">
-        <h3>Proposições por tema</h3>
-        <div class="sub">Classificação automática por embeddings e desempate por LLM</div>
-        <div class="ctrl" id="temaCtrl"><button class="chip on" data-k="qtd">30 dias</button><button class="chip" data-k="qtd_7d">Últimos 7 dias</button></div>
-        <div class="legend"><span><i style="background:var(--series-2)"></i>Tema crítico</span><span><i style="background:var(--series-1)"></i>Demais temas</span></div>
-        <div class="bars" id="chartTemas"></div>
-        <details class="tbl"><summary>ver tabela</summary><div id="tblTemas"></div></details>
-      </div>
-
-      <div class="box">
-        <h3>Como cada partido votou</h3>
-        <div class="sub">% de votos "Sim" nas votações nominais do Plenário (partidos com 100 votos ou mais)</div>
-        <div class="bars" id="chartPartidos"></div>
-        <details class="tbl"><summary>ver tabela</summary><div id="tblPartidos"></div></details>
-      </div>
-
       <div class="box">
         <h3>Deputados mais ativos</h3>
         <div class="sub">Proposições normativas de autoria no período</div>
         <div class="bars" id="chartDeputados"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblDeputados"></div></details>
       </div>
-
+    </section>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">04 · Como o Plenário decide</span><h2 id="m4">&nbsp;</h2><p id="p4"></p></div>
+      <div class="box">
+        <h3>Coesão partidária</h3>
+        <div class="sub">% dos votos iguais ao voto majoritário do próprio partido, nas votações nominais</div>
+        <div class="bars" id="chartCoesao"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblCoesao"></div></details>
+      </div>
+      <div class="box">
+        <h3>Como cada partido votou</h3>
+        <div class="sub">% de votos "Sim" nas votações nominais do Plenário (partidos com 100 votos ou mais)</div>
+        <div class="bars" id="chartPartidos"></div>
+        <details class="tbl"><summary>ver tabela</summary><div id="tblPartidos"></div></details>
+      </div>
+    </section>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">05 · Dinheiro público em contexto</span><h2 id="m5">&nbsp;</h2><p id="p5"></p></div>
       <div class="box">
         <h3>Para onde vai a cota parlamentar</h3>
-        <div class="sub">Gasto líquido por tipo de despesa (R$)</div>
+        <div class="sub">Gasto líquido por tipo de despesa (R$), já sem estornos</div>
         <div class="bars" id="chartDespesas"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblDespesas"></div></details>
       </div>
-
+    </section>
+    <section class="ato">
+      <div class="ato-cab"><span class="ato-n">06 · Dá para confiar nos números?</span><h2 id="m6">&nbsp;</h2><p id="p6"></p></div>
       <div class="box">
-        <h3>Saúde do pipeline</h3>
-        <div class="sub">Últimas execuções registradas em <code>pipeline_execucoes</code></div>
-        <div id="tblExec"></div>
+        <h3>Onde um humano deve olhar</h3>
+        <div class="sub">Temas críticos com a menor margem entre o 1º e o 2º tema</div>
+        <div id="tblRevisar"></div>
       </div>
-
+      <div class="box">
+        <h3>Saúde da automação</h3>
+        <div class="sub">Execuções do pipeline no período e as últimas registradas em <code>pipeline_execucoes</code></div>
+        <div class="saude" id="saude"></div>
+        <div id="tblExec" style="margin-top:16px"></div>
+      </div>
       <div class="box">
         <h3>Custo da IA</h3>
         <div class="sub">Acumulado de todas as execuções, calculado pelos tokens reais (<code>ia_custos</code>)</div>
         <div id="tblCustos"></div>
       </div>
-    </div>
+    </section>
     <footer id="dashFoot"></footer>
   </div>
 </section>
 
 <!-- ═══════════════════════ DOCUMENTAÇÃO ═══════════════════════ -->
 <section class="panel" id="documentacao" role="tabpanel">
+  <div class="pagina-topo escuro">
+    <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
+    <div class="wrap">
+      <span class="rotulo-sec">Documentação técnica</span>
+      <h2>Como funciona, <b>e por que foi feito assim.</b></h2>
+      <p>Arquitetura, etapas, qualidade de dados, IA, automação, segurança e as decisões por trás de cada escolha.</p>
+    </div>
+  </div>
   <div class="wrap doc">
     <nav class="toc" id="toc">
       <a href="#d-visao">Visão geral</a><a href="#d-arq">Arquitetura</a><a href="#d-etapas">Etapas do pipeline</a>
@@ -1041,7 +1228,6 @@ header .pill .ico{width:13px;height:13px}
     </nav>
     <div>
       <section id="d-visao">
-        <div class="kicker">Documentação técnica</div>
         <h2>Visão geral</h2>
         <p>A <b>Bússola Pública</b> é um pipeline de ETL com IA que captura diariamente dados abertos da Câmara dos Deputados (proposições, votações, votos, despesas da cota, deputados e partidos), valida e modela esses dados num PostgreSQL na nuvem, classifica cada proposição por tema, calcula a relevância e resume o que importa. O resultado chega por e-mail ao cliente e fica disponível neste portal.</p>
         <table><tr><th>Peça</th><th>Tecnologia</th><th>Onde está</th></tr>
@@ -1235,7 +1421,7 @@ python pipeline.py --pular-extracao        # reprocessa o último JSON bruto, se
 python pipeline.py --retomar               # extração caiu? continua de onde parou
 python scripts/exportar_portal.py          # atualiza a fotografia e o dicionário deste portal</pre>
         <p>Para consultar o banco sem instalar nada além de um cliente Postgres, use a connection string do usuário <code>leitor</code> que está no <a href="https://github.com/GabrAssis/bussola-publica#readme" target="_blank">README</a>.</p>
-        <p><b>Por que não um link do painel do Supabase?</b> O plano gratuito não tem convite "somente leitura" para o painel: todo membro convidado pode alterar e apagar tabelas. Por isso o acesso de avaliação tem duas camadas sem risco de alteração: o usuário <code>leitor</code>, que só consulta, e este dashboard, que lê ao vivo só as views <code>dash_*</code>, com as tabelas protegidas por RLS.</p>
+        <p><b>Por que não um link do painel do Supabase?</b> O plano gratuito não tem convite "somente leitura" para o painel: todo membro convidado pode alterar e apagar tabelas. Por isso o acesso de avaliação tem duas camadas sem risco de alteração: o usuário <code>leitor</code>, que só consulta, e este dashboard, que lê só as views <code>dash_*</code>, com as tabelas protegidas por RLS.</p>
       </section>
 
       <section id="d-marca">
@@ -1277,10 +1463,15 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
 
 <!-- ═══════════════════════ BANCO DE DADOS ═══════════════════════ -->
 <section class="panel" id="banco" role="tabpanel">
+  <div class="pagina-topo escuro">
+    <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
+    <div class="wrap">
+      <span class="rotulo-sec">Dicionário de dados</span>
+      <h2>Todas as tabelas <b>e colunas.</b></h2>
+      <p>Gerado a partir dos comentários do próprio banco (<code>COMMENT ON</code> em <code>sql/05_comentarios.sql</code>), então a documentação e o banco nunca se desencontram. Modelo estrela: <b>fatos</b> registram eventos (com IDs e números) e <b>dimensões</b> guardam o cadastro.</p>
+    </div>
+  </div>
   <div class="wrap">
-    <div class="kicker">Dicionário de dados</div>
-    <h2 class="title" style="font-size:40px">Todas as tabelas e colunas</h2>
-    <p class="lead" style="font-size:17px">Gerado a partir dos comentários do próprio banco (<code>COMMENT ON</code> em <code>sql/05_comentarios.sql</code>), então a documentação e o banco nunca se desencontram. Modelo estrela: <b>fatos</b> registram eventos (com IDs e números) e <b>dimensões</b> guardam o cadastro.</p>
     <div class="arch" style="margin-top:22px">
       <svg viewBox="0 0 980 330" font-family="JetBrains Mono,monospace" font-size="12.5">
         <g stroke="#9aa8bd" stroke-width="1.6" fill="none">
@@ -1316,11 +1507,16 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
 
 <!-- ═══════════════════════ GLOSSÁRIO ═══════════════════════ -->
 <section class="panel" id="glossario" role="tabpanel">
+  <div class="pagina-topo escuro">
+    <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
+    <div class="wrap">
+      <span class="rotulo-sec">Para quem não é da área</span>
+      <h2>Os termos do projeto, <b>sem jargão.</b></h2>
+      <p>Os termos técnicos e legislativos deste projeto, explicados sem jargão e com o exemplo de onde aparecem aqui.</p>
+    </div>
+  </div>
   <div class="wrap">
-    <div class="kicker">Para quem não é da área</div>
-    <h2 class="title" style="font-size:40px">Glossário</h2>
-    <p class="lead" style="font-size:17px">Os termos técnicos e legislativos deste projeto, explicados sem jargão e com o exemplo de onde aparecem aqui.</p>
-    <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
       <input class="search" id="glSearch" placeholder="Buscar termo…">
       <div class="ctrl" id="glCats" style="margin:0"></div>
     </div>
@@ -1334,7 +1530,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
 <script src="data/snapshot.js"></script>
 <script src="data/dicionario.js"></script>
 <script>
-/* ───────── Configuração do banco ao vivo ─────────
+/* ───────── Configuração da consulta ao banco ─────────
    A chave publicável do Supabase é PÚBLICA por definição: ela só lê as views dash_*
    (RLS bloqueia todas as tabelas). Se a consulta ao vivo falhar, o portal usa a
    fotografia em data/snapshot.js (gerada por scripts/exportar_portal.py). */
@@ -1437,12 +1633,12 @@ function render(){
   const R = V.dash_resumo[0] || {};
   const vivo = FONTE === "ao vivo";
   $("#fontePill").classList.toggle("live", vivo);
-  $("#fonteTxt").textContent = vivo ? "banco ao vivo" : "fotografia do banco";
+  $("#fonteTxt").textContent = vivo ? "atualizado às 6h" : "fotografia do banco";
   const ok = R.ultima_execucao_status === "sucesso";
   const quando = R.ultima_execucao_em ? new Date(R.ultima_execucao_em).toLocaleString("pt-BR") : "—";
   $("#statusLine").innerHTML = `<span class="status ${ok ? "ok" : "err"}">${ok ? "Última execução: sucesso" : "Última execução: " + esc(R.ultima_execucao_status)}</span>
     <span>${quando}</span><span>·</span><span>Dados de ${new Date(R.janela_inicio + "T12:00").toLocaleDateString("pt-BR")} a ${new Date(R.janela_fim + "T12:00").toLocaleDateString("pt-BR")}</span>
-    <span>·</span><span>Fonte: ${vivo ? "Supabase ao vivo" : "fotografia de " + esc(window.SNAPSHOT._gerado_em).replace("T", " ")}</span>`;
+    <span>·</span><span>Fonte: ${vivo ? "Supabase · carga diária às 6h" : "fotografia de " + esc(window.SNAPSHOT._gerado_em).replace("T", " ")}</span>`;
 
   const kp = [[fmt(R.proposicoes), "proposições normativas"], [fmt(R.criticas), "em temas críticos"], [fmt(R.votacoes), "votações no Plenário"],
               [fmt(R.votos), "votos nominais"], [brl(R.gasto_cota), "gasto líquido da cota (já sem estornos)"], ["US$ " + fmt(R.custo_ia_usd, 3), "custo total da IA"]];
@@ -1455,7 +1651,7 @@ function render(){
   let filtro = "Todos";
   const desenhaTop = () => {
     const lista = top.filter(t => filtro === "Todos" || t.tema === filtro).slice(0, 12);
-    $("#topList").innerHTML = lista.map(t => `<div class="prop"><div class="top"><span class="tema ${t.critico ? "crit" : ""}">${t.critico ? "▲ " : ""}${esc(t.tema)}</span><span class="rel">${fmt(t.relevancia)}</span></div>
+    $("#topList").innerHTML = lista.map(t => `<div class="prop"><div class="top"><span class="tema ${t.critico ? "crit" : ""}">${esc(t.tema)}</span><span class="rel">${fmt(t.relevancia)}</span></div>
       <h4><a href="${url(t.link)}" target="_blank" rel="noopener">${esc(t.identificacao)}</a> <small style="color:var(--text-3);font-weight:400">${new Date(t.data + "T12:00").toLocaleDateString("pt-BR")}</small></h4>
       <div class="txt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
   };
@@ -1496,8 +1692,9 @@ function render(){
 
   // execuções
   tabela($("#tblExec"), [{t:"#", num:1, f:x => x.id}, {t:"Início", f:x => new Date(x.iniciado_em).toLocaleString("pt-BR")},
-    {t:"Status", f:x => x.status === "sucesso" ? '<span class="status ok">sucesso</span>' : x.status === "erro" ? '<span class="status err">erro</span>' : esc(x.status)},
-    {t:"Duração", num:1, f:x => x.segundos ? x.segundos + " s" : "—"}, {t:"Proposições", num:1, f:x => x.proposicoes ?? "—"}], V.dash_execucoes.slice(0, 8));
+    {t:"Status", f:x => x.status === "sucesso" ? '<span class="status ok">sucesso</span>' : x.status === "erro" ? '<span class="status err">erro</span>' : x.status === "rodando" && Date.now() - new Date(x.iniciado_em) > 2 * 3600e3 ? '<span class="status err">interrompida</span>' : esc(x.status)},
+    {t:"Duração", num:1, f:x => x.segundos ? x.segundos + " s" : "—"}, {t:"Proposições", num:1, f:x => x.proposicoes ?? "—"},
+    {t:"Origem", f:x => ({n8n:"n8n · 06h", agendado:"cron de segurança", manual:"teste manual"})[x.origem] || "—"}], V.dash_execucoes.slice(0, 8));
 
   // custos
   const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", resumo_executivo:"Resumo executivo (LLM)"};
@@ -1508,7 +1705,7 @@ function render(){
   $("#dashFoot").textContent = "Fonte: API de Dados Abertos da Câmara dos Deputados · processado pelo pipeline Bússola Pública";
 
   renderDashExtra(V);
-  $("#impData").textContent = `Relatório gerado em ${new Date().toLocaleString("pt-BR")} · período: ${rotuloPeriodo} · fonte: ${FONTE === "ao vivo" ? "Supabase ao vivo" : "fotografia do banco"}`;
+  $("#impData").textContent = `Relatório gerado em ${new Date().toLocaleString("pt-BR")} · período: ${rotuloPeriodo} · fonte: ${FONTE === "ao vivo" ? "Supabase (carga diária às 6h)" : "fotografia do banco"}`;
 }
 
 /* ───────── Banco de dados (dicionário) ───────── */
@@ -1651,16 +1848,15 @@ $$("#capitulos a, [data-rola]").forEach(a => a.addEventListener("click", e => {
 
 // pipeline fixado: o passo no centro da tela acende o nó correspondente
 const nos = $$("#pipeSvg .no"), passos = $$(".passo"), vivo = $("#pipeVivo");
-const compVivo = vivo.getTotalLength(); vivo.style.strokeDasharray = compVivo; vivo.style.strokeDashoffset = compVivo;
-const ioPassos = new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting) return;
-  const k = +e.target.dataset.passo;
+let passoAtual = -1;
+function marcaPasso(){                          // a etapa acende quando o topo dela passa de 60% da altura da tela
+  let k = 0; passos.forEach((p, i) => { if (p.getBoundingClientRect().top < pres.clientHeight * .6) k = i; });
+  if (k === passoAtual) return; passoAtual = k;
   passos.forEach(p => p.classList.toggle("on", +p.dataset.passo === k));
   nos.forEach(n => { const j = +n.dataset.no; n.classList.toggle("on", j === k); n.classList.toggle("feito", j < k); });
-  vivo.style.transition = "stroke-dashoffset .8s cubic-bezier(.2,.7,.2,1)";
-  vivo.style.strokeDashoffset = compVivo * (1 - k / (nos.length - 1));
-}), {root: pres, rootMargin: "-45% 0px -45% 0px"});
-passos.forEach(p => ioPassos.observe(p));
+  vivo.style.transform = `scaleY(${k / (nos.length - 1)})`;
+  $("#etapaNum").textContent = String(k + 1).padStart(2, "0");
+}
 
 // menu lateral: os capítulos ficam sobre um arco; o anel marca o atual e o arco amarelo mostra o quanto já foi lido
 const ARCO = {cx: 420, cy: 260, r: 350, de: -38, ate: 38};
@@ -1718,6 +1914,7 @@ function aoRolar(){
   const pf = limita((pres.clientHeight * .85 - preenche.getBoundingClientRect().top) / (pres.clientHeight * .55));
   const n = SEM_MOVIMENTO ? palavrasPreenche.length : Math.round(pf * palavrasPreenche.length);
   palavrasPreenche.forEach((s, i) => s.classList.toggle("on", i < n));
+  marcaPasso();
 
   window.dispatchEvent(new CustomEvent("rolagem-relatorio", {detail: {topo: pres.scrollTop, altura: pres.clientHeight}}));
 }
@@ -1775,9 +1972,10 @@ function indicadoresDe(V, todos){
      dor:"Dá para prever o voto? Coesão alta indica voto em bloco, então a orientação da liderança ajuda a antecipar o resultado."},
     {rot:"Escala (estimativa)", v: "~" + fmt(I.horas_poupadas), u:"h de leitura", d:`estimativa: ${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min por proposição (premissa, não medido) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} de IA por proposição`,
      dor:"Cada cliente novo exigia mais horas de analista."},
-    {rot:"Confiança da IA", v: fmt(I.pct_desempate_llm, 1) + "%", u:"desempatadas", d:`${fmt(I.margem_baixa)} com margem baixa vão para revisão humana`,
+    {rot:"Classificação da IA", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% desempatadas pelo LLM · ${fmt(I.margem_baixa)} com margem baixa na fila de revisão humana`,
      dor:"Posso confiar na classificação? E onde um humano deve olhar?"},
-    {rot:"Saúde da automação", v: fmt(I.pct_sucesso, 1) + "%", u:"de sucesso", d:`${fmt(I.execucoes)} execuções · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h`,
+    {rot:"Saúde da automação", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "de sucesso" : "aguardando 06h",
+     d: +I.execucoes ? `${fmt(I.execucoes)} execuções automáticas (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
      dor:"Não veio alerta porque não houve nada ou porque quebrou?"},
   ];
 }
@@ -1792,9 +1990,6 @@ function renderRelatorio(){
   const I = (V30.dash_indicadores || [])[0] || {}, R = (V30.dash_resumo || [])[0] || {};
   $$("[data-ind]").forEach(el => { const v = I[el.dataset.ind]; if (v != null) el.textContent = fmt(v, el.dataset.ind === "custo_ia_total_usd" ? 4 : el.dataset.ind.startsWith("pct") ? 1 : 0); });
   $$("#c3 [data-key]").forEach(el => { const v = R[el.dataset.key]; if (v != null) el.textContent = fmt(v); });
-  const top = V90.dash_top || [];
-  const itens = top.slice(0, 18).map(t => `<span class="item"><span class="t ${t.critico ? "crit" : ""}">${esc(t.tema)}</span><b>${esc(t.identificacao)}</b>relevância ${fmt(t.relevancia)}</span>`).join("");
-  $("#faixaProps").innerHTML = itens + itens;      // duplicado para o laço contínuo
   $("#mailBody").innerHTML = (V30.dash_top || []).slice(0, 3).map(t => `<div style="padding:10px 0;border-bottom:1px solid #e4dfd2">
     <div class="tag">${esc(t.tema)} · relevância ${fmt(t.relevancia)}</div><h5>${esc(t.identificacao)}</h5><div class="pt">${esc(t.resumo_executivo || t.ementa)}</div></div>`).join("");
   window.CENA_DADOS = {total: +((V90.dash_resumo || [])[0] || {}).proposicoes || 1200,
@@ -1810,7 +2005,7 @@ function porPeriodo(p){
 
 /* ───────── Dashboard: indicadores de negócio ───────── */
 function renderDashExtra(V){
-  desenharIndicadores($("#indDash"), indicadoresDe(V, DATA));
+  manchetes(V);
 
   // leitura automática do período: frases geradas a partir dos dados
   const temas = [...(V.dash_temas || [])].sort((a, b) => b.qtd - a.qtd);
@@ -1819,7 +2014,7 @@ function renderDashExtra(V){
   const urg = V.dash_urgentes || [], coes = [...(V.dash_coesao || [])].sort((a, b) => b.coesao - a.coesao);
   const desp = [...(V.dash_despesas || [])].sort((a, b) => b.total - a.total)[0] || {};
   const rotulo = PERIODO === 90 ? "nos últimos 3 meses" : "nos últimos 30 dias";
-  $("#leitura").innerHTML = `<h3>Leitura do período</h3><ul>
+  $("#leitura").innerHTML = `<h3>Em quatro frases</h3><ul>
     <li><b>${fmt(totCrit)}</b> de ${fmt(tot)} proposições (${fmt(tot ? 100 * totCrit / tot : 0, 0)}%) caíram em temas críticos ${rotulo}. O mais movimentado foi <b>${esc(topCrit.tema || "—")}</b>.</li>
     <li><b>${fmt(urg.length)}</b> proposições críticas tramitam em urgência ou prioridade. Elas vêm primeiro na leitura.</li>
     <li>Partido mais coeso nas votações nominais: <b>${esc((coes[0] || {}).partido || "—")}</b> (${fmt((coes[0] || {}).coesao, 1)}%). Menos coeso: <b>${esc((coes[coes.length - 1] || {}).partido || "—")}</b> (${fmt((coes[coes.length - 1] || {}).coesao, 1)}%).</li>
@@ -1845,7 +2040,7 @@ function renderDashExtra(V){
   // urgentes
   $("#urgentes").innerHTML = urg.length ? [...urg].sort((a, b) => b.relevancia - a.relevancia).slice(0, 8).map(u =>
     `<a href="${url(u.link)}" target="_blank" rel="noopener"><span class="id">${esc(u.identificacao)}</span>
-     <span><b style="font-size:13.5px">${esc(u.tema)}</b><br><span class="s">${esc(u.situacao || "situação não informada")}</span></span>
+     <span><b style="font-size:13.5px">${esc(u.tema)}</b><br><span class="s">${esc(u.situacao || "situação ainda não publicada pela Câmara")}</span></span>
      <span class="r">${esc((u.regime || "").split(" (")[0])}</span></a>`).join("")
     : `<p style="color:var(--text-2)">Nenhuma proposição crítica em urgência no período.</p>`;
 
@@ -1875,9 +2070,43 @@ function renderDashExtra(V){
 
   // saúde
   const I = (V.dash_indicadores || [])[0] || {};
-  $("#saude").innerHTML = [[fmt(I.execucoes), "execuções"], [fmt(I.pct_sucesso, 1) + "%", "com sucesso"],
+  $("#saude").innerHTML = [[fmt(I.execucoes), "execuções automáticas"], [+I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", "com sucesso"],
     [I.duracao_media_s ? fmt(I.duracao_media_s / 60, 1) + " min" : "—", "duração média"], [fmt(I.horas_desde_ultima_carga, 1) + " h", "desde a última carga"]]
     .map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("");
+}
+function manchetes(V){
+  const set = (id, h, p) => { $("#m" + id).innerHTML = h; if (p != null && $("#p" + id)) $("#p" + id).innerHTML = p; };
+  const rotulo = PERIODO === 90 ? "Nos últimos 3 meses" : "Nos últimos 30 dias";
+  const temas = V.dash_temas || [], crit = temas.filter(t => t.critico);
+  const totCrit = crit.reduce((s, t) => s + +t.qtd, 0), topCrit = [...crit].sort((a, b) => b.qtd - a.qtd)[0] || {};
+  const urg = V.dash_urgentes || [], I = (V.dash_indicadores || [])[0] || {};
+  set(0, `${rotulo}, <b>${fmt(totCrit)} proposições</b> tocaram temas críticos. <b>${fmt(urg.length)}</b> delas podem ser votadas a qualquer momento.`);
+  // semanas completas (a primeira e a corrente são parciais)
+  const nomesCrit = new Set((DATA.dash_temas || []).filter(t => t.critico).map(t => t.tema)), sem = {};
+  (V.dash_tema_semana || []).forEach(r => { if (nomesCrit.has(r.tema)) sem[r.semana] = (sem[r.semana] || 0) + +r.qtd; });
+  const ks = Object.keys(sem).sort().slice(1, -1), ult = ks[ks.length - 1], ant = ks.slice(0, -1);
+  const media = ant.length ? ant.reduce((s, k) => s + sem[k], 0) / ant.length : 0, v = media && ult ? Math.round(100 * (sem[ult] / media - 1)) : null;
+  set(1, ult ? `A última semana completa trouxe <b>${fmt(sem[ult])} proposições críticas</b>${v == null ? "." : `, ${v >= 0 ? `<b>${v}% acima</b>` : `<b>${-v}% abaixo</b>`} da média das semanas anteriores.`}`
+             : `<b>${fmt(totCrit)} proposições críticas</b> no período.`,
+      `O tema crítico mais movimentado foi <b>${esc(topCrit.tema || "—")}</b>, com ${fmt(topCrit.qtd || 0)} proposições.`);
+  const pronta = (V.dash_funil || []).find(f => +f.ordem === 3) || {};
+  set(2, `<b>${fmt(urg.length)} em urgência</b> e <b>${fmt(pronta.criticas || 0)} prontas para votar</b>: é por elas que a leitura começa.`,
+      "Abaixo, a fila em ordem de relevância, com o resumo que vai para o cliente.");
+  const org = V.dash_origem || [], totO = org.reduce((s, o) => s + +o.qtd, 0);
+  const pctDep = totO ? Math.round(100 * (+(org.find(o => o.origem === "Deputados") || {}).qtd || 0) / totO) : 0;
+  set(3, `<b>${pctDep}%</b> das proposições nascem de deputados. Estes são os nomes que movem os temas críticos.`,
+      "O resto vem de comissões, do Executivo e de outros órgãos.");
+  const coes = V.dash_coesao || [], vt = coes.reduce((s, c) => s + +c.votos, 0);
+  const cm = vt ? coes.reduce((s, c) => s + c.coesao * c.votos, 0) / vt : 0;
+  set(4, cm >= 80 ? `Coesão média de <b>${fmt(cm, 1)}%</b>: a orientação da liderança antecipa a maior parte dos votos.`
+                  : `Coesão média de <b>${fmt(cm, 1)}%</b>: os partidos votam divididos, e cada voto precisa ser acompanhado.`,
+      "Partido que vota em bloco é previsível; partido dividido pede conversa individual.");
+  const desp = V.dash_despesas || [], totD = desp.reduce((s, d) => s + +d.total, 0), maior = [...desp].sort((a, b) => b.total - a.total)[0] || {};
+  set(5, `A cota parlamentar somou <b>${brl(totD)}</b> no período. O maior gasto é com <b>${esc((maior.tipo_despesa || "—").toLowerCase())}</b>.`,
+      "Valores líquidos: passagens canceladas entram como estorno e já estão descontadas.");
+  set(6, (+I.execucoes ? `<b>${fmt(I.pct_sucesso, 1)}%</b> das execuções automáticas terminaram bem` : `A primeira execução automática roda às 06h`)
+        + `, e <b>${fmt(100 - I.pct_desempate_llm, 1)}%</b> dos temas saíram direto dos embeddings.`,
+      `O LLM só entra para desempatar (${fmt(I.pct_desempate_llm, 1)}% dos casos), e ${fmt(I.margem_baixa)} classificações com margem baixa vão para revisão humana. Testes manuais não entram na conta da saúde.`);
 }
 function animarExtras(){
   $$(".panel.active #chartSemanas .barra").forEach(b => b.style.height = b.dataset.h + "%");
@@ -1886,7 +2115,15 @@ function animarExtras(){
 
 /* ───────── Início ───────── */
 $("#btnRefresh").onclick = async () => { await carregar(); render(); renderRelatorio(); animarBarras(); };
-$("#btnPdf").onclick = () => { abrir("dashboard"); animarBarras(); setTimeout(() => print(), 400); };
+$("#btnPdf").onclick = () => {
+  const raiz = document.documentElement, antes = raiz.dataset.tema;
+  raiz.dataset.tema = "claro"; addEventListener("afterprint", () => raiz.dataset.tema = antes, {once: true});
+  abrir("dashboard"); animarBarras(); setTimeout(() => print(), 400);
+};
+$("#temaBtn").onclick = () => {
+  const raiz = document.documentElement, novo = raiz.dataset.tema === "escuro" ? "claro" : "escuro";
+  raiz.dataset.tema = novo; try { localStorage.setItem("tema", novo); } catch (e) {}
+};
 $$("#periodoCtrl .chip").forEach(c => c.onclick = () => {
   PERIODO = +c.dataset.p; $$("#periodoCtrl .chip").forEach(x => x.classList.toggle("on", x === c)); render(); animarBarras(); });
 (async () => {
