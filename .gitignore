@@ -1,0 +1,14 @@
+# Segredos — NUNCA versionar
+.env
+*.env
+!.env.example
+
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Dados brutos (recriáveis a partir da API) e saídas de execução
+data/raw/
+execucoes/
