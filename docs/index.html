@@ -1975,7 +1975,7 @@ function indicadoresDe(V, todos){
     {rot:"Classificação da IA", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% desempatadas pelo LLM · ${fmt(I.margem_baixa)} com margem baixa na fila de revisão humana`,
      dor:"Posso confiar na classificação? E onde um humano deve olhar?"},
     {rot:"Saúde da automação", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "de sucesso" : "aguardando 06h",
-     d: +I.execucoes ? `${fmt(I.execucoes)} execuções automáticas (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
+     d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
      dor:"Não veio alerta porque não houve nada ou porque quebrou?"},
   ];
 }
@@ -2070,7 +2070,7 @@ function renderDashExtra(V){
 
   // saúde
   const I = (V.dash_indicadores || [])[0] || {};
-  $("#saude").innerHTML = [[fmt(I.execucoes), "execuções automáticas"], [+I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", "com sucesso"],
+  $("#saude").innerHTML = [[fmt(I.execucoes), +I.execucoes === 1 ? "execução automática" : "execuções automáticas"], [+I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", "com sucesso"],
     [I.duracao_media_s ? fmt(I.duracao_media_s / 60, 1) + " min" : "—", "duração média"], [fmt(I.horas_desde_ultima_carga, 1) + " h", "desde a última carga"]]
     .map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("");
 }
