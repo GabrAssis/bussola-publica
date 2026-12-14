@@ -219,7 +219,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 |---|---|
 | **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~90% das proposições eram requerimentos e indicações, sem efeito regulatório. O filtro corta ruído e custo de IA |
 | **Votações só do Plenário** | É onde se decide. Das 322 votações em 30 dias, só ~11% são nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
-| **JSON bruto salvo antes do transform** | Se o transform quebra, reprocessamos com `pipeline.py --pular-extracao` sem chamar a API de novo |
+| **Bruto salvo antes do tratamento, etapa por etapa** | Cada etapa da extração grava o JSON exatamente como veio assim que termina, em arquivo (`data/raw/<data>/`, que vira artefato do Actions mesmo se a execução falhar) e na tabela **`raw_api`** do Supabase (camada bruta permanente). Se der erro no meio, nada do que já foi baixado se perde: `pipeline.py --retomar` continua de onde parou e `--pular-extracao` refaz o tratamento sem chamar a API |
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
 | **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro (combinação verificada como única na API). As duplicatas foram apagadas e os 30 dias recarregados |
 | **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria. Documento com valor ≤ 0 continua rejeitado |
@@ -276,6 +276,7 @@ cp .env.example .env                                   # preencha DATABASE_URL e
 | `python pipeline.py --dias 7 --amostra 10` | Primeira execução: 7 dias de dados e IA em só 10 proposições (mede o custo) |
 | `python pipeline.py --dias 30` | Carga completa de 30 dias |
 | `python pipeline.py --pular-extracao` | Reprocessa o último JSON bruto sem chamar a API |
+| `python pipeline.py --retomar` | A extração caiu no meio? Reaproveita as etapas já salvas no dia e só busca o que falta |
 | `python pipeline.py --reclassificar` | Reclassifica o tema de todas as proposições contra a taxonomia atual |
 | `jupyter notebook notebooks/` | Roda etapa por etapa, lendo as explicações |
 

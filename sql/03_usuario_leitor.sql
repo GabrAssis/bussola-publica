@@ -20,7 +20,7 @@ begin
   -- RLS está ligado em todas as tabelas (bloqueia a API pública do Supabase).
   -- Para o leitor, liberamos SOMENTE leitura via policy específica.
   foreach t in array array['partidos','deputados','temas','proposicoes','proposicao_embeddings',
-    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos']
+    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos','raw_api']
   loop
     execute format('drop policy if exists leitor_select on %I', t);
     execute format('create policy leitor_select on %I for select to leitor using (true)', t);

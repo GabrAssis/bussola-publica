@@ -88,7 +88,7 @@ comment on column despesas.mes is 'Mês de competência (1–12).';
 comment on column despesas.tipo_despesa is 'Categoria (passagens, combustível, divulgação...).';
 comment on column despesas.data_documento is 'Data do documento fiscal.';
 comment on column despesas.valor_documento is 'Valor do documento fiscal (deve ser > 0).';
-comment on column despesas.valor_liquido is 'Valor efetivamente reembolsado, NORMALIZADO para positivo (CHECK >= 0).';
+comment on column despesas.valor_liquido is 'Valor efetivamente reembolsado, com sinal econômico: positivo para despesa, negativo para estorno (CHECK conforme tipo_lancamento).';
 comment on column despesas.valor_liquido_api is 'Valor líquido como veio da API (sinal invertido: despesa = negativo). Mantido para auditoria.';
 comment on column despesas.valor_glosa is 'Valor glosado (não reembolsado).';
 comment on column despesas.nome_fornecedor is 'Fornecedor do produto/serviço.';
@@ -139,3 +139,15 @@ comment on view dash_deputados is 'Dashboard público · 10 deputados com mais p
 comment on view dash_despesas is 'Dashboard público · gasto da cota por tipo de despesa.';
 comment on view dash_execucoes is 'Dashboard público · últimas 15 execuções do pipeline.';
 comment on view dash_custos is 'Dashboard público · custo acumulado da IA por etapa.';
+
+comment on table raw_api is 'BRUTO · Camada bruta (landing zone): o JSON exatamente como veio da API da Câmara, gravado antes de qualquer tratamento. Permite reprocessar e auditar sem chamar a API de novo.';
+comment on column raw_api.data_carga is 'Dia da carga (fim da janela). Junto com etapa, forma a chave.';
+comment on column raw_api.etapa is 'Etapa da extração: partidos, deputados, proposicoes, proposicoes_detalhe, proposicoes_autores, votacoes, votos, despesas, _janela, _falhas.';
+comment on column raw_api.id_execucao is 'FK para pipeline_execucoes: qual execução gravou.';
+comment on column raw_api.janela_inicio is 'Início da janela de datas consultada na API.';
+comment on column raw_api.janela_fim is 'Fim da janela de datas consultada na API.';
+comment on column raw_api.registros is 'Quantidade de registros no JSON.';
+comment on column raw_api.conteudo is 'Resposta da API, sem tratamento (páginas já juntadas).';
+comment on column raw_api.gravado_em is 'Quando o bruto foi gravado.';
+
+comment on column despesas.tipo_lancamento is 'despesa (soma) ou estorno (subtrai: ex. passagem cancelada). O valor_liquido já vem com o sinal.';

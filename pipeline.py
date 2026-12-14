@@ -4,6 +4,7 @@
     python pipeline.py --dias 3        # execução diária incremental
     python pipeline.py --amostra 10    # IA só para 10 proposições (medir custo)
     python pipeline.py --pular-extracao  # reprocessa o último JSON bruto sem chamar a API
+    python pipeline.py --retomar         # extração caiu no meio? reaproveita o que já foi salvo hoje
     python pipeline.py --reclassificar   # reclassifica o tema de todas as proposições (reusa os embeddings)
     python pipeline.py --se-nao-rodou-hoje  # usado pelo cron de segurança: não roda se o n8n já rodou hoje
 
@@ -57,9 +58,12 @@ def main() -> int:
     ap.add_argument("--dias", type=int)
     ap.add_argument("--amostra", type=int)
     ap.add_argument("--pular-extracao", action="store_true")
+    ap.add_argument("--retomar", action="store_true")
     ap.add_argument("--reclassificar", action="store_true")
     ap.add_argument("--se-nao-rodou-hoje", action="store_true")
     a = ap.parse_args()
+    if a.retomar:
+        os.environ["RETOMAR"] = "1"
     if a.reclassificar:
         os.environ["RECLASSIFICAR"] = "1"
     if a.dias:

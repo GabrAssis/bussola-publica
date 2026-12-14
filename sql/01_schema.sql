@@ -117,7 +117,7 @@ create table if not exists despesas (
     tipo_despesa      text not null,
     data_documento    date,
     valor_documento   numeric(12,2) not null,
-    valor_liquido     numeric(12,2) not null check (valor_liquido >= 0),  -- normalizado: sempre positivo
+    valor_liquido     numeric(12,2) not null,  -- com sinal econômico: despesa positiva, estorno negativo
     valor_glosa       numeric(12,2),
     valor_liquido_api numeric(12,2),        -- valor como veio da API (sinal invertido: despesa = negativo)
     nome_fornecedor   text,
@@ -160,12 +160,26 @@ create table if not exists ia_custos (
     registrado_em timestamptz not null default now()
 );
 
+-- Camada bruta (landing zone): o JSON exatamente como veio da API, gravado ANTES de qualquer tratamento.
+-- Uma linha por etapa da extração por dia de carga; reexecutar no mesmo dia substitui (não acumula cópias).
+create table if not exists raw_api (
+    data_carga    date not null,
+    etapa         text not null,           -- partidos, deputados, proposicoes, votos, despesas...
+    id_execucao   bigint references pipeline_execucoes (id),
+    janela_inicio date,
+    janela_fim    date,
+    registros     integer not null,
+    conteudo      jsonb not null,
+    gravado_em    timestamptz not null default now(),
+    primary key (data_carga, etapa)
+);
+
 -- Supabase expõe o schema public via API REST: RLS ligado e sem policy = nada sai pela chave anon.
 do $$
 declare t text;
 begin
   foreach t in array array['partidos','deputados','temas','proposicoes','proposicao_embeddings',
-    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos']
+    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos','raw_api']
   loop
     execute format('alter table %I enable row level security', t);
   end loop;
@@ -173,3 +187,9 @@ end $$;
 
 -- migrações idempotentes (bancos criados antes da coluna existir)
 alter table proposicoes add column if not exists tema_metodo text;
+-- despesas: estornos (passagens canceladas) entram com valor negativo
+alter table despesas add column if not exists tipo_lancamento text not null default 'despesa';
+alter table despesas drop constraint if exists despesas_valor_liquido_check;
+alter table despesas drop constraint if exists despesas_sinal_check;
+alter table despesas add constraint despesas_sinal_check
+    check ((tipo_lancamento = 'despesa' and valor_liquido >= 0) or (tipo_lancamento = 'estorno' and valor_liquido <= 0));

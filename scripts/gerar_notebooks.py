@@ -74,6 +74,7 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-4o-mini")
 AMOSTRA = int(os.getenv("AMOSTRA")) if os.getenv("AMOSTRA") else None
 RECLASSIFICAR = os.getenv("RECLASSIFICAR") == "1"   # refaz o tema de todas as proposições (sem novo custo de embedding)
+RETOMAR = os.getenv("RETOMAR") == "1"               # extração: reaproveita as etapas já salvas hoje e busca só o que falta
 
 # Id da execução do pipeline (preenchido pelo pipeline.py; vazio quando rodamos o notebook na mão)
 EXEC_ID = int(os.getenv("EXEC_ID")) if os.getenv("EXEC_ID") else None
@@ -266,8 +267,13 @@ def get_paginado(path, params=None, itens=100):
     return registros
 '''),
 ("md", '''
-## 3. Salvar o bruto e paralelizar com educação
-- `salvar` grava o JSON exatamente como veio (só junta as páginas).
+## 3. Salvar o bruto ANTES de qualquer tratamento, e paralelizar com educação
+- `salvar` grava o JSON **exatamente como veio** (só junta as páginas) assim que **cada etapa** termina, em dois lugares:
+  1. **arquivo** `data/raw/<data>/<etapa>.json` (o notebook 03 lê daqui; no Actions vira artefato, mesmo se a execução falhar);
+  2. **tabela `raw_api`** no Supabase (camada bruta permanente: o artefato do Actions some em 14 dias, o banco não).
+- Se a extração cair no meio, **nada do que já foi baixado se perde**. `python pipeline.py --retomar` reaproveita as etapas
+  já salvas no dia e só chama a API para o que falta. `--pular-extracao` refaz o tratamento sem chamar a API.
+- `etapa(nome, buscar)` aplica essa regra: com `RETOMAR` e o arquivo já existente, lê do disco; senão, busca e salva.
 - `em_paralelo` faz até **6 chamadas simultâneas** (detalhe de 500 proposições em segundos, não minutos) sem sobrecarregar a API pública.
   Se **uma** chamada falhar, registramos e seguimos: uma proposição com problema não derruba a ingestão inteira.
 '''),
@@ -275,13 +281,52 @@ def get_paginado(path, params=None, itens=100):
 PASTA = RAW_DIR / FIM.isoformat()      # ex.: data/raw/2026-12-14
 
 
+from sqlalchemy import text
+
+try:
+    ENG = engine()
+except RuntimeError:
+    ENG = None                         # sem banco configurado: o bruto fica só em arquivo
+
+
 def salvar(nome, dados):
+    # 1) arquivo primeiro: é o que o notebook 03 lê e não depende de rede
     PASTA.mkdir(parents=True, exist_ok=True)
     (PASTA / f"{nome}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"Salvo {nome}.json ({len(dados)} registros)")
+    # 2) camada bruta permanente no banco. Se o banco falhar, o arquivo já está salvo e a extração segue
+    if ENG is None:
+        return
+    try:
+        with ENG.begin() as con:
+            con.execute(text("""insert into raw_api (data_carga, etapa, id_execucao, janela_inicio, janela_fim, registros, conteudo)
+                                values (:d, :e, :x, :i, :f, :n, cast(:c as jsonb))
+                                on conflict (data_carga, etapa) do update set id_execucao = excluded.id_execucao,
+                                  janela_inicio = excluded.janela_inicio, janela_fim = excluded.janela_fim,
+                                  registros = excluded.registros, conteudo = excluded.conteudo, gravado_em = now()"""),
+                        {"d": FIM, "e": nome, "x": EXEC_ID, "i": INICIO, "f": FIM, "n": len(dados),
+                         "c": json.dumps(dados, ensure_ascii=False)})
+    except Exception as exc:                                   # noqa: BLE001
+        log.warning(f"raw_api: não gravou {nome} no banco ({type(exc).__name__}); o arquivo local está salvo")
 
 
-FALHAS = {}          # por etapa: quantas chamadas falharam mesmo depois das novas tentativas
+def ler_salvo(nome):
+    arq = PASTA / f"{nome}.json"
+    return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else None
+
+
+# Falhas por etapa. Ao retomar, começa com as falhas registradas na tentativa anterior
+FALHAS = (ler_salvo("_falhas") or {}) if RETOMAR else {}
+
+
+def etapa(nome, buscar):
+    """Retomada: se a etapa já foi salva hoje (e RETOMAR está ligado), reaproveita; senão busca na API e salva."""
+    if RETOMAR and (salvo := ler_salvo(nome)) is not None:
+        log.info(f"Retomada: {nome}.json reaproveitado ({len(salvo)} registros), sem chamar a API")
+        return salvo
+    dados = buscar()
+    salvar(nome, dados)
+    return dados
 
 
 def em_paralelo(func, itens, descricao, workers=6):
@@ -307,45 +352,43 @@ salvar("_janela", {"inicio": INICIO.isoformat(), "fim": FIM.isoformat(), "dias":
 Deputados da **legislatura inteira** (inclui licenciados e suplentes que assumiram), para que todo voto e toda despesa tenham a quem se ligar.
 '''),
 ("code", '''
-partidos = get_paginado("/partidos")
-salvar("partidos", partidos)
-
-deputados = get_paginado("/deputados", {"idLegislatura": ID_LEGISLATURA})
-salvar("deputados", deputados)
+partidos = etapa("partidos", lambda: get_paginado("/partidos"))
+deputados = etapa("deputados", lambda: get_paginado("/deputados", {"idLegislatura": ID_LEGISLATURA}))
 '''),
 ("md", '''
 ## 5. Fato proposições (+ detalhe + autores)
 Filtramos os 5 tipos normativos na própria API (`siglaTipo=PL,PLP,...`) — menos dado trafegado, menos custo de IA depois.
 '''),
 ("code", '''
-proposicoes = get_paginado("/proposicoes", {
+proposicoes = etapa("proposicoes", lambda: get_paginado("/proposicoes", {
     "siglaTipo": ",".join(TIPOS_PROPOSICAO),
     "dataApresentacaoInicio": INICIO.isoformat(),
     "dataApresentacaoFim": FIM.isoformat(),
     "ordem": "ASC", "ordenarPor": "id",
-})
-salvar("proposicoes", proposicoes)
+}))
 
 ids = sorted({p["id"] for p in proposicoes})
-detalhes = em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}")["dados"], ids, "detalhe das proposições")
-salvar("proposicoes_detalhe", list(detalhes.values()))
-
-autores = em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}/autores")["dados"], ids, "autores")
-salvar("proposicoes_autores", {str(k): v for k, v in autores.items()})
+etapa("proposicoes_detalhe", lambda: list(
+    em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}")["dados"], ids, "detalhe das proposições").values()))
+etapa("proposicoes_autores", lambda: {str(k): v for k, v in
+    em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}/autores")["dados"], ids, "autores").items()})
 '''),
 ("md", '''
 ## 6. Fato votações do Plenário (+ votos nominais)
 '''),
 ("code", '''
-votacoes = get_paginado("/votacoes", {"dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat(),
-                                      "idOrgao": ID_ORGAO_PLENARIO})
-salvar("votacoes", votacoes)
+votacoes = etapa("votacoes", lambda: get_paginado("/votacoes", {
+    "dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat(), "idOrgao": ID_ORGAO_PLENARIO}))
 
-votos = em_paralelo(lambda i: get_json(f"{API_BASE}/votacoes/{i}/votos")["dados"],
-                    [v["id"] for v in votacoes], "votos")
-votos = {k: v for k, v in votos.items() if v}        # só votações nominais têm lista de votos
+
+def buscar_votos():
+    votos = em_paralelo(lambda i: get_json(f"{API_BASE}/votacoes/{i}/votos")["dados"],
+                        [v["id"] for v in votacoes], "votos")
+    return {k: v for k, v in votos.items() if v}       # só votações nominais têm lista de votos
+
+
+votos = etapa("votos", buscar_votos)
 print(f"{len(votos)} de {len(votacoes)} votações são nominais")
-salvar("votos", votos)
 '''),
 ("md", '''
 ## 7. Fato despesas (cota parlamentar)
@@ -361,12 +404,15 @@ def meses_entre(inicio, fim):
     return meses
 
 
-em_exercicio = get_paginado("/deputados")                              # só quem está no mandato hoje
-tarefas = [(d["id"], ano, mes) for d in em_exercicio for ano, mes in meses_entre(INICIO, FIM)]
-despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}),
-                       tarefas, "despesas")
-linhas = [{**registro, "idDeputado": tarefa[0]} for tarefa, regs in despesas.items() for registro in regs]
-salvar("despesas", linhas)
+def buscar_despesas():
+    em_exercicio = get_paginado("/deputados")                          # só quem está no mandato hoje
+    tarefas = [(d["id"], ano, mes) for d in em_exercicio for ano, mes in meses_entre(INICIO, FIM)]
+    despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}),
+                           tarefas, "despesas")
+    return [{**registro, "idDeputado": tarefa[0]} for tarefa, regs in despesas.items() for registro in regs]
+
+
+etapa("despesas", buscar_despesas)
 '''),
 ("md", '''
 ## Falhas da API: registradas e com limite
@@ -594,13 +640,17 @@ votos["tipo_voto"].value_counts()
 ## 7. Fato `despesas` — a validação monetária (e uma armadilha real)
 Ao aplicar a regra "valores monetários positivos" com `despesas[despesas["valor_liquido"] < 0]`, **98% das linhas** caíram.
 Investigando (comparando com meses de 2025), descobrimos que a API publica `valorLiquido` com **sinal invertido**
-(`valorLiquido = -valorDocumento`): é uma convenção de "saída de caixa", não dado inválido. Decisões:
-- **`valor_documento <= 0` → rejeitado** (documento fiscal sem valor é inconsistente).
-- **`valor_liquido` = valor absoluto** (sempre positivo, com `CHECK` no banco); o valor original fica em `valor_liquido_api` para auditoria.
-- **Liquido maior que o documento → rejeitado** (não dá para reembolsar mais do que a nota).
-- A API não tem um campo "id da despesa" → criamos um **hash MD5 da chave natural**: deputado + código do documento + parcela
-  (verificado: essa combinação é única nos dados da API). Valores ficam **fora** da chave, e cada parte é normalizada para texto
-  de inteiro antes do hash, para que o mesmo documento gere sempre o mesmo id, em qualquer carga.
+(`valorLiquido = -valorDocumento`): é uma convenção de "saída de caixa", não dado inválido.
+Na carga de 90 dias apareceu o outro lado: **passagens canceladas** voltam como um segundo lançamento com `valorDocumento`
+**negativo** (o estorno). Descartar o estorno inflava o gasto com passagens que não foram usadas. Decisões:
+- **Sinal econômico = sinal do `valorDocumento`**: despesa soma, estorno subtrai. `valor_liquido` = |valorLiquido| com esse sinal,
+  e `tipo_lancamento` diz qual é (`despesa` ou `estorno`). O valor original fica em `valor_liquido_api` para auditoria.
+- **`valor_documento = 0` → rejeitado** (lançamento sem valor). **Líquido maior que o documento → rejeitado** (em módulo).
+- **Chave natural** (a API não tem id de despesa): deputado + documento + parcela (+ `|estorno`). Quando `codDocumento = 0`
+  (telefonia funcional, sem nota), o documento é o `numDocumento`. Cada parte vira texto de inteiro **só se for um inteiro**:
+  o `codDocumento` às vezes é um GUID, e um GUID como `12E45` seria lido como número em notação científica.
+- Poucos lançamentos legítimos dividem a mesma chave (passagem + taxa no mesmo bilhete; uma conta rateada entre dois tipos).
+  Nesses grupos, numeramos em ordem estável (mês, tipo, fornecedor, valor em centavos). Fora deles, o id não muda.
   *Achado da auditoria:* a primeira versão montava a chave com o valor e convertia colunas cujo tipo muda de um lote
   para outro (`1` em uma carga, `1.0` em outra). O mesmo documento ganhava ids diferentes e 1.074 despesas foram gravadas duas vezes.
 '''),
@@ -616,26 +666,37 @@ despesas["tipo_despesa"] = despesas["tipo_despesa"].str.strip().str.rstrip(".")
 despesas = obrigatorios("despesas", despesas, ["id_deputado", "tipo_despesa", "valor_documento", "valor_liquido"])
 negativos = (despesas["valor_liquido"] < 0).mean()
 print(f"valor_liquido negativo em {negativos:.0%} das linhas → convenção de sinal da API, não erro")
-despesas = rejeitar("despesas", "valor_documento <= 0", despesas["valor_documento"] <= 0, despesas)
-despesas["valor_liquido_api"] = despesas["valor_liquido"]
-despesas["valor_liquido"] = despesas["valor_liquido"].abs()
+despesas = rejeitar("despesas", "valor_documento = 0", despesas["valor_documento"] == 0, despesas)
 despesas = rejeitar("despesas", "valor_liquido maior que o documento",
-                    despesas["valor_liquido"] > despesas["valor_documento"] + 0.01, despesas)
+                    despesas["valor_liquido"].abs() > despesas["valor_documento"].abs() + 0.01, despesas)
+despesas["tipo_lancamento"] = np.where(despesas["valor_documento"] < 0, "estorno", "despesa")
+despesas["valor_liquido_api"] = despesas["valor_liquido"]
+despesas["valor_liquido"] = np.sign(despesas["valor_documento"]) * despesas["valor_liquido"].abs()
+print("estornos (passagens canceladas etc.):", int((despesas["tipo_lancamento"] == "estorno").sum()))
 despesas = datas_validas("despesas", despesas, "data_documento")
 
 def como_inteiro(serie):
-    """Normaliza para texto de inteiro ("1", nunca "1.0"), seja qual for o tipo que a coluna tiver neste lote."""
-    numero = pd.to_numeric(serie, errors="coerce").astype("Int64").astype("string")
-    return numero.fillna(serie.astype("string").str.strip()).fillna("")
+    """Texto de inteiro ("1", nunca "1.0") SÓ quando o valor é um inteiro; GUIDs e textos ficam como estão."""
+    t = serie.astype("string").str.strip()
+    inteiro = t.str.fullmatch(r"-?\\d+(\\.0+)?").fillna(False)
+    return t.where(~inteiro, t.str.replace(r"\\.0+$", "", regex=True)).fillna("")
 
 
-chave = (como_inteiro(despesas["id_deputado"]) + "|" + como_inteiro(despesas["codDocumento"])
-         + "|" + como_inteiro(despesas["parcela"]))
+cod = como_inteiro(despesas["codDocumento"])
+documento = cod.where(cod != "0", "num:" + como_inteiro(despesas["numDocumento"]))
+chave = (como_inteiro(despesas["id_deputado"]) + "|" + documento + "|" + como_inteiro(despesas["parcela"])
+         + np.where(despesas["tipo_lancamento"] == "estorno", "|estorno", ""))
+# lançamentos legítimos com a mesma chave: numera em ordem estável (o 1º mantém a chave sem sufixo)
+centavos = (despesas["valor_documento"].abs() * 100).round().astype("int64").astype(str).str.zfill(12)
+ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) + "|" + despesas["tipo_despesa"]
+         + "|" + despesas["nome_fornecedor"].fillna("") + "|" + centavos)
+posicao = ordem.groupby(chave).rank(method="first").astype(int)
+chave = chave.where(posicao == 1, chave + "|" + posicao.astype(str))
 despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
 despesas = deduplicar("despesas", despesas, ["id_despesa"])
 despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
 despesas["data_documento"] = despesas["data_documento"].dt.date
-despesas = despesas[["id_despesa", "id_deputado", "ano", "mes", "tipo_despesa", "data_documento", "valor_documento",
+despesas = despesas[["id_despesa", "id_deputado", "ano", "mes", "tipo_despesa", "tipo_lancamento", "data_documento", "valor_documento",
                      "valor_liquido", "valor_liquido_api", "valor_glosa", "nome_fornecedor", "cnpj_cpf_fornecedor", "url_documento"]]
 print(f"{len(despesas)} despesas | total líquido R$ {despesas['valor_liquido'].sum():,.2f}")
 despesas.groupby("tipo_despesa")["valor_liquido"].sum().sort_values(ascending=False).head(8)
@@ -695,6 +756,22 @@ CARGA = {}
 for nome, df in [("partidos", partidos), ("deputados", deputados), ("proposicoes", proposicoes),
                  ("proposicao_autores", autores), ("votacoes", votacoes), ("votos", votos), ("despesas", despesas)]:
     CARGA[nome] = upsert(nome, df)
+
+# Despesas: a API devolve o mês INTEIRO de cada deputado. Então, para cada (deputado, ano, mês) recebido,
+# o que está no banco e não veio mais da API (lançamento corrigido ou removido na origem) sai.
+if len(despesas):
+    part = despesas[["id_deputado", "ano", "mes"]].drop_duplicates()
+    with eng.begin() as con:
+        removidas = con.execute(text("""
+            delete from despesas d
+            using (select unnest(cast(:dep as int[])) as dep, unnest(cast(:ano as int[])) as ano,
+                          unnest(cast(:mes as int[])) as mes) p
+            where d.id_deputado = p.dep and d.ano = p.ano and d.mes = p.mes
+              and not (d.id_despesa = any(cast(:ids as text[])))"""),
+            {"dep": [int(x) for x in part["id_deputado"]], "ano": [int(x) for x in part["ano"]],
+             "mes": [int(x) for x in part["mes"]], "ids": list(despesas["id_despesa"])}).rowcount
+    CARGA["despesas_substituidas"] = removidas
+    print(f"despesas: {removidas} lançamentos antigos substituídos nos meses recarregados")
 CARGA
 '''),
 ("md", '''
