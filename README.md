@@ -122,7 +122,14 @@ Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
 Mais indicadores (partidos nas votações, deputados mais ativos, cota parlamentar por tipo) estão em [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb).
 
-<!-- PRINTS: banco no Supabase, execução do n8n, e-mail recebido -->
+### Automação rodando (n8n, 14/12/2026)
+
+Execução manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar.
+
+| Pipeline diário 06h + alerta crítico | Radar semanal (segunda 08h) |
+|---|---|
+| ![Workflow diário executado no n8n](docs/img/n8n-workflow.png) | ![Workflow semanal executado no n8n](docs/img/n8n-radar-semanal.png) |
+| ![E-mail de alerta recebido](docs/img/email-alerta.png) | ![E-mail do radar semanal recebido](docs/img/email-radar.png) |
 
 ## 4. Modelo de dados
 

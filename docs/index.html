@@ -576,6 +576,13 @@ Ementa: {ementa}</pre>
           <tr><td><b>GitHub Actions</b><br><small class="mono">.github/workflows/pipeline.yml</small></td><td>Disparo do n8n + cron 06:30 (segurança)</td><td>Instala dependências, roda <code>pipeline.py</code> e guarda como artefato o JSON bruto e os notebooks executados (14 dias).</td></tr>
         </table>
         <p>Credenciais do n8n: Postgres com o usuário <code>leitor</code> (o n8n só consulta), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
+        <p><b>Evidência:</b> execução manual dos dois workflows em 14/12/2026. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta; o semanal enviou o radar.</p>
+        <div class="shots">
+          <div class="shot"><img src="img/n8n-workflow.png" alt="Workflow diário executado no n8n" loading="lazy"></div>
+          <div class="shot"><img src="img/n8n-radar-semanal.png" alt="Workflow semanal executado no n8n" loading="lazy"></div>
+          <div class="shot"><img src="img/email-alerta.png" alt="E-mail de alerta recebido" loading="lazy"></div>
+          <div class="shot"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"></div>
+        </div>
       </section>
 
       <section id="d-seg">
