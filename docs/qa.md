@@ -24,7 +24,7 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 
 ## 3. Qualidade da IA
 
-Um modelo mais forte que os do pipeline (`gpt-4.1`) confere 180 temas e 40 resumos. Em 15/12/2026: tema aceitável em 98% da amostra, 39 de 40 resumos fiéis e, nos temas críticos, precisão de 89% e cobertura de 77% (81% e 83% se o juiz não recebe as regras do projeto). Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
+Um modelo mais forte que os do pipeline (`gpt-4.1`) confere 180 temas e 40 resumos. Em 15/12/2026: tema aceitável em 98% da amostra, 38 de 40 resumos fiéis e, nos temas críticos, precisão de 94% e cobertura de 74% (82% e 94% se o juiz não recebe as regras do projeto). Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
 
 ## 4. Auditorias
 
@@ -45,6 +45,11 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | A linha Status, escrita pelo LLM, dava próximos passos errados ("acompanhar para sanção" num projeto recém-apresentado) | Linha montada por regra fixa, com teste, e recalculada em toda carga |
 | O usuário público podia gravar objetos grandes, por funções que o Supabase libera para todos | O que ele criar é apagado a cada minuto |
 | O e-mail de falha dizia só "erro" | A 1ª linha do erro vai no e-mail, com teste |
+| O cartão Velocidade mostrava 1,2 h com 5 proposições, de cargas em horário de verificação | Conta só a carga da manhã e aparece a partir de 30 proposições |
+| Alguns resumos trocavam o sentido da ementa (quem recebe o crédito, "regulamenta" por "altera") | Instrução nova no prompt e na checagem, regra fixa para condição da ementa que some, segunda tentativa com o motivo da recusa e todos os resumos refeitos |
+| "Recém-apresentada" em projeto de até 3 meses | A linha Status traz a data em que a proposição chegou à Câmara |
+| 37 de 660 proposições com situação desatualizada: a Câmara muda o texto sem registrar tramitação | A carga diária confere todas as dos últimos 30 dias; às segundas, as dos últimos 90 |
+| Projetos sobre exercício de profissão e risco ocupacional não passavam pelo modelo mais forte | Entraram no sinal de matéria crítica, com teste |
 | Lista de votos ou de autores vazia passava como carga completa | O placar na descrição da votação diz quantos votos esperar; faltando, conta como falha |
 
 ## 5. Incidentes

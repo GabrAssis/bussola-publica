@@ -473,8 +473,9 @@ if len({d["id"] for d in deputados}) < 513 or not partidos:          # a API às
 ("md", '''
 ## 5. Fato proposições (+ detalhe + autores)
 Filtramos os 5 tipos normativos na própria API (`siglaTipo=PL,PLP,...`) — menos dado trafegado, menos custo de IA depois.
-São duas buscas: as **apresentadas** na janela e as que **tramitaram** na janela, entre as apresentadas nos últimos 90 dias.
-Sem a segunda, a situação de uma proposição ficaria parada no dia em que ela entrou.
+São três buscas: as **apresentadas** na janela, as que **tramitaram** na janela (entre as apresentadas nos últimos 90 dias) e **todas as dos
+últimos 30 dias** (às segundas, dos últimos 90). Sem a segunda, a situação ficaria parada no dia em que a proposição entrou; a terceira existe
+porque a Câmara às vezes muda o texto da situação sem registrar tramitação nova.
 '''),
 ("code", '''
 def buscar_proposicoes():
@@ -485,8 +486,11 @@ def buscar_proposicoes():
     tramitaram = get_paginado("/proposicoes", {**comum, "dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat()})
     desde, ate = (FIM - timedelta(days=89)).isoformat(), FIM.isoformat()
     tramitaram = [p for p in tramitaram if desde <= (p.get("dataApresentacao") or "")[:10] <= ate]
-    unicas = {p["id"]: p for p in tramitaram + apresentadas}
-    print(f"{len(apresentadas)} apresentadas na janela + {len(unicas) - len({p['id'] for p in apresentadas})} mais antigas que tramitaram")
+    conferir = FIM - timedelta(days=89 if FIM.weekday() == 0 else 29)       # a situação pode mudar sem tramitação nova na API
+    recentes = [] if INICIO <= conferir else get_paginado("/proposicoes", {
+        **comum, "dataApresentacaoInicio": conferir.isoformat(), "dataApresentacaoFim": FIM.isoformat()})
+    unicas = {p["id"]: p for p in recentes + tramitaram + apresentadas}
+    print(f"{len(apresentadas)} apresentadas na janela + {len(unicas) - len({p['id'] for p in apresentadas})} mais antigas, para conferir a situação")
     return list(unicas.values())
 
 
@@ -808,7 +812,7 @@ COLUNAS_DETALHE = [c for c in detalhe.columns if c != "id_proposicao"] + ["situa
 SEM_DETALHE = set(proposicoes["id_proposicao"]) - set(detalhe["id_proposicao"])
 print(len(SEM_DETALHE), "proposições sem detalhe nesta extração (detalhe preservado no banco)")
 
-proposicoes["data_apresentacao"] = pd.to_datetime(proposicoes["data_apresentacao"], errors="coerce")
+proposicoes["data_apresentacao"] = pd.to_datetime(proposicoes["data_apresentacao"], errors="coerce", format="ISO8601")
 proposicoes["ementa"] = proposicoes["ementa"].astype("string").str.strip().str.replace(r"\\s+", " ", regex=True)
 proposicoes["regime"] = proposicoes["regime"].replace({".": None})
 proposicoes["situacao_api"] = proposicoes["situacao"]      # `situacao` é ajustada na seção 9 para o que já saiu da Câmara
@@ -856,8 +860,8 @@ votacoes = normalizar(ler("votacoes"), ["id", "data", "dataHoraRegistro", "sigla
 votacoes["id_proposicao_objeto"] = id_da_uri(votacoes["uriProposicaoObjeto"])
 votacoes["id_proposicao_votada"] = pd.to_numeric(votacoes["id_votacao"].astype("string").str.extract(r"^(\\d+)-")[0],
                                                  errors="coerce").astype("Int64")       # prefixo do id = proposição votada
-votacoes["data"] = pd.to_datetime(votacoes["data"], errors="coerce")
-votacoes["data_hora_registro"] = pd.to_datetime(votacoes["data_hora_registro"], errors="coerce")
+votacoes["data"] = pd.to_datetime(votacoes["data"], errors="coerce", format="ISO8601")
+votacoes["data_hora_registro"] = pd.to_datetime(votacoes["data_hora_registro"], errors="coerce", format="ISO8601")
 votacoes["aprovacao"] = pd.to_numeric(votacoes["aprovacao"], errors="coerce").astype("Int64")
 votacoes = votacoes[["id_votacao", "data", "data_hora_registro", "sigla_orgao", "descricao", "aprovacao",
                      "proposicao_objeto", "id_proposicao_objeto", "id_proposicao_votada"]]
@@ -871,7 +875,7 @@ votos = pd.DataFrame(
       "sigla_partido": (v.get("deputado_") or {}).get("siglaPartido"), "data_registro": v.get("dataRegistroVoto")}
      for id_vot, lista in ler("votos").items() for v in lista],
     columns=["id_votacao", "id_deputado", "tipo_voto", "sigla_partido", "data_registro"])
-votos["data_registro"] = pd.to_datetime(votos["data_registro"], errors="coerce")
+votos["data_registro"] = pd.to_datetime(votos["data_registro"], errors="coerce", format="ISO8601")
 votos = votos[votos["id_votacao"].isin(set(votacoes["id_votacao"]))]
 votos = rejeitar("votos", "deputado fora da dimensão", ~votos["id_deputado"].isin(DEPUTADOS_VALIDOS), votos)
 votos = obrigatorios("votos", votos, ["tipo_voto"])
@@ -908,7 +912,7 @@ despesas = normalizar(ler("despesas"), ["idDeputado", "tipoDespesa", "dataDocume
     "idDeputado": "id_deputado", "tipoDespesa": "tipo_despesa", "dataDocumento": "data_documento",
     "valorDocumento": "valor_documento", "valorLiquido": "valor_liquido", "valorGlosa": "valor_glosa",
     "nomeFornecedor": "nome_fornecedor", "cnpjCpfFornecedor": "cnpj_cpf_fornecedor", "urlDocumento": "url_documento"})
-despesas["data_documento"] = pd.to_datetime(despesas["data_documento"], errors="coerce")
+despesas["data_documento"] = pd.to_datetime(despesas["data_documento"], errors="coerce", format="ISO8601")
 despesas["tipo_despesa"] = despesas["tipo_despesa"].astype("string").str.strip().str.rstrip(".")
 # quantos lançamentos cada deputado × mês trouxe da API, ANTES das validações (usado na substituição do mês, seção 9)
 RECEBIDAS_POR_MES = despesas.groupby(["id_deputado", "ano", "mes"]).size()
@@ -1465,6 +1469,8 @@ Critérios:
 
 
 SINAL_CRITICO = re.compile(r"cr[ée]dito (extraordin[áa]rio|suplementar|especial)\\b|regulament\\w+ (d?o exerc[íi]cio )?(d?as? )?profiss"
+                           r"|exerc[íi]cio d[aeo]s? (profiss|advocacia)|inscri[çc][ãa]o [^.;]{0,40}(Ordem dos Advogados|conselhos? (regiona|federa|profissiona))"
+                           r"|riscos? (ocupaciona|psicossocia)"
                            r"|\\bpiso (salarial|nacional|do plant)|telecomunica|regime fiscal|gest[ãa]o fiscal|responsabilidade fiscal|Complementar n\\S*\\s*(101|200),", re.I)
 
 
@@ -1725,7 +1731,8 @@ estáveis e `max_tokens` para limitar custo.
 
 **Duas travas antes de publicar:** (1) formato: exatamente as 2 linhas do LLM com os rótulos, nesta ordem; (2) **fidelidade**: um segundo
 chamado (temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão,
-efeito específico) ou público afetado sem relação com o assunto. Inferir quem é afetado a partir do assunto é o papel da 2ª linha. Barrado não é gravado:
+efeito específico) ou público afetado sem relação com o assunto. Duas regras fixas completam: contagem que a ementa não traz e condição da ementa
+que sumiu (`limite_perdido`). Recusado, o resumo é escrito mais uma vez, com o motivo da recusa. Inferir quem é afetado a partir do assunto é o papel da 2ª linha. Barrado não é gravado:
 views e e-mails mostram a ementa, e a proposição volta na próxima execução. Só resumo com `resumo_verificado` aparece.
 '''),
 ("code", '''
@@ -1742,7 +1749,10 @@ benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do 
 de uma regra."
 Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
 ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
-Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo.
+Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo, nas duas linhas.
+Diga certo quem recebe o benefício: crédito ou isenção na COMPRA de algo é de quem compra, não de quem vende.
+"Incluir na isenção" é passar a isentar. Lei que REGULAMENTA um artigo da Constituição não altera a Constituição.
+Termo técnico fica como está na ementa quando trocá-lo muda o sentido (ex.: "intervalo de tolerância" não é prazo).
 Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
 Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
@@ -1756,7 +1766,9 @@ Palavras-chave da Câmara: {keywords}"""
 PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
 nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
-ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si; a ementa fala de criança ADOTADA e o resumo fala de crianças); se afirmar a direção de um efeito
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si; a ementa fala de criança ADOTADA e o resumo fala de crianças); se trocar quem recebe o benefício (ex.: a ementa dá crédito a quem COMPRA de
+coletores e o resumo dá o crédito aos coletores); se disser que altera a Constituição quando a ementa a REGULAMENTA; se trocar um termo técnico
+por outro de sentido diferente (ex.: "intervalo de tolerância" da meta por "prazo"); se afirmar a direção de um efeito
 que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir incentivos", sem dizer de quê, e o resumo diz que os
 incentivos acabam; a ementa "dispõe sobre a acessibilidade de aplicativos" e o resumo diz que "obriga os aplicativos"); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
@@ -1781,11 +1793,10 @@ def fonte_de(r):
             f"Ementa: {r.ementa}\\nPalavras-chave da Câmara: {so_texto(r.keywords, 'não informadas')}")
 
 
-RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 5"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
-SO_O_STATUS_MUDOU = f"{CHAT_MODEL_FORTE} · prompt 4"      # do 4 para o 5 só a linha Status mudou: basta trocá-la, sem refazer o resumo
+RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 6"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
 
 
-def linha_status(tipo, situacao, regime, orgao):
+def linha_status(tipo, situacao, regime, orgao, apresentada=None):
     """Linha "Status" por regra fixa. O LLM inventava o próximo passo ("acompanhar para sanção" num projeto que ainda nem foi distribuído)."""
     situacao, regime, orgao = so_texto(situacao), so_texto(regime), so_texto(orgao)
     s = " ".join(situacao.split())
@@ -1808,7 +1819,9 @@ def linha_status(tipo, situacao, regime, orgao):
     elif b.startswith("ag. análise"):
         frase = "em análise de constitucionalidade na presidência da Câmara, antes da distribuição às comissões."
     elif re.match(r"aguardando (despacho|autoriza|chancela)", b) and not regime:
-        frase = "recém-apresentada; aguarda o despacho que define quais comissões vão analisá-la. Ainda não há votação marcada."
+        # a data no lugar de "recém-apresentada": a fila do despacho chega a passar de 2 meses
+        chegou = f"chegou à Câmara em {apresentada:%d/%m/%Y} e aguarda" if pd.notna(apresentada) else "aguarda"
+        frase = f"{chegou} o despacho que define quais comissões vão analisá-la. Ainda não há votação marcada."
     elif b.startswith("aguardando encaminhamento"):
         frase = "já despachada; aguarda o envio à primeira comissão."
     elif b.startswith("aguardando designação de relator"):
@@ -1852,6 +1865,16 @@ def contagem_sem_fonte(fonte, resumo):
     return None
 
 
+LIMITES = ("adotad", "proprietári", "desempregad", "gestante", "reincident", "aposentad", "terceirizad")
+
+
+def limite_perdido(ementa, resumo):
+    """Condição que a ementa impõe e a linha "O que muda" deixou de fora ("criança ADOTADA" virando "crianças"). Regra fixa: o prompt e
+    a checagem citam esses casos e mesmo assim dois passaram. Devolve o radical que falta, ou None."""
+    primeira = resumo.split("\\n")[0].casefold()
+    return next((x for x in LIMITES if x in (ementa or "").casefold() and x not in primeira), None)
+
+
 def verificar(fonte, resumo):
     """Devolve (fiel, veredito). Quem confere é outro modelo, e não o que escreveu. O custo entra em ia_custos como 'verificacao_resumo'."""
     if achado := contagem_sem_fonte(fonte, resumo):
@@ -1885,17 +1908,18 @@ print(f"checagem dos resumos já publicados: {len(pendentes)} conferidos, {repro
 
 # A linha Status é recalculada em toda carga: acompanha o órgão e qualquer mudança da regra, sem chamar o LLM
 no_ar = pd.read_sql(text("""
-    select id_proposicao, sigla_tipo, situacao, regime, orgao_atual, resumo_executivo, resumo_modelo from proposicoes
+    select id_proposicao, sigla_tipo, situacao, regime, orgao_atual, data_apresentacao, ementa, resumo_executivo from proposicoes
     where resumo_executivo is not null
       and resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)"""), eng)
 trocados = 0
 with eng.begin() as con:
     for r in no_ar.itertuples():
-        novo = com_status(r.resumo_executivo, linha_status(r.sigla_tipo, r.situacao, r.regime, r.orgao_atual))
-        modelo = RESUMO_VERSAO if r.resumo_modelo == SO_O_STATUS_MUDOU else r.resumo_modelo
-        if novo != r.resumo_executivo or modelo != r.resumo_modelo:
-            con.execute(text("update proposicoes set resumo_executivo = :r, resumo_modelo = :m where id_proposicao = :i"),
-                        {"r": novo, "m": modelo, "i": int(r.id_proposicao)})
+        if limite_perdido(r.ementa, r.resumo_executivo):                 # publicado antes da regra: sai do ar e é refeito logo abaixo
+            con.execute(text("update proposicoes set resumo_executivo = null, resumo_hash = null, resumo_verificado = false where id_proposicao = :i"), {"i": int(r.id_proposicao)})
+            continue
+        novo = com_status(r.resumo_executivo, linha_status(r.sigla_tipo, r.situacao, r.regime, r.orgao_atual, r.data_apresentacao))
+        if novo != r.resumo_executivo:
+            con.execute(text("update proposicoes set resumo_executivo = :r where id_proposicao = :i"), {"r": novo, "i": int(r.id_proposicao)})
             trocados += 1
 print(f"linha Status: {len(no_ar)} resumos conferidos, {trocados} atualizados pela regra")
 '''),
@@ -1905,7 +1929,7 @@ alvo = pd.read_sql(text("""
         select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
         from proposicoes
         where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)
-    select p.id_proposicao, p.identificacao, p.sigla_tipo, p.orgao_atual, t.nome as tema, p.situacao, p.regime, p.ementa, p.keywords
+    select p.id_proposicao, p.identificacao, p.sigla_tipo, p.orgao_atual, p.data_apresentacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.keywords
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
              md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
@@ -1921,7 +1945,7 @@ ROTULOS = ("O que muda:", "Quem é afetado:")          # a linha Status não é 
 def efeito_em_aberto(ementa):
     """Ementa que manda excluir ou incluir benefício fiscal sem dizer DE QUÊ: pode ser acabar com ele ou protegê-lo de um corte.
     Só a instrução no prompt não bastou (o modelo escolhia um lado), então esses casos têm uma regra fixa."""
-    m = re.search(r"para (?:excluir|incluir|retirar|suprimir)\\b([^.;]*(?:incentivo|benefício|isenç|subsídio)[^.;]*)", ementa or "", re.I)
+    m = re.search(r"para (?:excluir|incluir|retirar|suprimir)\\b(?!\\s+n[ao]s?\\b)([^.;]*(?:incentivo|benefício|isenç|subsídio)[^.;]*)", ementa or "", re.I)
     return bool(m) and bool(re.search(r"fisca|tribut|impost|ICMS|IPI|IBS|CBS", m[1])) and not re.search(r"\\bd[aeo]s?\\s+(?:reduç|limite|incidência|base|rol|lista|regra|meta|corte|vedaç|cálculo)", m[1], re.I)
 
 
@@ -1937,12 +1961,11 @@ def formato_ok(resumo):
 
 invalidos = infieis = 0
 tokens_in = tokens_out = 0
-for r in alvo.itertuples():
-    mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, ementa=r.ementa,
-                                     keywords=so_texto(r.keywords, "não informadas"))
-    aberto = efeito_em_aberto(r.ementa)
-    if aberto:
-        mensagem += AVISO_ABERTO
+
+
+def escrever(r, mensagem):
+    """Uma tentativa: (resumo, motivo da recusa ou None, se a recusa foi por fidelidade)."""
+    global tokens_in, tokens_out
     resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0.2, max_tokens=220,
                                            messages=[{"role": "system", "content": PROMPT_SISTEMA},
                                                      {"role": "user", "content": mensagem}])
@@ -1951,19 +1974,31 @@ for r in alvo.itertuples():
     tokens_in += resp.usage.prompt_tokens
     tokens_out += resp.usage.completion_tokens
     resumo = "\\n".join(l.strip() for l in (resp.choices[0].message.content or "").strip().splitlines() if l.strip())
-    if not formato_ok(resumo) or (aberto and "ementa não diz" not in resumo):                 # fora do formato: não publica, fica para a próxima execução
-        invalidos += 1
-        continue
+    if not formato_ok(resumo) or (efeito_em_aberto(r.ementa) and "ementa não diz" not in resumo):
+        return resumo, "fora do formato pedido", False
+    if falta := limite_perdido(r.ementa, resumo):
+        return resumo, f'a linha "O que muda" deixou de fora uma condição da ementa: "{falta}..." precisa aparecer nela, com o sentido da ementa', True
     fiel, veredito = verificar(fonte_de(r), resumo)
-    if not fiel:                                # afirmou algo que a fonte não diz: não publica (vai a ementa)
-        infieis += 1
-        log.info(f"{r.identificacao}: resumo barrado na checagem de fidelidade ({veredito[:120]})")
+    return resumo, None if fiel else veredito, not fiel
+
+
+for r in alvo.itertuples():
+    mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, ementa=r.ementa,
+                                     keywords=so_texto(r.keywords, "não informadas"))
+    if efeito_em_aberto(r.ementa):
+        mensagem += AVISO_ABERTO
+    resumo, recusa, por_fidelidade = escrever(r, mensagem)
+    if recusa:                                  # segunda e última tentativa, dizendo ao modelo o que a checagem recusou
+        resumo, recusa, por_fidelidade = escrever(r, f"{mensagem}\\n\\nUma versão anterior foi recusada na checagem. Motivo: {recusa[:300]}\\nEscreva de novo, corrigindo isso.")
+    if recusa:                                  # não publica: aparece a ementa, e a proposição volta na próxima execução
+        invalidos, infieis = invalidos + (not por_fidelidade), infieis + por_fidelidade
+        log.info(f"{r.identificacao}: resumo barrado ({recusa[:120]})")
         continue
     with eng.begin() as con:                    # grava um a um: se cair no meio, o que já foi publicado fica
         con.execute(text("""update proposicoes set resumo_executivo = :r, resumo_verificado = true,
                               resumo_modelo = :m, resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
-                    {"r": com_status(resumo, linha_status(r.sigla_tipo, r.situacao, r.regime, r.orgao_atual)), "m": RESUMO_VERSAO, "i": int(r.id_proposicao)})
+                    {"r": com_status(resumo, linha_status(r.sigla_tipo, r.situacao, r.regime, r.orgao_atual, r.data_apresentacao)), "m": RESUMO_VERSAO, "i": int(r.id_proposicao)})
 print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato · "
       f"{infieis} barrados na checagem de fidelidade (não publicados)")
 if EXEC_ID:

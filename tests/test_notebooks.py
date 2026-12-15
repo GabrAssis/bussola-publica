@@ -113,6 +113,7 @@ class Notebooks(unittest.TestCase):
         self.assertFalse(f("Altera a Lei nº 87, para excluir da incidência do ICMS a energia elétrica"))
         self.assertFalse(f("Altera a Lei nº 12.587, para incluir como diretriz o incentivo à gratuidade tarifária"))            # 4ª rodada
         self.assertFalse(f("Altera o Código Penal, para excluir do texto legal a causa de isenção de pena para furtos"))
+        self.assertFalse(f("Altera a Lei nº 11.196, para incluir na isenção do imposto de renda o ganho na venda de imóveis"))     # 6ª rodada
 
     def test_votacao_nominal_sem_todos_os_votos_e_falha(self):                                                       # 4ª rodada
         nb = "02_extracao.ipynb"
@@ -138,9 +139,12 @@ class Notebooks(unittest.TestCase):
         fonte = next("".join(c["source"]) for c in nb["cells"] if "SINAL_CRITICO = " in "".join(c["source"]))
         exec("import re\n" + fonte[fonte.index("SINAL_CRITICO = "):fonte.index("def disputa_critica")], sinal)
         for ementa in ("Institui o Piso Nacional do Plantão Médico", "Altera a Lei Geral de Telecomunicações",
-                       "Altera a Lei Complementar nº 200, de 30 de agosto de 2023", "Altera a Lei Complementar nº?200, de 2023"):
+                       "Altera a Lei Complementar nº 200, de 30 de agosto de 2023", "Altera a Lei Complementar nº?200, de 2023",
+                       "Dispõe sobre o exercício da profissão de podólogo", "Assegura o exercício da advocacia em todo o país",      # 6ª rodada
+                       "Extingue a inscrição suplementar na Ordem dos Advogados do Brasil", "Gestão preventiva dos riscos ocupacionais"):
             self.assertTrue(sinal["SINAL_CRITICO"].search(ementa), ementa)
-        self.assertIsNone(sinal["SINAL_CRITICO"].search("Institui o Dia Nacional do Médico"))
+        for ementa in ("Institui o Dia Nacional do Médico", "Inscrição de imóvel no cadastro rural", "No exercício da função pública"):
+            self.assertIsNone(sinal["SINAL_CRITICO"].search(ementa), ementa)
 
     def test_contagem_que_a_ementa_nao_traz_reprova_o_resumo(self):                                                  # MPV 1392/2026
         extenso = {"dois": 2, "duas": 2, "três": 3}
@@ -149,11 +153,20 @@ class Notebooks(unittest.TestCase):
         self.assertIsNone(f("Altera 3 leis", "Altera três leis"))
         self.assertIsNone(f("Concede duas folgas", "Passa a haver dois dias de folga"))
 
+    def test_condicao_da_ementa_que_some_reprova_o_resumo(self):                                                      # 6ª rodada
+        f = funcao("04_camada_ia.ipynb", "limite_perdido", LIMITES=("adotad", "proprietári"))
+        ementa = "Prorroga a licença quando o adolescente adotado for pessoa com deficiência"
+        self.assertEqual(f(ementa, "O que muda: licença maior para mães de adolescentes.\nQuem é afetado: mães de adotados."), "adotad")
+        self.assertIsNone(f(ementa, "O que muda: licença maior se o adolescente adotado tiver deficiência.\nQuem é afetado: mães."))
+        self.assertIsNone(f("Altera a CLT", "O que muda: altera a CLT.\nQuem é afetado: empresas."))
+
     def test_linha_status_e_regra_fixa(self):                                                                        # 5ª rodada
-        f = funcao("04_camada_ia.ipynb", "linha_status", so_texto=funcao("04_camada_ia.ipynb", "so_texto"))
+        f = funcao("04_camada_ia.ipynb", "linha_status", pd=pd, so_texto=funcao("04_camada_ia.ipynb", "so_texto"))
         despacho = "Aguardando Despacho do Presidente da Câmara dos Deputados (Chancela)"
         inicial = f("PLP", despacho, None, "MESA")                                              # o LLM dizia "acompanhar para sanção"
-        self.assertIn("recém-apresentada", inicial)
+        self.assertIn("Status: aguarda o despacho", inicial)
+        self.assertIn("chegou à Câmara em 28/09/2026 e aguarda", f("PLP", despacho, None, "MESA", pd.Timestamp("2026-09-28 16:53")))   # 6ª rodada
+        self.assertNotIn("NaT", f("PLP", despacho, None, "MESA", pd.NaT))
         self.assertNotIn("sanção", inicial)
         self.assertIn("Só produz efeito se for aprovada pela Câmara e pelo Senado", f("PDL", despacho, None, "MESA"))
         self.assertIn("não informa o resultado", f("PEC", "Tramitação Finalizada", None, "MESA"))      # o LLM dava como aprovada

@@ -134,6 +134,10 @@ def intervalo(conta, col, rodadas=20000):
     rng = np.random.default_rng(42)
     sorteio = {e: rng.beta(g[col].sum() + 0.5, len(g) - g[col].sum() + 0.5, rodadas) for e, g in cls.groupby("estrato")}
     baixo, alto = np.percentile(conta(sorteio), [2.5, 97.5])
+    # estrato com 100% de acerto: a priori puxa o sorteio para baixo e o intervalo poderia nem conter a estimativa
+    # (é o ajuste usual de Jeffreys nas pontas)
+    ponto = conta(cls.groupby("estrato")[col].mean().to_dict())
+    baixo, alto = min(baixo, ponto), max(alto, ponto)
     return f"{100 * baixo:.0f}% a {100 * alto:.0f}%"
 
 
@@ -159,7 +163,7 @@ md = [f"# Avaliação da camada de IA\n",
       f"## Classificação de tema ({len(cls)} proposições)\n",
       f"- **Estimativa para a base inteira** ({len(props)} proposições classificadas, ponderada pelo tamanho real de cada faixa): "
       f"concordância **{pct(ponderada['igual'])}** (IC 95%: {intervalo(media_base, 'igual')}) · "
-      f"tema aceitável **{pct(ponderada['aceitavel'])}** (IC 95%: {intervalo(media_base, 'aceitavel')}). "
+      f"tema aceitável **{f"{100 * ponderada['aceitavel']:.1f}".replace('.', ',')}%** (IC 95%: {intervalo(media_base, 'aceitavel')}). "
       f"A amostra tem o mesmo número por faixa (quase empates são {pct(part_empate)} da base e um terço da amostra); "
       "a estimativa corrige esse desenho.\n",
       f"- Taxa simples na amostra: concordância {pct(cls['igual'].mean())} (IC 95%: {ic(cls['igual'])}) · "

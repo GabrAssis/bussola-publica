@@ -3,7 +3,7 @@
     python pipeline.py                 # carga padrão (DIAS do .env, padrão 30)
     python pipeline.py --dias 3        # execução diária incremental
     python pipeline.py --amostra 10    # IA só para 10 proposições (medir custo)
-    python pipeline.py --pular-extracao  # reprocessa o último JSON bruto sem chamar a API
+    python pipeline.py --pular-extracao  # reprocessa o último JSON bruto sem chamar a API (recusa bruto mais velho que o banco; --forcar passa)
     python pipeline.py --retomar         # extração caiu no meio? reaproveita o que já foi salvo hoje
     python pipeline.py --reclassificar   # reclassifica o tema de todas as proposições (reusa os embeddings)
     python pipeline.py --se-nao-rodou-hoje  # usado pelo cron de segurança: não roda se o n8n já rodou hoje
@@ -116,12 +116,18 @@ AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))
 COMPLETA = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, -1) = 0"     # nenhuma chamada da API falhou; sem o registro (cargas antigas) não conta como completa
 
 
+def bruto_velho(salvo_em, ultima_carga) -> bool:
+    """O JSON bruto foi salvo antes de a última carga com sucesso começar? (segundos desde 1970; None = banco vazio)"""
+    return ultima_carga is not None and salvo_em < float(ultima_carga)
+
+
 def main() -> int:
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
     ap.add_argument("--dias", type=int)
     ap.add_argument("--amostra", type=int)
     ap.add_argument("--pular-extracao", action="store_true")
+    ap.add_argument("--forcar", action="store_true")
     ap.add_argument("--retomar", action="store_true")
     ap.add_argument("--reclassificar", action="store_true")
     ap.add_argument("--se-nao-rodou-hoje", action="store_true")
@@ -144,11 +150,19 @@ def main() -> int:
         pastas = [p for p in (ROOT / "data" / "raw").glob("*_*") if (p / "_janela.json").exists()]
         if not pastas:
             ap.error("--pular-extracao: não há JSON bruto em data/raw")
-        janela = json.loads((max(pastas, key=lambda p: p.stat().st_mtime) / "_janela.json").read_text())
+        bruto = max(pastas, key=lambda p: p.stat().st_mtime) / "_janela.json"
+        janela = json.loads(bruto.read_text())
         os.environ["DATA_FIM"], os.environ["DIAS"] = janela["fim"], str(janela["dias"])
         print(f"--pular-extracao: janela do bruto {janela['inicio']} a {janela['fim']}")
 
     eng = engine()
+    if a.pular_extracao and not a.forcar:
+        # bruto mais velho que a última carga traria de volta situações antigas e apagaria despesas mais novas
+        with eng.connect() as con:
+            ultima = con.execute(text("select extract(epoch from max(iniciado_em)) from pipeline_execucoes where status = 'sucesso'")).scalar() \
+                if con.execute(text("select to_regclass('pipeline_execucoes')")).scalar() else None
+        if bruto_velho(max(f.stat().st_mtime for f in bruto.parent.glob("*.json")), ultima):
+            ap.error("--pular-extracao: o JSON bruto é mais velho que a última carga do banco; extraia de novo ou use --forcar")
     aplicar_schema(eng)
     with eng.begin() as con:
         # execução que morreu sem finalizar (máquina desligada, job cancelado) não pode ficar "rodando" para sempre:

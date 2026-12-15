@@ -15,6 +15,10 @@ begin
   alter role leitor set idle_in_transaction_session_timeout = '30s';   -- transação esquecida aberta não segura conexão
   alter role leitor set idle_session_timeout = '10min';                -- sessão parada é encerrada
   alter role leitor connection limit 3;
+  -- tabela temporária ocupa disco e vinha liberada para todos (PUBLIC); nada do projeto usa
+  if has_database_privilege('leitor', current_database(), 'temp') then
+    execute format('revoke temporary on database %I from public', current_database());
+  end if;
   -- A senha do leitor é publicada no README de propósito (acesso para avaliação). Ela é tratada como pública:
   -- qualquer usuário Postgres pode trocar a PRÓPRIA senha; por isso o pipeline.py regrava a senha publicada e estes
   -- limites a cada execução. Nada do projeto depende do leitor (o n8n usa a role n8n_bussola).

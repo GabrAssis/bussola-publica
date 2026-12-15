@@ -230,17 +230,19 @@ select
   j.periodo,
   -- velocidade (dor: "o alerta chega pelo jornal de segunda"): horas da apresentação na Câmara até a entrada no banco.
   -- População: proposições cuja 1ª carga (id_execucao_criacao) foi uma execução AUTOMÁTICA de janela curta (até 4 datas
-  -- civis). Testes manuais ficam fora: rodados logo depois da apresentação, dariam uma demora menor que a real. Cargas históricas e automáticas ampliadas por lacuna ficam fora: nelas a "demora" é a idade do dado.
+  -- civis) no horário normal, de manhã. Cargas em horário de verificação e testes manuais ficam fora: rodados logo depois da apresentação, dariam uma demora menor que a real. Cargas históricas e automáticas ampliadas por lacuna ficam fora: nelas a "demora" é a idade do dado.
   (select round(percentile_cont(0.5) within group (order by
           extract(epoch from p.criado_em - (p.data_apresentacao at time zone 'America/Sao_Paulo')) / 3600)::numeric, 1)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
       and e.janela_fim - e.janela_inicio <= 3 and (e.origem = 'agendado' or (e.origem = 'n8n' and e.disparo like 'n8n-%'))
+      and extract(hour from e.iniciado_em at time zone 'America/Sao_Paulo') between 5 and 11
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_mediana_h,
   (select count(*)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
       and e.janela_fim - e.janela_inicio <= 3 and (e.origem = 'agendado' or (e.origem = 'n8n' and e.disparo like 'n8n-%'))
+      and extract(hour from e.iniciado_em at time zone 'America/Sao_Paulo') between 5 and 11
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_amostra,
   -- escala (dor: "cada cliente novo exige mais horas de analista"): ESTIMATIVA com a premissa de 6 min de leitura
   -- por proposição; não é tempo medido

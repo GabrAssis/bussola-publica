@@ -1326,7 +1326,7 @@ footer{font-size:12.5px}
       <section id="d-etapas">
         <h2>Etapas do pipeline</h2>
         <h3>1 · Exploração da API <small class="mono">01_exploracao_api.ipynb</small></h3>
-        <p>"Curiosidade primeiro, código depois." Contamos o volume por tipo antes de codar: de 16/11 a 15/12/2026 foram 7.813 proposições, e <b>93% não são normas novas (pareceres, substitutivos, requerimentos, emendas)</b>. Decidimos os campos usados e ignorados e encontramos as armadilhas documentadas na seção de qualidade.</p>
+        <p>"Curiosidade primeiro, código depois." Contamos o volume por tipo antes de codar: de 16/11 até a manhã de 15/12/2026 foram 7.813 proposições, e <b>93% não são normas novas (pareceres, substitutivos, requerimentos, emendas)</b>. Decidimos os campos usados e ignorados e encontramos as armadilhas documentadas na seção de qualidade.</p>
         <h3>2 · Extração <small class="mono">02_extracao.ipynb</small></h3>
         <ul>
           <li><b>Paginação</b>: um <code>while</code> segue o link <code>rel="next"</code> até ele acabar (100 itens por página).</li>
@@ -1433,7 +1433,10 @@ benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do 
 de uma regra."
 Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
 ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
-Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo.
+Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo, nas duas linhas.
+Diga certo quem recebe o benefício: crédito ou isenção na COMPRA de algo é de quem compra, não de quem vende.
+"Incluir na isenção" é passar a isentar. Lei que REGULAMENTA um artigo da Constituição não altera a Constituição.
+Termo técnico fica como está na ementa quando trocá-lo muda o sentido (ex.: "intervalo de tolerância" não é prazo).
 Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
 Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
@@ -1444,11 +1447,11 @@ Ementa: {ementa}
 Palavras-chave da Câmara: {keywords}</pre>
         <p>A terceira linha, <b>Status</b>, não é do LLM: sai de uma regra fixa a partir do tipo, da situação, do regime e do órgão, e é recalculada em toda carga. Quando o LLM a escrevia, chegou a dizer "acompanhar para sanção" num projeto recém-apresentado.</p>
         <h3>Avaliação da qualidade</h3>
-        <p>Um LLM mais forte que os do pipeline (<code>gpt-4.1</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com o resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95%. Em 15/12/2026: <b>tema aceitável em 98%</b> da amostra (concordância exata de 83%: 97% na margem alta, 78% na média e 65% nos quase empates; o juiz oscila alguns pontos entre rodadas) e <b>39 de 40 resumos sorteados</b> sem afirmação fora da fonte, por um juiz mais rígido que a checagem do pipeline (IC 95%: 87% a 100%). Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 89% e a cobertura de 77% (IC 95%: 57% a 86%); sem as regras, 81% e 83%. Ou seja: cerca de 1 alerta em 9 é discutível, e quase 1 proposição crítica em 4 pode ficar de fora. Na rodada anterior do mesmo dia, 87% e 84%: a diferença cabe na margem de erro. É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
+        <p>Um LLM mais forte que os do pipeline (<code>gpt-4.1</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com o resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95%. Em 15/12/2026: <b>tema aceitável em 98%</b> da amostra (concordância exata de 83%: 98% na margem alta, 83% na média e 68% nos quase empates; o juiz oscila alguns pontos entre rodadas) e <b>38 de 40 resumos sorteados</b> sem afirmação fora da fonte, por um juiz mais rígido que a checagem do pipeline (IC 95%: 83% a 99%). Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 94% (IC 95%: 87% a 97%) e a cobertura de 74% (IC 95%: 56% a 84%); sem as regras, 82% e 94%. Ou seja: cerca de 1 alerta em 18 é discutível, e cerca de 1 proposição crítica em 4 pode ficar de fora. Nas duas rodadas anteriores do mesmo dia, a cobertura foi de 84% e 77%: a diferença cabe na margem de erro. É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
         <h3>Travas antes de publicar um resumo</h3>
-        <p>(1) <b>Formato:</b> exatamente as 2 linhas do LLM, com os rótulos, nesta ordem. (2) <b>Fidelidade:</b> outro modelo (<code>gpt-4o</code>, temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão, efeito específico) ou público afetado sem relação com o assunto. Barrado não é gravado: o painel e os e-mails mostram a ementa e a proposição volta na próxima execução. Os resumos publicados antes dessa trava passaram por ela uma vez.</p>
+        <p>(1) <b>Formato:</b> exatamente as 2 linhas do LLM, com os rótulos, nesta ordem. (2) <b>Fidelidade:</b> outro modelo (<code>gpt-4o</code>, temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão, efeito específico) ou público afetado sem relação com o assunto. Duas regras fixas completam: contagem que a ementa não traz e condição da ementa que sumiu ("criança adotada" virando "criança"). Recusado, o resumo é escrito mais uma vez, com o motivo. Barrado de novo, não é gravado: o painel e os e-mails mostram a ementa e a proposição volta na próxima execução. Os resumos publicados antes dessa trava passaram por ela uma vez.</p>
         <h3>Controle de custo</h3>
-        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, com a checagem de fidelidade dos resumos, o total registrado era <b>US$ 2,73</b> em 15/12/2026, a maior parte em reclassificações completas para melhorar os temas críticos (o valor atualizado aparece no dashboard; a avaliação por LLM juiz, entre US$ 0,15 e US$ 0,76 por rodada, é medida à parte). A execução diária costuma custar de frações de centavo a poucos centavos de dólar.</p>
+        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, com a checagem de fidelidade dos resumos, o total registrado era <b>US$ 3,21</b> em 15/12/2026, a maior parte em reclassificações completas e resumos refeitos para melhorar a qualidade (o valor atualizado aparece no dashboard; a avaliação por LLM juiz, entre US$ 0,15 e US$ 0,76 por rodada, é medida à parte). A execução diária costuma custar de frações de centavo a poucos centavos de dólar.</p>
       </section>
 
       <section id="d-auto">
@@ -1594,7 +1597,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
         <ul>
           <li>A IA lê a <b>ementa</b>, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.</li>
           <li>A classificação foi avaliada por um LLM juiz em 180 proposições (<code>docs/avaliacao_ia.md</code>), mas não por pessoas em amostra grande. As de margem baixa, já decididas pelo LLM, são o ponto de partida para uma conferência por amostragem.</li>
-          <li>A carga diária atualiza a situação das proposições que tramitaram nos 3 dias da janela, entre as apresentadas nos últimos 90 dias. Mais antigas que isso só mudam numa recarga maior.</li>
+          <li>A carga diária confere a situação de todas as proposições dos últimos 30 dias (às segundas, dos últimos 90) e das que tramitaram nos 3 dias da janela. Mais antigas que isso só mudam numa recarga maior.</li>
           <li>A proposição votada sai do prefixo do id da votação (<code>id_proposicao_votada</code>), sem chave estrangeira: a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.</li>
           <li>As despesas seguem o mês de competência da cota, e não a data do documento. Notas chegam até 90 dias depois: a carga diária refaz o mês anterior e, uma vez por semana, os três anteriores. Os meses recentes sempre crescem um pouco.</li>
         </ul>
@@ -1862,7 +1865,7 @@ function render(){
   tabela($("#tblExec"), [{t:"#", num:1, f:x => x.id}, {t:"Início", f:x => new Date(x.iniciado_em).toLocaleString("pt-BR")},
     {t:"Status", f:x => x.status === "sucesso" ? (+x.falhas_api ? `<span class="status ok" title="${fmt(x.falhas_api)} chamadas da API falharam; a próxima execução automática busca de novo">sucesso parcial</span>` : '<span class="status ok">sucesso</span>') : x.status === "erro" ? '<span class="status err">erro</span>' : x.status === "rodando" && Date.now() - new Date(x.iniciado_em) > 2 * 3600e3 ? '<span class="status err">interrompida</span>' : esc(x.status)},
     {t:"Duração", num:1, f:x => x.segundos ? x.segundos + " s" : "—"}, {t:"Proposições", num:1, f:x => x.proposicoes ?? "—"},
-    {t:"Origem", f:x => ({n8n:"n8n · 06h", agendado:"cron de segurança", manual:"teste manual"})[x.origem] || "—"}], V.dash_execucoes.slice(0, 8));
+    {t:"Origem", f:x => ({n8n:"n8n · agendado", agendado:"cron de segurança", manual:"teste manual"})[x.origem] || "—"}], V.dash_execucoes.slice(0, 8));
 
   // custos
   const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", confirmacao_tema:"Confirmação de tema crítico (LLM)", resumo_executivo:"Resumo executivo (LLM)", verificacao_resumo:"Checagem dos resumos (LLM)"};
@@ -2117,10 +2120,11 @@ function semanasCriticas(todos){
   let seg = new Date(desde.slice(0, 10) + "T00:00Z"); const hoje = mais(seg, 89), ks = [];
   while (seg.getUTCDay() !== 1) seg = mais(seg, 1);
   for (; mais(seg, 6) < hoje; seg = mais(seg, 7)) ks.push(dia(seg));
-  const ult = ks[ks.length - 1], ant = ks.slice(0, -1), qtd = soma[ult] || 0;
+  const ult = ks[ks.length - 1], ant = ks.slice(-5, -1), qtd = soma[ult] || 0;
   const media = ant.length ? ant.reduce((s, k) => s + (soma[k] || 0), 0) / ant.length : 0;
   return {ult, qtd, n: ant.length, varPct: media && ult ? Math.round(100 * (qtd / media - 1)) : null};
 }
+const AMOSTRA_MINIMA = 30;      // com menos que isso a mediana não representa a operação, e o cartão mostra "—"
 function indicadoresDe(V, todos){
   const I = (V.dash_indicadores || [])[0] || {};
   const S = semanasCriticas(todos);
@@ -2131,13 +2135,14 @@ function indicadoresDe(V, todos){
   const coesMed = votosC ? coes.reduce((s, c) => s + c.coesao * c.votos, 0) / votosC : 0;
   const maisCoeso = [...coes].sort((a, b) => b.coesao - a.coesao)[0] || {};
   return [
-    {rot:"Velocidade", v: I.latencia_mediana_h != null ? fmt(I.latencia_mediana_h, 1) : "—", u:"h", d:"mediana da apresentação na Câmara até a entrada no banco",
+    {rot:"Velocidade", v: +I.latencia_amostra >= AMOSTRA_MINIMA ? fmt(I.latencia_mediana_h, 1) : "—", u: +I.latencia_amostra >= AMOSTRA_MINIMA ? "h" : "em medição",
+     d: +I.latencia_amostra >= AMOSTRA_MINIMA ? "mediana da apresentação na Câmara até a entrada no banco" : `aparece com ${AMOSTRA_MINIMA} proposições trazidas pela carga das 6h (hoje: ${fmt(+I.latencia_amostra || 0)})`,
      dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.",
-     info: "i_velocidade", nota: +I.latencia_amostra
+     info: "i_velocidade", nota: +I.latencia_amostra >= AMOSTRA_MINIMA
        ? `Amostra: ${fmt(I.latencia_amostra)} proposições que entraram pela carga automática diária. Cargas históricas e testes manuais ficam fora. O número ganha peso a cada dia de operação.`
-       : "Ainda sem amostra: o indicador conta só proposições que entraram pela carga automática diária, e não testes manuais nem cargas históricas. Com a carga às 6h, a espera esperada é de cerca de 14 h (mediana)."},
+       : "Ainda sem amostra suficiente: o indicador conta só proposições que entraram pela carga automática da manhã, e não testes manuais, cargas em outro horário nem cargas históricas. Com a carga às 6h, a espera esperada é de cerca de 14 h (mediana)."},
     {rot:"Volume crítico", info:"i_volume", v: S.ult ? fmt(S.qtd) : "—", u:"na última semana completa",
-     d: S.varPct == null ? "poucas semanas completas para comparar" : `${S.varPct >= 0 ? "+" : ""}${S.varPct}% contra a média das ${S.n} semanas completas anteriores (3 meses)`,
+     d: S.varPct == null ? "poucas semanas completas para comparar" : `${S.varPct >= 0 ? "+" : ""}${S.varPct}% contra a média das ${S.n} semanas anteriores`,
      dor:"Ninguém sabia quantas proposições por tema entram por semana."},
     {rot:"Urgência", info:"i_urgencia", v: fmt((V.dash_urgentes || []).length), u:"em tema crítico", d:"em regime de urgência ou prioridade",
      dor:"O que pode ser votado rápido e precisa ser lido primeiro?"},
@@ -2152,7 +2157,7 @@ function indicadoresDe(V, todos){
     {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% passaram por LLM: tema crítico em disputa ou quase empate`,
      dor:"Posso confiar na classificação sem ler tudo de novo?"},
     {rot:"Saúde da automação", info:"i_saude", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "completas" : "aguardando 06h",
-     d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
+     d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (pelo relógio) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
      dor:"Não veio alerta porque não houve nada ou porque quebrou?"},
   ];
 }
@@ -2266,7 +2271,7 @@ function manchetes(V){
   const S = semanasCriticas(DATA), v = S.varPct;
   set(1, S.ult ? `A última semana completa trouxe <b>${fmt(S.qtd)} proposições críticas</b>${v == null ? "." : `, ${v >= 0 ? `<b>${v}% acima</b>` : `<b>${-v}% abaixo</b>`} da média das ${S.n} semanas anteriores.`}`
              : `<b>${fmt(totCrit)} proposições críticas</b> no período.`,
-      `O tema crítico mais movimentado foi <b>${esc(topCrit.tema || "—")}</b>, com ${fmt(topCrit.qtd || 0)} proposições.`);
+      `O tema crítico mais movimentado foi <b>${esc(topCrit.tema || "—")}</b>, com ${fmt(topCrit.qtd || 0)} proposições ${rotulo.toLowerCase()}.`);
   const pronta = (V.dash_funil || []).find(f => +f.ordem === 3) || {};
   set(2, `<b>${fmt(urg.length)} em urgência ou prioridade</b> e <b>${fmt(pronta.criticas || 0)} prontas para votar</b>: é por elas que a leitura começa.`,
       "Abaixo, a fila em ordem de relevância, com o resumo que vai para o cliente.");
@@ -2414,8 +2419,8 @@ if (window.CENA_DADOS) iniciar(); else addEventListener("dados-prontos", iniciar
 /* ───────── O "i" de cada indicador, gráfico e métrica: uma fonte só, usada no popover e na documentação ───────── */
 const INFO = {
   // indicadores (Relatório)
-  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos. Só entram proposições trazidas pela carga automática diária.", f:"dash_indicadores.latencia_mediana_h"},
-  i_volume:{g:"Indicadores", t:"Volume crítico", c:"Soma das proposições dos temas críticos (Tributário, Tecnologia e Trabalho) na última semana completa (segunda a domingo), comparada com a média das semanas completas anteriores dos últimos 3 meses. A base é sempre a mesma, qualquer que seja o período escolhido.", f:"dash_tema_semana"},
+  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos. Só entram proposições trazidas pela carga automática da manhã, e o número só aparece a partir de 30 delas.", f:"dash_indicadores.latencia_mediana_h"},
+  i_volume:{g:"Indicadores", t:"Volume crítico", c:"Soma das proposições dos temas críticos (Tributário, Tecnologia e Trabalho) na última semana completa (segunda a domingo), comparada com a média das 4 semanas completas anteriores. A base é sempre a mesma, qualquer que seja o período escolhido.", f:"dash_tema_semana"},
   i_urgencia:{g:"Indicadores", t:"Urgência", c:"Quantas proposições dos temas críticos estão em regime de urgência ou prioridade e ainda tramitam na Câmara. As já aprovadas, encerradas ou arquivadas ficam fora.", f:"dash_urgentes"},
   i_tramitacao:{g:"Indicadores", t:"Tramitação", c:"A situação informada pela Câmara é agrupada em 6 etapas. \"Pronta para votar\" reúne \"Pronta para Pauta\" e \"Aguardando Deliberação\". O número mostra quantas proposições críticas estão nessa etapa.", f:"dash_funil"},
   i_origem:{g:"Indicadores", t:"Quem propõe", c:"Percentual de proposições cujo primeiro autor é um deputado. O restante vem de comissões, do Poder Executivo e de outros órgãos.", f:"dash_origem"},

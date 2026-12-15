@@ -10,6 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import pipeline  # noqa: E402
 
 
+class BrutoVelho(unittest.TestCase):
+    def test_bruto_anterior_a_ultima_carga_e_recusado(self):                                                        # 6ª rodada
+        self.assertTrue(pipeline.bruto_velho(1000, 2000))
+        self.assertFalse(pipeline.bruto_velho(2000, 1000))
+        self.assertFalse(pipeline.bruto_velho(1000, None))
+
+
 class Resultado:
     def __init__(self, valor=None, linhas=()):
         self.valor, self.linhas = valor, linhas
