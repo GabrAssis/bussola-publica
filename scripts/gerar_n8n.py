@@ -174,21 +174,22 @@ group by 1 order by 2 desc;"""
 JS_SEMANAL = r"""// Junta o top 5 com o volume por tema da semana num e-mail executivo
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML
 const link = v => /^https:\/\/www\.camara\.leg\.br\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara
-const top = $('Top 5 da semana').all().map(i => i.json);
-const kpi = $('Volume por tema').all().map(i => i.json);
+// semana sem proposições: as consultas devolvem um item vazio (alwaysOutputData) e o e-mail diz isso, em vez de não sair
+const top = $('Top 5 da semana').all().map(i => i.json).filter(r => r.identificacao);
+const kpi = $('Volume por tema').all().map(i => i.json).filter(r => r.tema);
 const total = kpi.reduce((s, r) => s + Number(r.qtd), 0);
-const cards = top.map((r, i) => `
+const cards = top.length ? top.map((r, i) => `
   <tr><td style="padding:14px;border-bottom:1px solid #e2e8f0">
     <div style="font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>
     <div style="font-size:16px;font-weight:bold;margin:4px 0"><a href="${link(r.link)}">${esc(r.identificacao)}</a></div>
     <div style="white-space:pre-line;font-size:14px">${esc(r.texto)}</div>
-  </td></tr>`).join('');
+  </td></tr>`).join('') : '<tr><td style="padding:14px">Nenhuma proposição normativa nos últimos 7 dias.</td></tr>';
 const barras = kpi.map(r => `<tr><td style="font-size:13px;padding:2px 8px 2px 0">${esc(r.tema)}</td>
-  <td><div style="background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / kpi[0].qtd)}px"></div></td>
+  <td><div style="background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / Math.max(1, kpi[0].qtd))}px"></div></td>
   <td style="font-size:13px;padding-left:6px">${r.qtd}</td></tr>`).join('');
 const html = `<div style="CSS">
   <h2 style="margin-bottom:0">🧭 Bússola Pública — Radar semanal</h2>
-  <p style="color:#718096;margin-top:4px">${total} proposições normativas entraram na Câmara nos últimos 7 dias. Estas são as 5 mais relevantes.</p>
+  <p style="color:#718096;margin-top:4px">${total} proposições normativas entraram na Câmara nos últimos 7 dias. ${top.length ? 'Estas são as mais relevantes.' : ''}</p>
   <table style="width:100%;border-collapse:collapse">${cards}</table>
   <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>
   <p style="font-size:12px;color:#a0aec0">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;
@@ -201,6 +202,8 @@ s_top = node("Top 5 da semana", "n8n-nodes-base.postgres", [240, 300],
 s_kpi = node("Volume por tema", "n8n-nodes-base.postgres", [480, 300],
              {"operation": "executeQuery", "query": SQL_KPI, "options": {}}, 2.5, PG)
 s_kpi["executeOnce"] = True
+s_top["alwaysOutputData"] = True
+s_kpi["alwaysOutputData"] = True
 s_monta = node("Monta e-mail semanal", "n8n-nodes-base.code", [720, 300], {"jsCode": JS_SEMANAL}, 2)
 s_monta["executeOnce"] = True
 s_mail = node("Envia radar semanal", "n8n-nodes-base.gmail", [960, 300], {

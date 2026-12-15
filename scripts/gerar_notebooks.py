@@ -62,7 +62,7 @@ Decisões que tomei na exploração (notebook 01):
 ("code", '''
 DIAS = int(os.getenv("DIAS", "30"))
 FIM = date.fromisoformat(os.getenv("DATA_FIM")) if os.getenv("DATA_FIM") else date.today()
-INICIO = FIM - timedelta(days=DIAS)
+INICIO = FIM - timedelta(days=DIAS - 1)          # DIAS datas civis, com início e fim incluídos (a API trata os dois limites como inclusivos)
 
 TIPOS_PROPOSICAO = ["PL", "PLP", "PEC", "MPV", "PDL"]
 ID_ORGAO_PLENARIO = 180
@@ -294,7 +294,7 @@ def get_todas_paginas(url, ausente_ok=False):
   Se **uma** chamada falhar, registramos e seguimos: uma proposição com problema não derruba a ingestão inteira.
 '''),
 ("code", '''
-PASTA = RAW_DIR / FIM.isoformat()      # ex.: data/raw/2026-12-14
+PASTA = RAW_DIR / f"{INICIO.isoformat()}_{FIM.isoformat()}"   # uma pasta por JANELA: a retomada nunca mistura janelas diferentes
 
 
 from sqlalchemy import text
@@ -310,20 +310,26 @@ def salvar(nome, dados):
     PASTA.mkdir(parents=True, exist_ok=True)
     (PASTA / f"{nome}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"Salvo {nome}.json ({len(dados)} registros)")
-    # 2) camada bruta permanente no banco. Se o banco falhar, o arquivo já está salvo e a extração segue
+    # 2) camada bruta permanente no banco. É condição de sucesso: o artefato do Actions some em 14 dias.
+    #    Tenta 3 vezes; se não gravar, a execução termina com erro (o n8n avisa) e o arquivo local já está salvo
+    #    para `--retomar`.
     if ENG is None:
         return
-    try:
-        with ENG.begin() as con:
-            con.execute(text("""insert into raw_api (data_carga, etapa, id_execucao, janela_inicio, janela_fim, registros, conteudo)
-                                values (:d, :e, :x, :i, :f, :n, cast(:c as jsonb))
-                                on conflict (data_carga, etapa) do update set id_execucao = excluded.id_execucao,
-                                  janela_inicio = excluded.janela_inicio, janela_fim = excluded.janela_fim,
-                                  registros = excluded.registros, conteudo = excluded.conteudo, gravado_em = now()"""),
-                        {"d": FIM, "e": nome, "x": EXEC_ID, "i": INICIO, "f": FIM, "n": len(dados),
-                         "c": json.dumps(dados, ensure_ascii=False)})
-    except Exception as exc:                                   # noqa: BLE001
-        log.warning(f"raw_api: não gravou {nome} no banco ({type(exc).__name__}); o arquivo local está salvo")
+    for tentativa in range(1, 4):
+        try:
+            with ENG.begin() as con:
+                con.execute(text("""insert into raw_api (data_carga, etapa, id_execucao, janela_inicio, janela_fim, registros, conteudo)
+                                    values (:d, :e, :x, :i, :f, :n, cast(:c as jsonb))
+                                    on conflict (data_carga, etapa) do update set id_execucao = excluded.id_execucao,
+                                      janela_inicio = excluded.janela_inicio, janela_fim = excluded.janela_fim,
+                                      registros = excluded.registros, conteudo = excluded.conteudo, gravado_em = now()"""),
+                            {"d": FIM, "e": nome, "x": EXEC_ID, "i": INICIO, "f": FIM, "n": len(dados),
+                             "c": json.dumps(dados, ensure_ascii=False)})
+            return
+        except Exception as exc:                               # noqa: BLE001
+            log.warning(f"raw_api: tentativa {tentativa}/3 de gravar {nome} falhou ({type(exc).__name__})")
+            time.sleep(5 * tentativa)
+    raise RuntimeError(f"raw_api: não gravou {nome} no banco após 3 tentativas; o arquivo está em {PASTA} (use --retomar)")
 
 
 def ler_salvo(nome):
@@ -500,9 +506,9 @@ import pandas as pd
 from sqlalchemy import MetaData, Table, text
 from sqlalchemy.dialects.postgresql import insert
 
-PASTA = RAW_DIR / FIM.isoformat()
-if not PASTA.exists():                                   # se não extraiu hoje, usa a última extração
-    PASTA = sorted(p for p in RAW_DIR.iterdir() if p.is_dir())[-1]
+PASTA = RAW_DIR / f"{INICIO.isoformat()}_{FIM.isoformat()}"     # a mesma pasta (e janela) que o notebook 02 gravou
+if not PASTA.exists():                                   # se não extraiu esta janela, usa a última extração feita
+    PASTA = max((p for p in RAW_DIR.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
 DATA_MAX = pd.Timestamp(json.loads((PASTA / "_janela.json").read_text())["fim"]) + pd.Timedelta(days=1)
 DATA_MIN = pd.Timestamp("1988-10-05")                    # Constituição de 1988: nada legítimo antes disso
 
@@ -998,20 +1004,22 @@ Embedamos `"nome: descrição"` (não só o nome): a descrição traz o vocabul�
 Só gera para temas ainda sem embedding → roda uma vez, custo quase zero.
 '''),
 ("code", '''
-temas = pd.read_sql("select id_tema, nome, descricao, critico, embedding is null as falta from temas order by id_tema", eng)
+temas = pd.read_sql(text("""select id_tema, nome, descricao, critico,
+                                embedding is null or embedding_modelo is distinct from :m as falta   -- sem vetor ou de outro modelo
+                         from temas order by id_tema"""), eng, params={"m": EMBEDDING_MODEL})
 faltando = temas[temas["falta"]]
 if not faltando.empty:
     vets, tok = gerar_embeddings((faltando["nome"] + ": " + faltando["descricao"]).tolist(), "embedding_temas")
     with eng.begin() as con:
         for id_tema, v in zip(faltando["id_tema"], vets):
-            con.execute(text("update temas set embedding = cast(:v as vector) where id_tema = :i"),
-                        {"v": vetor_sql(v), "i": int(id_tema)})
+            con.execute(text("update temas set embedding = cast(:v as vector), embedding_modelo = :m where id_tema = :i"),
+                        {"v": vetor_sql(v), "m": EMBEDDING_MODEL, "i": int(id_tema)})
     # a taxonomia mudou: as proposições já classificadas precisam ser reavaliadas contra os temas novos
     if pd.read_sql("select count(*) as n from proposicoes where id_tema is not null", eng)["n"][0] > 0:
         RECLASSIFICAR = True
         print("Taxonomia alterada → todas as proposições serão reclassificadas")
 
-TAXONOMIA = pd.read_sql(text("select (select md5(string_agg(nome || ':' || descricao || ':' || critico::text, '|' order by id_tema)) from temas) as v"), eng)["v"][0]
+TAXONOMIA = pd.read_sql(text("select (select md5(string_agg(nome || ':' || descricao || ':' || critico::text || ':' || coalesce(embedding_modelo, ''), '|' order by id_tema)) from temas) as v"), eng)["v"][0]   # inclui o modelo dos vetores dos temas
 desatualizadas = pd.read_sql(text("""select count(*) as n from proposicoes p join proposicao_embeddings e using (id_proposicao)
                                      where p.id_tema is not null and p.tema_taxonomia is distinct from :tx"""),
                              eng, params={"tx": TAXONOMIA})["n"][0]
@@ -1077,6 +1085,8 @@ Com álgebra matricial, `P @ M.T` calcula de uma vez a similaridade de **todas**
 '''),
 ("code", '''
 if len(novas):
+    if P.shape[1] != M.shape[1]:                               # vetores de modelos diferentes não se comparam
+        raise ValueError(f"dimensão das proposições ({P.shape[1]}) diferente da dos temas ({M.shape[1]})")
     Pn = P / np.linalg.norm(P, axis=1, keepdims=True)
     Mn = M / np.linalg.norm(M, axis=1, keepdims=True)
     similaridade = Pn @ Mn.T                                  # (n_proposicoes × n_temas)
@@ -1203,6 +1213,9 @@ alvo = pd.read_sql(text("""
     order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 150})
 print(len(alvo), "proposições vão receber resumo")
 
+import re
+FORMATO = re.compile(r"^O que muda:.+\\nQuem é afetado:.+\\nStatus:.+$", re.S)   # as 3 linhas, nesta ordem
+invalidos = 0
 tokens_in = tokens_out = 0
 for r in alvo.itertuples():
     mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
@@ -1212,13 +1225,22 @@ for r in alvo.itertuples():
                                                      {"role": "user", "content": mensagem}])
     tokens_in += resp.usage.prompt_tokens
     tokens_out += resp.usage.completion_tokens
+    resumo = "\\n".join(l.strip() for l in resp.choices[0].message.content.strip().splitlines() if l.strip())
+    if not FORMATO.match(resumo):              # fora do formato: não publica (paga o custo, fica para a próxima execução)
+        invalidos += 1
+        registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+        continue
     with eng.begin() as con:                    # grava um a um, junto com o custo: se cair no meio, nada se perde
         con.execute(text("""update proposicoes set resumo_executivo = :r,
                               resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
-                    {"r": resp.choices[0].message.content.strip(), "i": int(r.id_proposicao)})
+                    {"r": resumo, "i": int(r.id_proposicao)})
         registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens, con=con)
-print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída")
+print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato (não publicados)")
+if invalidos and EXEC_ID:
+    with eng.begin() as con:
+        con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, 'proposicoes', 'resumo da IA fora do formato de 3 linhas', :q)"),
+                    {"e": EXEC_ID, "q": invalidos})
 '''),
 ("md", '''
 ## 6b. Lote de alertas desta execução
@@ -1235,8 +1257,11 @@ if EXEC_ID:
             select p.id_proposicao, :e
             from proposicoes p join temas t using (id_tema)
             where t.critico
-              and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6
-            on conflict (id_proposicao) do nothing"""), {"e": EXEC_ID}).rowcount
+              -- 7 dias; numa execução automática que cobriu uma lacuna, desde o início da janela (nada fica sem alerta)
+              and p.data_apresentacao >= least((now() at time zone 'America/Sao_Paulo')::date - 6,
+                                               case when :auto then cast(:inicio as date) end)
+            on conflict (id_proposicao) do nothing"""),
+            {"e": EXEC_ID, "auto": os.getenv("ORIGEM") in ("n8n", "agendado"), "inicio": INICIO}).rowcount
     print(novos, "proposições críticas entraram no lote de alerta desta execução")
 '''),
 ("md", '''

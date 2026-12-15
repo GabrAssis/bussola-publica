@@ -960,7 +960,7 @@ footer{font-size:12.5px}
       <div class="hero-txt">
         <div class="kicker reveal">Relatório · Projeto Integrador · Engenharia de Dados e IA</div>
         <h1 class="hero dividido reveal">513 deputados decidem. <span class="grad">Quem está lendo?</span></h1>
-        <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil por mês, por cliente</b>. Hoje isso significa dois analistas lendo o site da Câmara o dia inteiro. Este relatório mostra como um pipeline de dados com IA faz esse trabalho sozinho, todo dia, às 6h.</p>
+        <p class="lead reveal d2">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil por mês, por cliente</b>. Hoje isso significa dois analistas lendo o site da Câmara o dia inteiro. Este relatório mostra um pipeline de dados com IA agendado para fazer esse trabalho todo dia, às 6h.</p>
         <div class="hero-ctas reveal d3">
           <a class="btn magnetico" href="#c1" data-rola>Ler o relatório <span class="ico-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></span></a>
           <button class="btn ghost magnetico" data-goto="dashboard">Ver o dashboard</button>
@@ -1389,6 +1389,8 @@ Proposição: {identificacao}
 Tema (classificado por IA): {tema}
 Situação atual: {situacao} | Regime: {regime}
 Ementa: {ementa}</pre>
+        <h3>Avaliação da qualidade</h3>
+        <p>Um LLM mais forte (<code>gpt-4.1-mini</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico. Em 14/12/2026: <b>tema aceitável em 97%</b> das 36 proposições (concordância exata de 69%: 100% na margem alta, 50% nos quase empates, o que confirma a margem como sinal de dúvida) e <b>90% dos 20 resumos</b> sem afirmação fora da ementa. É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
         <h3>Controle de custo</h3>
         <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, o total registrado era <b>US$ 0,039</b> em 14/12/2026 (o valor atualizado aparece no dashboard). A execução diária custa frações de centavo.</p>
       </section>

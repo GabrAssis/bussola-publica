@@ -61,7 +61,7 @@ a{color:var(--azul)}
 
   <section class="slide" aria-label="Slide 2 de 6: a solução">
     <div class="rot">02 / 06 · A solução</div>
-    <h2>Um pipeline que lê a Câmara <b>todo dia às 6h.</b></h2>
+    <h2>Um pipeline agendado para ler a Câmara <b>todo dia às 6h.</b></h2>
     <div class="fluxo"><span>API de Dados Abertos</span><i>→</i><span>Extração em Python</span><i>→</i><span>JSON bruto</span><i>→</i><span>Pandas + validações</span><i>→</i><span>Postgres (Supabase)</span><i>→</i><span>IA</span><i>→</i><span>n8n: alerta e radar</span></div>
     <div class="grade">
       <div class="card"><h3>Dado confiável</h3><p>Paginação até o fim, novas tentativas, limite de 5% de falhas e cada rejeição contada em <code>dq_rejeicoes</code>.</p></div>
@@ -72,10 +72,10 @@ a{color:var(--azul)}
 
   <section class="slide" aria-label="Slide 3 de 6: IA onde muda a decisão">
     <div class="rot">03 / 06 · IA onde muda a decisão</div>
-    <h2>Tema, resumo e custo <b>em cada proposição.</b></h2>
+    <h2>Tema em cada proposição, <b>resumo nas que importam.</b></h2>
     <div class="grade">
       <div class="card"><div class="n">68%</div><div class="t">dos temas saem direto dos embeddings (similaridade de cosseno com 15 temas oficiais)</div></div>
-      <div class="card"><div class="n">3 linhas</div><div class="t">de resumo executivo por LLM: o que muda, quem é afetado e o status</div></div>
+      <div class="card"><div class="n">3 linhas</div><div class="t">de resumo executivo por LLM nas de tema crítico e nas 20 mais relevantes da semana</div></div>
       <div class="card"><div class="n">US$ 0,04</div><div class="t">de IA em todas as cargas, medido pelos tokens reais em <code>ia_custos</code></div></div>
     </div>
     <p class="lead">Nos quase empates entre dois temas, um LLM escolhe entre os 3 mais próximos, sem poder inventar tema. Testei com 10 proposições antes de liberar para todas.</p>

@@ -54,6 +54,9 @@ def aplicar_schema(eng) -> None:
             driver.execute(arq.read_text(encoding="utf-8"))
 
 
+AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo com o id gerado pelo n8n
+
+
 def main() -> int:
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser()
@@ -88,11 +91,24 @@ def main() -> int:
         if a.se_nao_rodou_hoje:
             # só conta execução AUTOMÁTICA (n8n ou o próprio cron): um teste manual não substitui a carga diária
             ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where status = 'sucesso'
-                and origem in ('n8n', 'agendado')
+                and (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))
                 and (iniciado_em at time zone 'America/Sao_Paulo')::date = (now() at time zone 'America/Sao_Paulo')::date""")).scalar()
             if ja_rodou:
                 print("A carga automática de hoje já rodou com sucesso (n8n ou cron). Nada a fazer.")
                 return 0
+        # Lacuna: se a última carga automática bem-sucedida terminou há mais dias que a janela pedida (n8n e cron fora do ar),
+        # esta execução automática amplia a janela até cobrir o buraco (no máximo 90 dias). Nada fica sem extrair.
+        if a.origem in ("n8n", "agendado"):
+            ultimo_fim = con.execute(text("""select max(janela_fim) from pipeline_execucoes
+                where status = 'sucesso' and """ + AUTOMATICA)).scalar()
+            if ultimo_fim:
+                hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date")).scalar()
+                necessarios = min(90, (hoje - ultimo_fim).days + 1)
+                if necessarios > (a.dias or 3):
+                    print(f"Lacuna desde {ultimo_fim}: janela ampliada de {a.dias or 3} para {necessarios} dias")
+                    a.dias = necessarios
+                    os.environ["DIAS"] = str(necessarios)
+        os.environ["ORIGEM"] = a.origem
         exec_id = con.execute(text("insert into pipeline_execucoes (disparo, origem) values (:d, :o) returning id"),
                               {"d": a.disparo, "o": a.origem}).scalar()
     os.environ["EXEC_ID"] = str(exec_id)

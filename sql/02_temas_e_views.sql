@@ -22,8 +22,12 @@ on conflict (nome) do update set descricao = excluded.descricao, critico = exclu
 
 -- Proposições classificadas antes de existir a coluna tema_taxonomia: a última reclassificação completa foi feita
 -- com a taxonomia atual, então recebem a versão atual (só linhas legadas, com a coluna vazia).
-update proposicoes set tema_taxonomia = (select md5(string_agg(nome || ':' || descricao || ':' || critico::text, '|' order by id_tema)) from temas)
+update proposicoes set tema_taxonomia = (select md5(string_agg(nome || ':' || descricao || ':' || critico::text || ':' || coalesce(embedding_modelo, ''), '|' order by id_tema)) from temas)
 where id_tema is not null and tema_taxonomia is null;
+-- migração: a versão passou a incluir o modelo dos vetores dos temas; quem estava na versão anterior (mesmos temas,
+-- mesmo modelo) só troca o rótulo, sem reclassificar
+update proposicoes set tema_taxonomia = (select md5(string_agg(nome || ':' || descricao || ':' || critico::text || ':' || coalesce(embedding_modelo, ''), '|' order by id_tema)) from temas)
+where tema_taxonomia = (select md5(string_agg(nome || ':' || descricao || ':' || critico::text, '|' order by id_tema)) from temas);
 
 -- ───────────── Views de negócio (o "relatório de R$ 15 mil", agora uma query) ─────────────
 

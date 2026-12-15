@@ -232,5 +232,9 @@ alter table alertas add column if not exists enviado_em timestamptz;
 -- Se a taxonomia muda, a diferença fica no banco até TODAS serem reclassificadas: uma execução que cai no meio
 -- da reclassificação não a perde (antes ela era só uma variável em memória).
 alter table proposicoes add column if not exists tema_taxonomia text;
+
+-- Modelo que gerou o vetor de cada tema: trocar EMBEDDING_MODEL regenera os temas e reclassifica tudo
+alter table temas add column if not exists embedding_modelo text;
+update temas set embedding_modelo = 'text-embedding-3-small' where embedding is not null and embedding_modelo is null;   -- vetores atuais
 create index if not exists ix_alertas_pendentes on alertas (id_execucao) where enviado_em is null;
 alter table alertas enable row level security;

@@ -320,7 +320,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 ## 8. Limitações conhecidas
 
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
-- A classificação não foi auditada manualmente em amostra grande. As de margem baixa (`tema_margem`), já decididas pelo LLM, são o ponto de partida para uma conferência por amostragem.
+- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1-mini`) numa amostra estratificada por faixa de margem e tema crítico ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 14/12/2026: tema aceitável em 97% das 36 proposições (concordância exata de 69%, caindo de 100% na margem alta para 50% nos quase empates) e 90% dos 20 resumos sem afirmação fora da ementa. É avaliação automática, não rodada humana; a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
 - A execução diária reprocessa 3 dias: mudança de situação em proposição mais antiga só entra numa recarga maior.
 - **Votações × proposições:** a tabela `votacoes` guarda as votações do Plenário no período, mas a API não liga cada votação a uma proposição de forma simples. Por isso não há chave estrangeira entre as duas e o projeto não responde "como cada partido votou na proposição X".
 - As despesas seguem o mês de competência da cota, e não a data do documento.

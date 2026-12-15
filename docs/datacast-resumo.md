@@ -16,7 +16,7 @@ Resumo do DataCast oficial do Projeto Integrador (Fase 1, "Radar Legislativo"), 
 | 10 | Custo: testar com **10 proposições**, olhar o custo, multiplicar, decidir | `AMOSTRA=10` + tabela `ia_custos` (custo calculado pelos tokens reais) | ✅ |
 | 11 | Evitar "teatro de IA": o resultado tem que aparecer no relatório/alerta | Tema + resumo + relevância alimentam o alerta e o radar do n8n, as views e o dashboard do portal | ✅ |
 | 12 | n8n às 06h executando o pipeline | n8n Cloud → GitHub Actions (`workflow_dispatch` com id de disparo) → `pipeline.py`; cron de segurança às 6h30 | ✅ (agendado; execuções até 14/12 são testes) |
-| 13 | Alerta imediato quando entra proposição de tema crítico | Alerta diário por e-mail logo após o pipeline, com fila `alertas` no banco (nada se perde) | ✅ |
+| 13 | Alerta de tema crítico (o áudio fala em imediato; aqui é diário, logo após a carga das 6h) | Alerta diário por e-mail logo após o pipeline, com fila `alertas` no banco (nada se perde) | ✅ |
 | 14 | Git com commits frequentes; `.gitignore` protegendo chaves | Um commit por etapa; `.env` ignorado; segredos no GitHub Secrets e nas credenciais do n8n | ✅ |
 | 15 | README com diagrama, prints e instruções | `README.md` (Mermaid, prints, instruções) + `docs/arquitetura.excalidraw` + `docs/img/` | ✅ |
 | 16 | Pitch de 6 slides focado na dor de negócio, não na tecnologia | `docs/slides.html` (6 slides) e o Relatório em `docs/index.html` | ✅ |

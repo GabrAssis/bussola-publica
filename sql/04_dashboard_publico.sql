@@ -99,7 +99,8 @@ create or replace view dash_execucoes as
 select id, iniciado_em, finalizado_em, status,
        extract(epoch from finalizado_em - iniciado_em)::int as segundos,
        (linhas ->> 'proposicoes')::int as proposicoes,
-       origem
+       -- automática = cron ou id gerado pelo n8n; testes disparados à mão pelo mesmo caminho contam como manual
+       case when (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) then origem else 'manual' end as origem
 from pipeline_execucoes order by id desc limit 15;
 
 create or replace view dash_custos as
@@ -237,13 +238,14 @@ select
   (select round(avg(p.tema_margem), 3) from proposicoes p where p.data_apresentacao >= j.desde) as margem_media,
   (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.tema_margem < 0.03) as margem_baixa,
   -- saúde da automação (dor: "não chegou alerta porque não houve nada ou porque quebrou?")
-  -- conta só as execuções automáticas (n8n às 06h e cron de segurança); testes manuais de desenvolvimento ficam fora
-  (select count(*) from pipeline_execucoes where origem in ('n8n', 'agendado') and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
-  (select round(100.0 * avg((status = 'sucesso')::int), 1) from pipeline_execucoes where origem in ('n8n', 'agendado') and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
+  -- conta só as execuções automáticas: cron de segurança ou disparo com o id que o n8n gera (n8n-...).
+  -- Testes manuais, inclusive os disparados à mão pelo caminho do Actions, ficam fora
+  (select count(*) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
+  (select round(100.0 * avg((status = 'sucesso')::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
   (select round(avg(extract(epoch from finalizado_em - iniciado_em))) from pipeline_execucoes
-    where origem in ('n8n', 'agendado') and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo') and status = 'sucesso') as duracao_media_s,
+    where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo') and status = 'sucesso') as duracao_media_s,
   (select round(extract(epoch from now() - max(finalizado_em)) / 3600, 1) from pipeline_execucoes where status = 'sucesso') as horas_desde_ultima_carga,
-  (select count(*) from pipeline_execucoes where origem = 'manual' and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes_manuais
+  (select count(*) from pipeline_execucoes where not (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes_manuais
 from dash_janelas j;
 
 -- Camada 1: fecha tudo para anon/authenticated (tabelas, views vw_* e objetos criados no futuro)

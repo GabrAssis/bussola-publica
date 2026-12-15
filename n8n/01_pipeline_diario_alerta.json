@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "04dc1d03-f5f1-4d32-a3b8-354491e72da0",
+      "id": "38bb4ffb-1f99-4dbc-b053-40837203b3c7",
       "name": "Todo dia 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -25,7 +25,7 @@
       "parameters": {
         "jsCode": "// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo\nreturn [{ json: { disparo: `n8n-${$execution.id}-${Date.now()}` } }];"
       },
-      "id": "8223d94a-4bbd-48ac-ab83-b5a6ac4538fe",
+      "id": "1fa35c91-dc0d-40d1-9ffb-f05d258f146a",
       "name": "Gera id do disparo",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -54,7 +54,7 @@
         "jsonBody": "={{ JSON.stringify({ ref: \"main\", inputs: { dias: \"3\", disparo: $json.disparo } }) }}",
         "options": {}
       },
-      "id": "ebfb728d-4776-4c21-a498-f07c767b9cd9",
+      "id": "8d946b30-dffa-4279-97c1-af68466a607f",
       "name": "Dispara pipeline (GitHub Actions)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -74,7 +74,7 @@
       "parameters": {
         "jsCode": "// O GitHub recusou o disparo (token, permissão, indisponibilidade)\nreturn [{ json: { status: 'o GitHub recusou o disparo do pipeline: ' + ($json.error?.message ?? 'erro desconhecido') } }];"
       },
-      "id": "cb891b46-8deb-4017-b36d-eeb2aaa81946",
+      "id": "195302ef-0041-4291-a697-215f676cc2f7",
       "name": "Disparo recusado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -88,7 +88,7 @@
         "amount": 3,
         "unit": "minutes"
       },
-      "id": "fc60b6c1-631c-4a38-85c0-c88c8c351555",
+      "id": "e38d8e56-cc7d-40c3-8f66-75ebf5d52a04",
       "name": "Espera 3 min",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -105,7 +105,7 @@
           "queryReplacement": "={{ $('Gera id do disparo').first().json.disparo }}"
         }
       },
-      "id": "62aba329-b96d-4b6e-b884-26180ec6869e",
+      "id": "985d1b2e-85cf-4e0d-baa8-25071507b27b",
       "name": "Status deste disparo",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -124,7 +124,7 @@
       "parameters": {
         "jsCode": "// Decide o próximo passo olhando o status da execução deste disparo\nconst MAX = 15;                                   // 15 consultas × 3 min = 45 min (timeout do job no Actions)\nconst r = $input.first().json;\nconst tentativa = $runIndex + 1;\nlet decisao = 'esperar';\nif (r.status === 'sucesso') decisao = 'ok';\nelse if (r.status === 'erro') decisao = 'falha';\nelse if (tentativa >= MAX) decisao = 'falha';\nconst motivo = decisao === 'falha' && r.status !== 'erro'\n  ? `sem resposta depois de ${tentativa * 3} min (status: ${r.status})` : r.status;\nreturn [{ json: { ...r, tentativa, decisao, status: motivo } }];"
       },
-      "id": "5bee5114-a26f-43d5-a173-441adbbe154a",
+      "id": "976970d9-8e3f-4da7-8281-70d33cccc779",
       "name": "Decide",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -154,7 +154,7 @@
         },
         "options": {}
       },
-      "id": "03ce5fd2-77ed-4852-b5ad-e3974422c2d8",
+      "id": "d7aad128-f4c7-4c2e-ac36-4fb39c9d9b49",
       "name": "Pipeline OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -184,7 +184,7 @@
         },
         "options": {}
       },
-      "id": "ac2ed8c2-0c6a-4af2-94cd-e387001f5603",
+      "id": "483ee906-0907-4dc5-b8d6-ee11c0ba51d5",
       "name": "Ainda rodando?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -201,7 +201,7 @@
           "queryReplacement": "={{ $json.id_execucao }}"
         }
       },
-      "id": "8becfdae-2668-43fa-8f3c-52d5119255ad",
+      "id": "b6f36bca-0597-4e01-9961-ae60fbabd0e6",
       "name": "Busca alertas pendentes",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -221,7 +221,7 @@
       "parameters": {
         "jsCode": "// Monta o HTML do alerta com TODAS as proposições críticas dos lotes pendentes\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nif (itens.length === 0) return [];           // nada crítico novo → não envia e-mail\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${esc(String(r.tema).toUpperCase())} · relevância ${esc(r.relevancia)}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${esc(r.situacao || 'não informada')}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html,\n                  ids: itens.map(r => String(r.id_proposicao)).join(',') } }];"
       },
-      "id": "6b53362f-32fb-4d5a-b62d-1d05a9961b30",
+      "id": "6b58dac7-849f-494e-b8e0-fe20e7a898c3",
       "name": "Monta e-mail de alerta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -239,7 +239,7 @@
           "appendAttribution": false
         }
       },
-      "id": "558cf613-ab4e-45c5-bd13-3289ec1f1198",
+      "id": "fab5f2cb-9a06-4773-a53d-3b53bfa8dae4",
       "name": "Envia alerta",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -262,7 +262,7 @@
           "queryReplacement": "={{ $('Monta e-mail de alerta').first().json.ids }}"
         }
       },
-      "id": "11e12bc0-df32-4e80-bfe5-292c5b8fb66b",
+      "id": "64c60cc1-dcdc-478c-be83-7d5345a7e16a",
       "name": "Marca alertas como enviados",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -286,7 +286,7 @@
           "appendAttribution": false
         }
       },
-      "id": "e17e1ac8-6bc0-4371-865b-0ad3bf756c40",
+      "id": "28c97b55-618c-4423-9a64-3c7b53379710",
       "name": "Avisa falha do pipeline",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
