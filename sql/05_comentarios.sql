@@ -162,3 +162,4 @@ comment on table alertas is 'OPERAÇÃO · Fila de alertas de tema crítico: cad
 comment on column alertas.id_proposicao is 'PK e FK para proposicoes: garante um alerta por proposição.';
 comment on column alertas.id_execucao is 'Execução que colocou a proposição no lote.';
 comment on column alertas.criado_em is 'Quando entrou na fila.';
+comment on column alertas.enviado_em is 'Quando o n8n confirmou o envio por e-mail. Nulo = pendente (sai no próximo envio com sucesso).';

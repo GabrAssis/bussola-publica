@@ -36,7 +36,7 @@ from dash_janelas j;
 
 create view dash_temas as
 select j.periodo, t.nome as tema, t.critico, count(*) as qtd,
-       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days')::int) as qtd_7d,
+       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7)::int) as qtd_7d,
        round(avg(p.tema_similaridade), 3) as similaridade_media,
        sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
 from dash_janelas j
@@ -55,7 +55,9 @@ create view dash_top as
 select periodo, identificacao, sigla_tipo, data, tema, critico, relevancia, resumo_executivo, ementa, situacao, regime, link
 from (
   select j.periodo, p.identificacao, p.sigla_tipo, p.data_apresentacao::date as data, t.nome as tema, t.critico,
-         round(p.relevancia) as relevancia, p.resumo_executivo, p.ementa, p.situacao, p.regime,
+         round(p.relevancia) as relevancia,
+         case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema) then p.resumo_executivo end as resumo_executivo,   -- resumo desatualizado não aparece
+         p.ementa, p.situacao, p.regime,
          'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link,
          row_number() over (partition by j.periodo order by p.relevancia desc nulls last, p.data_apresentacao desc) as posicao
   from dash_janelas j

@@ -26,7 +26,11 @@ def liga(*pares):
 
 PG = {"postgres": {"id": "SUBSTITUIR", "name": "Supabase Bússola"}}
 GMAIL = {"gmailOAuth2": {"id": "SUBSTITUIR", "name": "Gmail"}}
+PG_N8N = {"postgres": {"id": "SUBSTITUIR", "name": "Supabase Bússola (n8n)"}}   # usuário n8n_bussola: lê e marca envio
 GH = {"httpHeaderAuth": {"id": "SUBSTITUIR", "name": "GitHub token (Actions)"}}
+
+VIG = """case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
+       then p.resumo_executivo end"""   # resumo desatualizado não vai no e-mail: cai para a ementa
 
 CSS = ("font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c")
 
@@ -54,20 +58,13 @@ const motivo = decisao === 'falha' && r.status !== 'erro'
   ? `sem resposta depois de ${tentativa * 3} min (status: ${r.status})` : r.status;
 return [{ json: { ...r, tentativa, decisao, status: motivo } }];"""
 
-JS_FAIXA = r"""// Lotes a enviar: das execuções depois do último lote enviado até a execução de hoje.
-// O n8n guarda o último lote enviado nos dados estáticos do workflow: um dia com falha de e-mail é recuperado no seguinte.
-const sd = $getWorkflowStaticData('global');
-const atual = Number($input.first().json.id_execucao);
-const ultimo = Number(sd.ultimoLoteEnviado ?? (atual - 1));
-return [{ json: { ultimo, atual } }];"""
-
-SQL_ALERTA = """select p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,
-       coalesce(p.resumo_executivo, p.ementa) as texto, p.situacao,
+SQL_ALERTA = """select a.id_proposicao, p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,
+       coalesce(""" + VIG + """, p.ementa) as texto, p.situacao,
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from alertas a
 join proposicoes p using (id_proposicao)
 join temas t using (id_tema)
-where a.id_execucao > $1 and a.id_execucao <= $2     -- lotes ainda não enviados (cada proposição está em um lote só)
+where a.enviado_em is null and a.id_execucao <= $1   -- tudo o que ainda não foi entregue, até a execução de hoje
 order by p.relevancia desc;"""
 
 JS_ALERTA = r"""// Monta o HTML do alerta com TODAS as proposições críticas dos lotes pendentes
@@ -87,12 +84,13 @@ const html = `<div style="CSS">
   <p style="color:#718096;margin-top:4px">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>
   <table style="width:100%;border-collapse:collapse">${linhas}</table>
   <p style="font-size:12px;color:#a0aec0">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;
-return [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html } }];""".replace("CSS", CSS)
+return [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html,
+                  ids: itens.map(r => String(r.id_proposicao)).join(',') } }];""".replace("CSS", CSS)
 
-JS_MARCA = r"""// E-mail enviado: registra até qual execução os lotes já foram entregues
-const sd = $getWorkflowStaticData('global');
-sd.ultimoLoteEnviado = $('Lotes pendentes').first().json.atual;
-return [{ json: { ultimoLoteEnviado: sd.ultimoLoteEnviado } }];"""
+SQL_MARCA = """-- E-mail enviado: marca como entregues exatamente as proposições que foram nele
+update alertas set enviado_em = now()
+where enviado_em is null and id_proposicao = any(string_to_array($1, ',')::bigint[])
+returning id_proposicao;"""
 
 JS_FALHA_DISPARO = r"""// O GitHub recusou o disparo (token, permissão, indisponibilidade)
 return [{ json: { status: 'o GitHub recusou o disparo do pipeline: ' + ($json.error?.message ?? 'erro desconhecido') } }];"""
@@ -114,7 +112,7 @@ n_falha_disp = node("Disparo recusado", "n8n-nodes-base.code", [640, 480], {"jsC
 n_espera = node("Espera 3 min", "n8n-nodes-base.wait", [640, 300], {"amount": 3, "unit": "minutes"}, 1.1)
 n_status = node("Status deste disparo", "n8n-nodes-base.postgres", [840, 300], {
     "operation": "executeQuery", "query": SQL_STATUS,
-    "options": {"queryReplacement": "={{ $('Gera id do disparo').first().json.disparo }}"}}, 2.5, PG)
+    "options": {"queryReplacement": "={{ $('Gera id do disparo').first().json.disparo }}"}}, 2.5, PG_N8N)
 n_decide = node("Decide", "n8n-nodes-base.code", [1040, 300], {"jsCode": JS_DECIDE}, 2)
 
 
@@ -128,16 +126,17 @@ def se(nome, pos, valor):
 
 n_ok = se("Pipeline OK?", [1240, 300], "ok")
 n_rodando = se("Ainda rodando?", [1440, 420], "esperar")
-n_faixa = node("Lotes pendentes", "n8n-nodes-base.code", [1440, 200], {"jsCode": JS_FAIXA}, 2)
-n_busca = node("Busca alertas dos lotes", "n8n-nodes-base.postgres", [1640, 200], {
+n_busca = node("Busca alertas pendentes", "n8n-nodes-base.postgres", [1440, 200], {
     "operation": "executeQuery", "query": SQL_ALERTA,
-    "options": {"queryReplacement": "={{ $json.ultimo }},{{ $json.atual }}"}}, 2.5, PG)
+    "options": {"queryReplacement": "={{ $json.id_execucao }}"}}, 2.5, PG_N8N)
 n_busca["alwaysOutputData"] = True
 n_monta = node("Monta e-mail de alerta", "n8n-nodes-base.code", [1840, 200], {"jsCode": JS_ALERTA}, 2)
 n_mail = node("Envia alerta", "n8n-nodes-base.gmail", [2040, 200], {
     "sendTo": "SEU_EMAIL@exemplo.com", "subject": "={{ $json.assunto }}",
     "message": "={{ $json.html }}", "options": {"appendAttribution": False}}, 2.1, GMAIL)
-n_marca = node("Marca lotes como enviados", "n8n-nodes-base.code", [2240, 200], {"jsCode": JS_MARCA}, 2)
+n_marca = node("Marca alertas como enviados", "n8n-nodes-base.postgres", [2240, 200], {
+    "operation": "executeQuery", "query": SQL_MARCA,
+    "options": {"queryReplacement": "={{ $('Monta e-mail de alerta').first().json.ids }}"}}, 2.5, PG_N8N)
 n_falha = node("Avisa falha do pipeline", "n8n-nodes-base.gmail", [1640, 520], {
     "sendTo": "SEU_EMAIL@exemplo.com",
     "subject": "⚠️ Bússola Pública — pipeline das 06h não terminou com sucesso",
@@ -149,20 +148,19 @@ con = liga(("Todo dia 06:00", "Gera id do disparo"),
            ("Espera 3 min", "Status deste disparo"),
            ("Status deste disparo", "Decide"),
            ("Decide", "Pipeline OK?"),
-           ("Lotes pendentes", "Busca alertas dos lotes"),
-           ("Busca alertas dos lotes", "Monta e-mail de alerta"),
+           ("Busca alertas pendentes", "Monta e-mail de alerta"),
            ("Monta e-mail de alerta", "Envia alerta"),
-           ("Envia alerta", "Marca lotes como enviados"),
+           ("Envia alerta", "Marca alertas como enviados"),
            ("Disparo recusado", "Avisa falha do pipeline"))
 con["Dispara pipeline (GitHub Actions)"] = {"main": [[{"node": "Espera 3 min", "type": "main", "index": 0}],
                                                      [{"node": "Disparo recusado", "type": "main", "index": 0}]]}
-con["Pipeline OK?"] = {"main": [[{"node": "Lotes pendentes", "type": "main", "index": 0}],
+con["Pipeline OK?"] = {"main": [[{"node": "Busca alertas pendentes", "type": "main", "index": 0}],
                                 [{"node": "Ainda rodando?", "type": "main", "index": 0}]]}
 con["Ainda rodando?"] = {"main": [[{"node": "Espera 3 min", "type": "main", "index": 0}],
                                   [{"node": "Avisa falha do pipeline", "type": "main", "index": 0}]]}
 wf1 = {"name": "Bússola Pública — Pipeline diário 06h + alerta crítico",
        "nodes": [n_cron, n_id, n_dispara, n_falha_disp, n_espera, n_status, n_decide, n_ok, n_rodando,
-                 n_faixa, n_busca, n_monta, n_mail, n_marca, n_falha],
+                 n_busca, n_monta, n_mail, n_marca, n_falha],
        "connections": con, "settings": {"executionOrder": "v1", "timezone": "America/Sao_Paulo"}, "active": False}
 
 # ── 2. E-mail semanal: top 5 da semana ───────────────────────────────────────
@@ -171,7 +169,7 @@ SQL_TOP5 = """select identificacao, tema, critico, round(relevancia) as relevanc
 from vw_top5_email;"""
 SQL_KPI = """select t.nome as tema, count(*) as qtd
 from proposicoes p join temas t using (id_tema)
-where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days'
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7   -- 7 datas civis completas + hoje
 group by 1 order by 2 desc;"""
 JS_SEMANAL = r"""// Junta o top 5 com o volume por tema da semana num e-mail executivo
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML

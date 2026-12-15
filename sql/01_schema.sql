@@ -224,4 +224,8 @@ create table if not exists alertas (
     criado_em     timestamptz not null default now()
 );
 create index if not exists ix_alertas_exec on alertas (id_execucao);
+-- Entrega registrada NO BANCO (não no n8n): o n8n marca enviado_em só nas proposições que foram no e-mail.
+-- Assim, nada se perde se o n8n for reimportado ou perder o estado, e o que já foi enviado não se repete.
+alter table alertas add column if not exists enviado_em timestamptz;
+create index if not exists ix_alertas_pendentes on alertas (id_execucao) where enviado_em is null;
 alter table alertas enable row level security;

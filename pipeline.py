@@ -86,10 +86,12 @@ def main() -> int:
                                erro = 'interrompida: não finalizou em 2 horas (processo encerrado antes do fim)'
                              where status = 'rodando' and iniciado_em < now() - interval '2 hours'"""))
         if a.se_nao_rodou_hoje:
+            # só conta execução AUTOMÁTICA (n8n ou o próprio cron): um teste manual não substitui a carga diária
             ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where status = 'sucesso'
+                and origem in ('n8n', 'agendado')
                 and (iniciado_em at time zone 'America/Sao_Paulo')::date = (now() at time zone 'America/Sao_Paulo')::date""")).scalar()
             if ja_rodou:
-                print("O pipeline já rodou com sucesso hoje (disparado pelo n8n). Nada a fazer.")
+                print("A carga automática de hoje já rodou com sucesso (n8n ou cron). Nada a fazer.")
                 return 0
         exec_id = con.execute(text("insert into pipeline_execucoes (disparo, origem) values (:d, :o) returning id"),
                               {"d": a.disparo, "o": a.origem}).scalar()

@@ -269,6 +269,18 @@ def get_paginado(path, params=None, itens=100):
         url = next((l["href"] for l in payload.get("links", []) if l.get("rel") == "next"), None)
         params = None
     return registros
+
+
+def get_todas_paginas(url, ausente_ok=False):
+    """Endpoints de detalhe (/votacoes/{id}/votos, /proposicoes/{id}/autores) também seguem links.next:
+    se a API paginar a resposta, nada fica na 1ª página. O conjunto `vistas` impede laço se a API repetir o link."""
+    registros, vistas = [], set()
+    while url and url not in vistas:
+        vistas.add(url)
+        payload = get_json(url, ausente_ok=ausente_ok)
+        registros.extend(payload.get("dados", []))
+        url = next((l["href"] for l in payload.get("links", []) if l.get("rel") == "next"), None)
+    return registros
 '''),
 ("md", '''
 ## 3. Salvar o bruto ANTES de qualquer tratamento, e paralelizar com educação
@@ -391,7 +403,7 @@ ids = sorted({p["id"] for p in proposicoes})
 etapa("proposicoes_detalhe", lambda: list(
     em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}")["dados"], ids, "detalhe das proposições").values()))
 etapa("proposicoes_autores", lambda: {str(k): v for k, v in
-    em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}/autores")["dados"], ids, "autores").items()})
+    em_paralelo(lambda i: get_todas_paginas(f"{API_BASE}/proposicoes/{i}/autores"), ids, "autores").items()})
 '''),
 ("md", '''
 ## 6. Fato votações do Plenário (+ votos nominais)
@@ -402,7 +414,7 @@ votacoes = etapa("votacoes", lambda: get_paginado("/votacoes", {
 
 
 def buscar_votos():
-    votos = em_paralelo(lambda i: get_json(f"{API_BASE}/votacoes/{i}/votos", ausente_ok=True)["dados"],
+    votos = em_paralelo(lambda i: get_todas_paginas(f"{API_BASE}/votacoes/{i}/votos", ausente_ok=True),
                         [v["id"] for v in votacoes], "votos")
     return {k: v for k, v in votos.items() if v}       # só votações nominais têm lista de votos
 
@@ -412,8 +424,8 @@ print(f"{len(votos)} de {len(votacoes)} votações são nominais")
 '''),
 ("md", '''
 ## 7. Fato despesas (cota parlamentar)
-A API organiza despesas por **deputado × mês**. Geramos a lista de meses da janela e buscamos para cada deputado em exercício
-(quem está fora do mandato não usa a cota).
+A API organiza despesas por **deputado × mês**. Geramos a lista de meses da janela e buscamos para **cada deputado da legislatura**
+(a mesma lista da dimensão): um suplente que exerceu e gastou na janela, mas já saiu, também entra. Quem não gastou devolve lista vazia.
 '''),
 ("code", '''
 def meses_entre(inicio, fim):
@@ -425,8 +437,8 @@ def meses_entre(inicio, fim):
 
 
 def buscar_despesas():
-    em_exercicio = get_paginado("/deputados")                          # só quem está no mandato hoje
-    tarefas = [(d["id"], ano, mes) for d in em_exercicio for ano, mes in meses_entre(INICIO, FIM)]
+    # legislatura inteira (não só quem está em exercício hoje): cobre suplentes e licenciados que gastaram na janela
+    tarefas = [(d["id"], ano, mes) for d in deputados for ano, mes in meses_entre(INICIO, FIM)]
     despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}),
                            tarefas, "despesas")
     # deputado × mês que vieram com TODAS as páginas: só esses podem substituir o que está no banco (notebook 03)
@@ -593,6 +605,11 @@ proposicoes = normalizar(ler("proposicoes"), ["id", "siglaTipo", "numero", "ano"
     "id": "id_proposicao", "siglaTipo": "sigla_tipo", "dataApresentacao": "data_apresentacao"})
 proposicoes = proposicoes[["id_proposicao", "sigla_tipo", "numero", "ano", "ementa", "data_apresentacao"]]
 proposicoes = proposicoes.merge(detalhe, on="id_proposicao", how="left")       # LEFT: não perde proposição sem detalhe
+# Detalhe que FALHOU na extração não é o mesmo que campo nulo na API: para essas proposições a carga só atualiza a listagem,
+# e situação, regime e palavras-chave já gravados ficam como estão (a próxima execução busca o detalhe de novo).
+COLUNAS_DETALHE = [c for c in detalhe.columns if c != "id_proposicao"]
+SEM_DETALHE = set(proposicoes["id_proposicao"]) - set(detalhe["id_proposicao"])
+print(len(SEM_DETALHE), "proposições sem detalhe nesta extração (detalhe preservado no banco)")
 
 proposicoes["data_apresentacao"] = pd.to_datetime(proposicoes["data_apresentacao"], errors="coerce")
 proposicoes["ementa"] = proposicoes["ementa"].astype("string").str.strip().str.replace(r"\\s+", " ", regex=True)
@@ -785,8 +802,13 @@ def upsert(tabela, df, lote=1000, con=None):
 
 
 CARGA = {}
-for nome, df in [("partidos", partidos), ("deputados", deputados), ("proposicoes", proposicoes),
-                 ("proposicao_autores", autores), ("votacoes", votacoes), ("votos", votos)]:
+CARGA["partidos"] = upsert("partidos", partidos)
+CARGA["deputados"] = upsert("deputados", deputados)
+sem = proposicoes["id_proposicao"].isin(SEM_DETALHE)
+CARGA["proposicoes"] = (upsert("proposicoes", proposicoes[~sem])
+                        + upsert("proposicoes", proposicoes[sem].drop(columns=COLUNAS_DETALHE)))   # sem detalhe: não sobrescreve com nulo
+CARGA["proposicoes_sem_detalhe"] = int(sem.sum())
+for nome, df in [("proposicao_autores", autores), ("votacoes", votacoes), ("votos", votos)]:
     CARGA[nome] = upsert(nome, df)
 
 # proposições que entraram AGORA (criado_em depois do início desta execução) ganham o id desta execução.
@@ -812,7 +834,9 @@ def por_mes(df):
 completas = {tuple(int(x) for x in p) for p in ler("despesas_particoes")}
 recebidas = {tuple(int(x) for x in k): int(n) for k, n in RECEBIDAS_POR_MES.items()}
 carregadas = por_mes(despesas)
-integras = [k for k, n in recebidas.items() if k in completas and carregadas.get(k, 0) == n]
+# toda partição COMPLETA entra, inclusive as que vieram vazias (a Câmara removeu tudo daquele mês): nelas o que estava
+# no banco sai. Recebido e carregado precisam bater (nenhuma linha barrada na validação).
+integras = sorted(k for k in completas if carregadas.get(k, 0) == recebidas.get(k, 0))
 with eng.begin() as con:
     CARGA["despesas"] = upsert("despesas", despesas, con=con)
     removidas = 0
@@ -827,7 +851,8 @@ with eng.begin() as con:
             {"dep": dep, "ano": ano, "mes": mes, "ids": list(despesas["id_despesa"])}).rowcount
 CARGA["despesas_substituidas"] = removidas
 CARGA["meses_substituidos"] = len(integras)
-CARGA["meses_so_upsert"] = len(recebidas) - len(integras)
+CARGA["meses_vazios_reconciliados"] = sum(1 for k in integras if recebidas.get(k, 0) == 0)
+CARGA["meses_so_upsert"] = len(set(recebidas) | completas) - len(integras)
 print(f"despesas: {len(integras)} deputado×mês completos substituídos ({removidas} lançamentos antigos saíram); "
       f"{CARGA['meses_so_upsert']} incompletos só receberam upsert")
 CARGA
@@ -895,6 +920,10 @@ PRECO_POR_MILHAO = {"text-embedding-3-small": (0.02, 0.0), "gpt-4o-mini": (0.15,
 - `vetor_sql`: o pgvector recebe o vetor como texto `'[0.12, -0.03, ...]'`.
 '''),
 ("code", '''
+from datetime import datetime
+LOG_CHAMADAS = ROOT / "execucoes" / str(EXEC_ID or "local") / "ia_chamadas.jsonl"
+
+
 def registrar_custo(etapa, modelo, itens, tokens_in, tokens_out=0, con=None):
     """Grava o custo de UMA chamada (ou lote) assim que ela volta: se o notebook cair depois, o que já foi pago está registrado.
     Modelo sem preço cadastrado é erro: custo zero silencioso esconderia gasto."""
@@ -902,6 +931,13 @@ def registrar_custo(etapa, modelo, itens, tokens_in, tokens_out=0, con=None):
         raise ValueError(f"Modelo {modelo!r} sem preço em PRECO_POR_MILHAO: cadastre antes de usar")
     p_in, p_out = PRECO_POR_MILHAO[modelo]
     custo = (tokens_in * p_in + tokens_out * p_out) / 1_000_000
+    # 1º um log em arquivo (vai para o artefato do Actions mesmo se a execução falhar): se a gravação no banco cair
+    # depois de a chamada ter sido paga, o gasto continua registrado e pode ser reconciliado com o painel da OpenAI.
+    LOG_CHAMADAS.parent.mkdir(parents=True, exist_ok=True)
+    with LOG_CHAMADAS.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"em": datetime.now().isoformat(timespec="seconds"), "execucao": EXEC_ID, "etapa": etapa,
+                            "modelo": modelo, "itens": itens, "tokens_entrada": tokens_in, "tokens_saida": tokens_out,
+                            "custo_usd": round(custo, 8)}) + "\n")
     sql = text("""insert into ia_custos (id_execucao, etapa, modelo, itens, tokens_entrada, tokens_saida, custo_usd)
                   values (:e, :et, :m, :i, :ti, :to, :c)""")
     params = {"e": EXEC_ID, "et": etapa, "m": modelo, "i": itens, "ti": tokens_in, "to": tokens_out, "c": custo}
@@ -972,6 +1008,7 @@ sql = """select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords
 if AMOSTRA:
     sql += f" limit {AMOSTRA}"
 novas = pd.read_sql(text(sql), eng, params={"modelo": EMBEDDING_MODEL})
+novas["vetor_novo"] = True                                   # embedding gerado agora (só esses são gravados no pgvector)
 print(len(novas), "proposições para classificar (novas ou com texto alterado)")
 
 P = np.empty((0, M.shape[1]), dtype=np.float32)
@@ -981,9 +1018,15 @@ if len(novas):
     P = np.asarray(P, dtype=np.float32)
 
 if RECLASSIFICAR:
-    antigas = pd.read_sql("""select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords, e.embedding::text as emb
-                             from proposicoes p join proposicao_embeddings e using (id_proposicao)""", eng)
+    # reaproveita só vetores do MESMO modelo e do texto ATUAL: vetor de outro modelo ou de ementa antiga não se compara
+    # com os temas de agora (esses esperam a vez na fila de novos embeddings, acima)
+    antigas = pd.read_sql(text("""select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords, e.embedding::text as emb
+                             from proposicoes p join proposicao_embeddings e using (id_proposicao)
+                             where e.modelo = :modelo
+                               and e.hash_entrada = md5(p.ementa || ' ' || coalesce(p.keywords, ''))"""), eng,
+                          params={"modelo": EMBEDDING_MODEL})
     antigas = antigas[~antigas["id_proposicao"].isin(novas["id_proposicao"])]
+    antigas["vetor_novo"] = False
     if len(antigas):
         P_antigas = np.stack(antigas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))
         novas = pd.concat([novas, antigas.drop(columns="emb")], ignore_index=True)
@@ -1052,12 +1095,13 @@ if len(novas):
 if len(novas):
     with eng.begin() as con:
         for r, v in zip(novas.itertuples(), P):
-            con.execute(text("""insert into proposicao_embeddings (id_proposicao, modelo, embedding, hash_entrada)
+            if r.vetor_novo:                                  # vetor reaproveitado já está gravado com o modelo certo
+                con.execute(text("""insert into proposicao_embeddings (id_proposicao, modelo, embedding, hash_entrada)
                                 select :i, :m, cast(:v as vector), md5(p.ementa || ' ' || coalesce(p.keywords, ''))
                                 from proposicoes p where p.id_proposicao = :i
                                 on conflict (id_proposicao) do update set embedding = excluded.embedding,
                                   modelo = excluded.modelo, hash_entrada = excluded.hash_entrada, gerado_em = now()"""),
-                        {"i": int(r.id_proposicao), "m": EMBEDDING_MODEL, "v": vetor_sql(v)})
+                            {"i": int(r.id_proposicao), "m": EMBEDDING_MODEL, "v": vetor_sql(v)})
             con.execute(text("""update proposicoes set id_tema = :t, tema_similaridade = :s, tema_margem = :mg,
                                 tema_metodo = :me where id_proposicao = :i"""),
                         {"t": int(r.id_tema), "s": round(float(r.similaridade), 4), "mg": round(float(r.margem), 4),
@@ -1115,7 +1159,7 @@ alvo = pd.read_sql(text("""
     with semana as (          -- posição no ranking calculada SÓ entre as proposições dos últimos 7 dias
         select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
         from proposicoes
-        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days')
+        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7)
     select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
@@ -1145,7 +1189,8 @@ print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_ou
 ## 6b. Lote de alertas desta execução
 Cada proposição de **tema crítico** apresentada nos últimos 7 dias e que ainda não foi avisada entra na tabela `alertas`
 com o id desta execução. A chave primária é a proposição: ela entra em **um** lote só, então nunca é avisada duas vezes.
-O n8n envia os lotes das execuções ainda não enviadas (inclusive de um dia em que o e-mail falhou), sem limite de quantidade.
+O n8n envia tudo o que tem `enviado_em` nulo (inclusive de um dia em que o e-mail falhou), sem limite de quantidade, e marca
+`enviado_em` só nas proposições que foram no e-mail. O estado da entrega fica no banco, não no n8n.
 '''),
 ("code", '''
 if EXEC_ID:
@@ -1155,7 +1200,7 @@ if EXEC_ID:
             select p.id_proposicao, :e
             from proposicoes p join temas t using (id_tema)
             where t.critico
-              and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo') - interval '7 days'
+              and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7
             on conflict (id_proposicao) do nothing"""), {"e": EXEC_ID}).rowcount
     print(novos, "proposições críticas entraram no lote de alerta desta execução")
 '''),
