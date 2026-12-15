@@ -50,6 +50,8 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | "Recém-apresentada" em projeto de até 3 meses | A linha Status traz a data em que a proposição chegou à Câmara |
 | 37 de 660 proposições com situação desatualizada: a Câmara muda o texto sem registrar tramitação | A carga diária confere todas as dos últimos 30 dias; às segundas, as dos últimos 90 |
 | Projetos sobre exercício de profissão e risco ocupacional não passavam pelo modelo mais forte | Entraram no sinal de matéria crítica, com teste |
+| Projeto já enviado à sanção aparecia como "em análise pelo Senado", porque a API da Câmara mantém a situação anterior | A situação passa a considerar também o último despacho registrado |
+| Deputado com despesa sem mês ou ano tinha os lançamentos do período substituídos sem conferência possível | Esse deputado não é mais substituído na carga; fica o que já estava gravado, com teste |
 | Lista de votos ou de autores vazia passava como carga completa | O placar na descrição da votação diz quantos votos esperar; faltando, conta como falha |
 
 ## 5. Incidentes

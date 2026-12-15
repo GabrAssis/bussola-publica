@@ -71,6 +71,12 @@ class Notebooks(unittest.TestCase):
         self.assertTrue(f("obrigatório nulo: ementa") and f("data fora do intervalo") and f("deputado fora da dimensão"))
         self.assertFalse(f("duplicado por ['id_deputado']") or f("valor_documento = 0"))
 
+    def test_deputado_com_lancamento_sem_mes_ou_ano_nao_e_substituido(self):                                         # 7ª rodada
+        f = funcao("03_transformacao_carga.ipynb", "sem_competencia")
+        df = pd.DataFrame({"id_deputado": [1, 1, 2, 3, 4], "ano": [2026, 2026, None, "2026", 2026], "mes": [9, None, 9, "10", "x"]})
+        self.assertEqual(f(df), {1, 2, 4})
+        self.assertEqual(f(df.iloc[[0, 3]]), set())
+
     def test_id_da_despesa_com_campos_vazios(self):                     # falha real da execução 31 (data_documento nula)
         vazios = {"data_documento": None, "codLote": None, "parcela": None, "valor_glosa": None, "nome_fornecedor": None}
         a, b, c = ids({}, vazios, {**vazios, "valor_documento": 11.0})
@@ -141,7 +147,8 @@ class Notebooks(unittest.TestCase):
         for ementa in ("Institui o Piso Nacional do Plantão Médico", "Altera a Lei Geral de Telecomunicações",
                        "Altera a Lei Complementar nº 200, de 30 de agosto de 2023", "Altera a Lei Complementar nº?200, de 2023",
                        "Dispõe sobre o exercício da profissão de podólogo", "Assegura o exercício da advocacia em todo o país",      # 6ª rodada
-                       "Extingue a inscrição suplementar na Ordem dos Advogados do Brasil", "Gestão preventiva dos riscos ocupacionais"):
+                       "Extingue a inscrição suplementar na Ordem dos Advogados do Brasil", "Gestão preventiva dos riscos ocupacionais",
+                       "Base de cálculo do adicional de insalubridade", "Dispensa de inscrição suplementar para advogados"):       # 7ª rodada
             self.assertTrue(sinal["SINAL_CRITICO"].search(ementa), ementa)
         for ementa in ("Institui o Dia Nacional do Médico", "Inscrição de imóvel no cadastro rural", "No exercício da função pública"):
             self.assertIsNone(sinal["SINAL_CRITICO"].search(ementa), ementa)
@@ -195,6 +202,8 @@ class Notebooks(unittest.TestCase):
         publicidade = "Altera a Lei nº 8.078, para vedar a utilização de sistemas de inteligência artificial na publicidade de alimentos"
         self.assertEqual((f(publicidade, "Economia"), f(publicidade, tec)), (tec, None))
         self.assertEqual(f("Estabelece diretrizes para a cobertura universal do Censo Demográfico", tec), "outro")
+        self.assertEqual(f("Altera a Lei nº 9.472, de 16 de julho de 1997, para vedar a exigência de prazo mínimo", "Economia"), tec)   # 7ª rodada
+        self.assertIsNone(f("Altera a Lei nº 9.503, de 23 de setembro de 1997", "Infraestrutura"))
         self.assertIsNone(f("Cruza dados do Censo Escolar com as folhas de pagamento", "Educação"))
         for ementa in ("Aumenta a pena do estelionato praticado com o uso de inteligência artificial",
                        "Institui normas de proteção do trabalhador frente à vigilância por sistemas de inteligência artificial"):

@@ -144,6 +144,15 @@ comment on view dash_deputados is 'Dashboard público · 10 deputados com mais p
 comment on view dash_despesas is 'Dashboard público · gasto líquido da cota por tipo de despesa (despesas menos estornos).';
 comment on view dash_execucoes is 'Dashboard público · últimas 15 execuções do pipeline, com a origem (n8n, agendado ou manual).';
 comment on view dash_custos is 'Dashboard público · custo acumulado da IA por etapa.';
+comment on view dash_indicadores is 'Dashboard público · indicadores-síntese do período: velocidade, escala, custo, confiança da IA e saúde da automação.';
+comment on view dash_funil is 'Dashboard público · em que etapa da tramitação estão as proposições (todas e temas críticos).';
+comment on view dash_urgentes is 'Dashboard público · temas críticos em urgência ou prioridade, ainda em tramitação na Câmara.';
+comment on view dash_autores_criticos is 'Dashboard público · os 3 deputados com mais proposições em cada tema crítico.';
+comment on view dash_origem is 'Dashboard público · de onde vêm as proposições: deputados, comissões, Executivo ou outros órgãos.';
+comment on view dash_coesao is 'Dashboard público · % dos votos iguais ao voto majoritário do próprio partido.';
+comment on view dash_revisar is 'Dashboard público · temas críticos com a menor margem, para conferência por amostragem.';
+comment on view dash_janelas is 'Auxiliar, não exposta · as janelas de 30 e 90 dias, no horário de Brasília.';
+comment on view dash_etapa is 'Auxiliar, não exposta · traduz a situação da Câmara em etapas de tramitação.';
 
 comment on table raw_api is 'BRUTO · Camada bruta (landing zone): os registros como vieram da API da Câmara, gravados antes de qualquer tratamento, consolidados por dia e etapa (reexecutar no mesmo dia substitui). Cada execução também fica como artefato do GitHub Actions por 14 dias.';
 comment on column raw_api.data_carga is 'Dia da carga (fim da janela). Junto com etapa, forma a chave.';

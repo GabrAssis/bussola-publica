@@ -916,6 +916,12 @@ despesas["data_documento"] = pd.to_datetime(despesas["data_documento"], errors="
 despesas["tipo_despesa"] = despesas["tipo_despesa"].astype("string").str.strip().str.rstrip(".")
 # quantos lançamentos cada deputado × mês trouxe da API, ANTES das validações (usado na substituição do mês, seção 9)
 RECEBIDAS_POR_MES = despesas.groupby(["id_deputado", "ano", "mes"]).size()
+# lançamento sem ano ou mês legível não dá para atribuir a um mês: nenhum mês desse deputado é substituído nesta carga
+def sem_competencia(df):
+    ilegivel = pd.to_numeric(df["ano"], errors="coerce").isna() | pd.to_numeric(df["mes"], errors="coerce").isna()
+    return set(df.loc[ilegivel, "id_deputado"].dropna().astype(int))
+
+SEM_COMPETENCIA = sem_competencia(despesas)
 
 for c in ["ano", "mes", "valor_documento", "valor_liquido", "valor_glosa"]:      # texto não numérico vira nulo e cai na regra de obrigatório
     despesas[c] = pd.to_numeric(despesas[c], errors="coerce")
@@ -1130,12 +1136,14 @@ with eng.begin() as con:
     for id_prop, (dia, destino) in saidas.items():
         con.execute(text("update proposicoes set saida_camara_em = :d, saida_camara_destino = :t where id_proposicao = :i"),
                     {"d": dia, "t": destino, "i": id_prop})
-    # A situação que o cliente lê: a da API, exceto quando a matéria já saiu da Câmara e a API ainda mostra um ato interno.
+    # A situação que o cliente lê: a da API, exceto quando a matéria já saiu da Câmara e a API ainda mostra um ato interno,
+    # ou diz "apreciação pelo Senado" de um projeto que a tramitação mandou à sanção (veio do Senado e foi aprovado sem mudança).
     CARGA["situacoes_corrigidas"] = con.execute(text("""
         with nova as (
           select id_proposicao,
-                 case when saida_camara_em is not null and coalesce(situacao_api, '') !~*
+                 case when saida_camara_em is not null and (coalesce(situacao_api, '') !~*
                            '^(transformad|vetad|arquivad|aguardando (san|envio|promulga|aprecia[^ ]* pelo senado))'
+                           or (saida_camara_destino <> 'enviada ao Senado' and situacao_api ~* 'pelo senado'))
                       then 'Aprovada pela Câmara em ' || to_char(saida_camara_em, 'DD/MM/YYYY') || ' e ' || saida_camara_destino
                       else situacao_api end as situacao
           from proposicoes)
@@ -1177,7 +1185,7 @@ with eng.connect() as con:
     no_banco = {(d, a, m): n for d, a, m, n in con.execute(text("select id_deputado, ano, mes, count(*) from despesas group by 1, 2, 3"))}
 suspeitas = sorted(k for k in completas if suspeita(recebidas.get(k, 0), no_banco.get(k, 0)))
 # recebido e carregado precisam bater (nenhuma linha barrada na validação)
-integras = sorted(k for k in completas if carregadas.get(k, 0) == recebidas.get(k, 0) and k not in set(suspeitas))
+integras = sorted(k for k in completas if carregadas.get(k, 0) == recebidas.get(k, 0) and k not in set(suspeitas) and k[0] not in SEM_COMPETENCIA)
 CARGA["meses_suspeitos"] = len(suspeitas)
 CARGA["meses_de_despesa"] = len({(a, m) for _, a, m in completas})      # 4 ou mais: a carga da semana já refez os meses antigos
 if suspeitas:
@@ -1470,7 +1478,8 @@ Critérios:
 
 SINAL_CRITICO = re.compile(r"cr[ée]dito (extraordin[áa]rio|suplementar|especial)\\b|regulament\\w+ (d?o exerc[íi]cio )?(d?as? )?profiss"
                            r"|exerc[íi]cio d[aeo]s? (profiss|advocacia)|inscri[çc][ãa]o [^.;]{0,40}(Ordem dos Advogados|conselhos? (regiona|federa|profissiona))"
-                           r"|riscos? (ocupaciona|psicossocia)"
+                           r"|conselho seccional|inscri[çc][ãa]o suplementar|disp[õo]e sobre a profiss[ãa]o"
+                           r"|riscos? (ocupaciona|psicossocia)|insalubridade|adicional de periculosidade|seguro-desemprego|Lei n\\S* 9\\.472"
                            r"|\\bpiso (salarial|nacional|do plant)|telecomunica|regime fiscal|gest[ãa]o fiscal|responsabilidade fiscal|Complementar n\\S*\\s*(101|200),", re.I)
 
 
@@ -1672,17 +1681,19 @@ print(len(mudancas), "alinhadas ao tema do grupo:", [base.at[i, "identificacao"]
 ("md", '''
 ## 4e. Regra fixa onde o LLM já errou contra o próprio critério
 O critério diz que regra sobre o uso de inteligência artificial é Tecnologia "em qualquer setor" e que censo fica no tema da matéria. Mesmo assim, o LLM
-mandou a proibição de IA na publicidade para Economia e o Censo Demográfico para Tecnologia. Esses dois casos viraram regra, com teste: `regra_fixa`.
+mandou a proibição de IA na publicidade para Economia, o Censo Demográfico para Tecnologia e uma mudança na Lei Geral de Telecomunicações para Economia.
+Esses três casos viraram regra, com teste: `regra_fixa`.
 '''),
 ("code", '''
 TECNOLOGIA = "Tecnologia e Inovação"
 REGRA_IA = re.compile(r"\\b(?:ved|pro[íi]b|limit|regul|disciplin)\\w*\\s+(?:[ao]\\s+)?(?:uso|utilização|emprego)\\s+d\\w+\\s+(?:\\w+\\s+d\\w+\\s+)?intelig[êe]ncia artificial", re.I)
+REGRA_TELECOM = re.compile(r"\\balter\\w+ [^.;]{0,40}\\bLei n\\S* 9\\.472\\b", re.I)          # Lei Geral de Telecomunicações
 REGRA_CENSO = re.compile(r"\\bcenso\\s+(?:demogr|escolar|agropec|populacional)", re.I)
 
 
 def tema_por_regra(ementa, tema):
     """Nome do tema certo, "outro" (o mais próximo fora Tecnologia) ou None quando nenhuma regra se aplica."""
-    if REGRA_IA.search(ementa or ""):
+    if REGRA_IA.search(ementa or "") or REGRA_TELECOM.search(ementa or ""):
         return None if tema == TECNOLOGIA else TECNOLOGIA
     return "outro" if tema == TECNOLOGIA and REGRA_CENSO.search(ementa or "") else None
 

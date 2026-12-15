@@ -85,7 +85,7 @@ seta(bruto, trf)
 seta(trf, banco, "upsert")
 
 ia = caixa("04 · Camada de IA\nembeddings + cosseno,\ndesempate e resumo (LLM)", 1200, 190, w=230, cor=ROXO)
-openai = caixa("OpenAI\ntext-embedding-3-small\ngpt-4o-mini", 1530, 190, cor=CINZA)
+openai = caixa("OpenAI · embeddings\ngpt-4o-mini, gpt-4.1-mini\ne gpt-4o (árbitro)", 1530, 190, cor=CINZA)
 seta(banco, ia, "lê e grava tema/resumo", lado="v")
 seta(ia, openai, "custo em ia_custos")
 
