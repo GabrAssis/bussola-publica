@@ -149,26 +149,26 @@ select * from vw_partido_votacoes order by votos_registrados desc;
 select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
 ```
 
-**Fotografia do banco em 14/12/2026, antes da carga diária das 20h** (o mínimo pedido são 30 dias; carregamos também 3 meses, de 15/09 a 14/12/2026). Os números do portal são recalculados a cada carga, por isso podem ser um pouco maiores que esta fotografia:
+**Fotografia do banco em 15/12/2026, depois da recarga completa do período (execução 32)**. O mínimo pedido são 30 dias; o banco tem 3 meses, de 15/09 a 15/12/2026. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
 
-| Tabela | Últimos 30 dias | Últimos 3 meses | | Qualidade de dados | |
+| Tabela | Últimos 30 dias | Banco inteiro (desde 15/09) | | Qualidade de dados | |
 |---|---:|---:|---|---|---:|
-| proposições (PL, PLP, PEC, MPV, PDL) | **543** | **1.243** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
-| votações do Plenário | **322** | **575** | | despesas com valor do documento = 0 | rejeitadas |
+| proposições (PL, PLP, PEC, MPV, PDL) | **551** | **1.257** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
+| votações do Plenário | **333** | **586** | | despesas com valor do documento = 0 | rejeitadas |
 | votos nominais | **15.878** | **17.172** | | despesas com sinal invertido pela API | normalizadas |
-| despesas da cota parlamentar | **8.646** (R$ 13,5 mi) | **27.262** (R$ 44,9 mi) | | estornos de passagem (valor negativo) | **274** guardados como estorno |
-| deputados · partidos · autorias | | 649 · 21 · 1.936 | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
+| despesas da cota parlamentar | **8.653** (R$ 13,5 mi) | **27.816** (R$ 45,6 mi) | | estornos de passagem (valor negativo) | **274** guardados como estorno |
+| deputados · partidos · autorias | | 649 · 21 · 1.945 | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
 
 O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
 
-**Custo total da camada de IA: US$ 0,062 em 14/12/2026** (cerca de 33 centavos de real), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, cerca de US$ 0,03 por rodada) é medida à parte e não entra nessa soma:
+**Custo total da camada de IA: US$ 0,063 em 15/12/2026** (menos de 40 centavos de real), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, cerca de US$ 0,03 por rodada) é medida à parte e não entra nessa soma:
 
 | Etapa | Itens | Custo (US$) |
 |---|---:|---:|
-| Embeddings das proposições (`text-embedding-3-small`) | 1.802 | 0,0050 |
-| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 569 | 0,0138 |
-| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 344 | 0,0290 |
-| Checagem de fidelidade dos resumos (`gpt-4o-mini`) | 265 | 0,0137 |
+| Embeddings das proposições (`text-embedding-3-small`) | 1.808 | 0,0050 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 578 | 0,0140 |
+| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 353 | 0,0298 |
+| Checagem de fidelidade dos resumos (`gpt-4o-mini`) | 274 | 0,0142 |
 
 > Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
 > Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
@@ -318,7 +318,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 | `python scripts/gerar_n8n.py n8n` | Os 2 JSON de workflow do n8n, com credenciais e e-mail de exemplo |
 | `python scripts/exportar_portal.py` | Os dados do portal (`docs/data/`): cópia das views do dashboard e dicionário do banco |
 
-**Testes:** `python -m unittest discover -s tests` (sem banco, API nem chaves). Cobrem a recuperação de cargas ([`recuperacao.py`](recuperacao.py)), inclusive 300 históricos aleatórios, as regras de execução do `pipeline.py`, a paginação do notebook 02, a escolha das votações a reconciliar (03) e a leitura da resposta do desempate (04). Rodam no GitHub a cada push ([`testes.yml`](.github/workflows/testes.yml)). Não cobrem o restante da transformação, a gravação no banco nem as chamadas de IA.
+**Testes:** `python -m unittest discover -s tests` (sem banco, API nem chaves). Cobrem a recuperação de cargas ([`recuperacao.py`](recuperacao.py)), inclusive 300 históricos aleatórios, as regras de execução do `pipeline.py`, a paginação do notebook 02, o id das despesas e a escolha das votações a reconciliar (03) e a leitura da resposta do desempate (04). Rodam no GitHub a cada push ([`testes.yml`](.github/workflows/testes.yml)). Não cobrem o restante da transformação, a gravação no banco nem as chamadas de IA.
 
 ## 8. Limitações conhecidas
 
@@ -338,7 +338,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução completa fica como artefato do Actions por 14 dias.
 - **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); a amostra ainda é pequena e cresce com a operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions (6h30) garante a **carga**; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
-- **Status da operação (14/12/2026, noite):** os dois fluxos atuais estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h) e o cron do Actions (6h30) está ativo; a primeira execução agendada é a de 15/12/2026. As execuções 25 e 26 passaram pelo caminho completo do n8n (id `n8n-…`, alerta enviado e `enviado_em` marcado), mas foram disparadas pelo botão de teste; por isso foram reclassificadas no banco como teste manual (id `n8nteste-…`), por correção pontual depois da 9ª auditoria. Todas as execuções de 14/12 foram testes. Desde a correção da 7ª auditoria, o botão de teste do n8n gera id `n8nteste-…` e é registrado como manual: só o agendamento (`n8n-…`) e o cron contam como carga automática, então um teste não suprime o cron de segurança das 6h30. A tabela `pipeline_execucoes` mostra a origem e o id de cada uma.
+- **Status da operação (14/12/2026, noite):** os dois fluxos atuais estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h) e o cron do Actions (6h30) está ativo; a primeira execução agendada é a de 15/12/2026. As execuções 25 e 26 passaram pelo caminho completo do n8n (id `n8n-…`, alerta enviado e `enviado_em` marcado), mas foram disparadas pelo botão de teste; por isso foram reclassificadas no banco como teste manual (id `n8nteste-…`), por correção pontual depois da 9ª auditoria. Todas as execuções até a 32 foram testes ou cargas manuais. A 31 falhou por um defeito real (despesa sem data de documento quebrava o cálculo do id), corrigido com teste; a 32 recarregou o período inteiro, de 15/09 a 15/12/2026, sem nenhuma falha da API. Desde a correção da 7ª auditoria, o botão de teste do n8n gera id `n8nteste-…` e é registrado como manual: só o agendamento (`n8n-…`) e o cron contam como carga automática, então um teste não suprime o cron de segurança das 6h30. A tabela `pipeline_execucoes` mostra a origem e o id de cada uma.
 - **Falhas pontuais da API:** acima de 5% numa etapa a execução para com erro. Abaixo disso a carga segue como **parcial** (`falhas_api` no registro da execução e o detalhe em `dq_rejeicoes`), e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.
 - **Resumos da IA:** passam por duas travas antes de publicar (formato de 3 linhas e checagem de fidelidade por um segundo chamado do LLM). A checagem também é automática: reduz, mas não elimina, o risco de afirmação fora da fonte; o e-mail traz o link da proposição para conferência.
 - **Dependências:** as diretas estão fixadas em `requirements.txt` e todas as transitivas em `requirements.lock` (usado como *constraints* no Actions: `pip install -r requirements.txt -c requirements.lock`).
