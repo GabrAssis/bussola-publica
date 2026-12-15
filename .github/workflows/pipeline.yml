@@ -13,7 +13,11 @@ on:
         description: "Id do disparo (o n8n manda um por execução para acompanhar o resultado)"
         default: ""
   schedule:
+    # O GitHub não garante horário de cron: atrasa e às vezes descarta o disparo (em 15/12/2026 o das 06h30 não veio).
+    # Por isso são três chances; com a carga do dia já completa, as seguintes terminam sem fazer nada.
     - cron: "30 9 * * *"   # 06h30 em Brasília (UTC-3)
+    - cron: "7 12 * * *"   # 09h07
+    - cron: "37 14 * * *"  # 11h37
 
 # O workflow só lê o repositório; nada aqui precisa escrever no GitHub
 permissions:
