@@ -867,6 +867,35 @@ footer{font-size:12.5px}
   .ato-cab h2{font-size:20px}
 }
 
+
+/* ───────── "i" de método, popover e ampliação de imagens ───────── */
+.info{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;vertical-align:2px;border-radius:50%;border:1px solid currentColor;
+  background:transparent;color:var(--text-3);font:italic 600 11px/1 Georgia,serif;cursor:pointer;padding:0;opacity:.85;transition:color .2s,border-color .2s,background .2s;flex:none;letter-spacing:0;text-transform:none}
+.info:hover,.info:focus-visible,.info[aria-expanded=true]{color:#fff;background:var(--azul);border-color:var(--azul);opacity:1;outline:none}
+.escuro .info,.dado .info{color:inherit}
+.info-demo{cursor:default;vertical-align:1px}
+#infoPop{position:fixed;z-index:9000;max-width:340px;background:var(--azul-escuro);color:#eef3fb;border-radius:14px;padding:14px 16px;font:400 13.5px/1.5 var(--sans);
+  box-shadow:0 20px 50px -18px rgba(5,12,25,.6);opacity:0;transform:translateY(4px);pointer-events:none;transition:opacity .15s,transform .15s}
+#infoPop.on{opacity:1;transform:none;pointer-events:auto}
+#infoPop b{display:block;font-weight:600;color:#fff;margin-bottom:4px}
+#infoPop p{margin:0}#infoPop p+p{margin-top:8px;color:#c9d6ea;font-size:12.5px}
+[data-tema=escuro] #infoPop{background:#fff;color:#1b2a40}[data-tema=escuro] #infoPop b{color:#0b1830}[data-tema=escuro] #infoPop p+p{color:#46566e}
+[data-zoom]{position:relative;cursor:zoom-in}
+.ver-mais{position:absolute;right:12px;top:12px;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:rgba(11,24,48,.82);color:#fff;
+  font:600 12px var(--sans);backdrop-filter:blur(6px);box-shadow:0 6px 18px -8px rgba(0,0,0,.5);transition:background .2s,transform .2s;pointer-events:none}
+.ver-mais .ico{width:14px;height:14px}
+[data-zoom]:hover .ver-mais,[data-zoom]:focus-visible .ver-mais{background:var(--azul);transform:translateY(-1px)}
+.mail-card .ver-mais{z-index:2}
+#lightbox{position:fixed;inset:0;z-index:9500;background:rgba(5,12,25,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:4vh 4vw;cursor:zoom-out}
+#lightbox.on{display:flex}
+#lightbox img{max-width:100%;max-height:84vh;border-radius:14px;box-shadow:0 30px 80px -20px #000;background:#fff;cursor:default}
+#lightbox p{color:#e6edf7;font:500 14px var(--sans);margin:0}
+#lightbox .lb-x{position:absolute;top:18px;right:22px;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;font-size:24px;line-height:1;cursor:pointer}
+#lightbox .lb-x:hover{background:rgba(255,255,255,.12)}
+.calc-tab{margin:18px 0 26px}.calc-tab h3{margin-bottom:8px}
+.calc-tab td:first-child{font-weight:600;white-space:nowrap}.calc-tab td:last-child{width:24%}.calc-tab td:last-child code{word-break:break-word;overflow-wrap:anywhere;white-space:normal}.calc-tab td small{display:block;margin-top:6px;color:var(--text-3)}
+@media (max-width:640px){.calc-tab td:first-child{white-space:normal}.ver-mais{font-size:11px;padding:5px 9px}}
+@media print{.info,.ver-mais,#infoPop,#lightbox{display:none!important}}
 </style>
 </head>
 <body>
@@ -1022,11 +1051,11 @@ footer{font-size:12.5px}
         <h2 class="title" style="margin-bottom:0">Cada proposição chega <span class="grad">classificada e resumida.</span></h2>
       </div>
       <div class="trilho" id="trilhoIA">
-        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 01 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas</div></article>
-        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros. Ele não pode inventar tema fora da lista.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM</div></article>
-        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 03 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período</div></article>
-        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 04 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas</div></article>
-        <article class="ia-card mail-card"><div class="mail"><div class="bar"><span class="pt-am"></span>Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 01 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas <button class="info" type="button" data-info="m_triadas" aria-label="Como é calculado">i</button></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros. Ele não pode inventar tema fora da lista.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM <button class="info" type="button" data-info="m_desempate" aria-label="Como é calculado">i</button></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 03 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período <button class="info" type="button" data-info="m_resumos" aria-label="Como é calculado">i</button></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 04 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas <button class="info" type="button" data-info="k_custo" aria-label="Como é calculado">i</button></div></article>
+        <article class="ia-card mail-card" data-zoom="img/email-radar.png" data-leg="Modelo do e-mail: radar semanal recebido de verdade" tabindex="0" role="button" aria-label="Ampliar o e-mail real do radar semanal"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver o e-mail real</span><div class="mail"><div class="bar"><span class="pt-am"></span>Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
       </div>
     </div>
   </section>
@@ -1047,9 +1076,9 @@ footer{font-size:12.5px}
       <p class="lead reveal d2">Uma leitura do período em números: o que entrou, o que pede ação, quem move os temas, como o Plenário vota e se a automação é confiável. Últimos 30 dias, direto do banco.</p>
       <div class="ind-grid" id="indHome"></div>
       <div class="galeria" id="galeria">
-        <figure class="reveal d1"><img src="img/dashboard.png" alt="Dashboard lendo o banco" loading="lazy"><figcaption>Dashboard lendo o banco</figcaption></figure>
-        <figure class="reveal d2"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado com sucesso" loading="lazy"><figcaption>n8n: pipeline diário executado</figcaption></figure>
-        <figure class="reveal d3"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"><figcaption>E-mail do radar semanal recebido</figcaption></figure>
+        <figure data-zoom="img/dashboard.png" data-leg="Dashboard lendo o banco" tabindex="0" role="button" aria-label="Ampliar: Dashboard lendo o banco" class="reveal d1"><img src="img/dashboard.png" alt="Dashboard lendo o banco" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>Dashboard lendo o banco</figcaption></figure>
+        <figure data-zoom="img/n8n-workflow.png" data-leg="n8n: pipeline diário executado" tabindex="0" role="button" aria-label="Ampliar: n8n: pipeline diário executado" class="reveal d2"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado com sucesso" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>n8n: pipeline diário executado</figcaption></figure>
+        <figure data-zoom="img/email-radar.png" data-leg="E-mail do radar semanal recebido" tabindex="0" role="button" aria-label="Ampliar: E-mail do radar semanal recebido" class="reveal d3"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>E-mail do radar semanal recebido</figcaption></figure>
       </div>
     </div>
   </section>
@@ -1111,13 +1140,13 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">01 · O que entrou</span><h2 id="m1">&nbsp;</h2><p id="p1"></p></div>
       <div class="box">
-        <h3>Proposições críticas por semana</h3>
+        <h3>Proposições críticas por semana <button class="info" type="button" data-info="g_semanas" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Tributário, Tecnologia e Trabalho. A última barra é a semana em curso, ainda parcial.</div>
         <div class="colunas" id="chartSemanas"></div><div class="eixo-x" id="eixoSemanas"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblSemanas"></div></details>
       </div>
       <div class="box">
-        <h3>Proposições por tema</h3>
+        <h3>Proposições por tema <button class="info" type="button" data-info="g_temas" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Classificação automática por embeddings, com desempate por LLM</div>
         <div class="ctrl" id="temaCtrl"><button class="chip on" data-k="qtd">30 dias</button><button class="chip" data-k="qtd_7d">Últimos 7 dias</button></div>
         <div class="legend"><span><i style="background:var(--series-2)"></i>Tema crítico</span><span><i style="background:var(--series-1)"></i>Demais temas</span></div>
@@ -1128,18 +1157,18 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">02 · O que exige ação</span><h2 id="m2">&nbsp;</h2><p id="p2"></p></div>
       <div class="box">
-        <h3>Em urgência, nos temas críticos</h3>
+        <h3>Em urgência, nos temas críticos <button class="info" type="button" data-info="g_urgentes" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Regime de urgência ou prioridade: pode ser votado a qualquer momento</div>
         <div class="lista-urg" id="urgentes"></div>
       </div>
       <div class="box">
-        <h3>Em que etapa estão</h3>
+        <h3>Em que etapa estão <button class="info" type="button" data-info="g_funil" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Funil de tramitação das proposições do período</div>
         <div class="legend"><span><i style="background:var(--azul)"></i>Todas</span><span><i style="background:var(--verde)"></i>Temas críticos</span></div>
         <div class="funil" id="funil"></div>
       </div>
       <div class="box">
-        <h3>As mais relevantes, já resumidas</h3>
+        <h3>As mais relevantes, já resumidas <button class="info" type="button" data-info="g_top" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Tema e resumo gerados por IA. Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema.</div>
         <div class="ctrl" id="topFilter"></div>
         <div class="props" id="topList"></div>
@@ -1148,17 +1177,17 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">03 · Com quem conversar</span><h2 id="m3">&nbsp;</h2><p id="p3"></p></div>
       <div class="box">
-        <h3>Quem propõe nos temas críticos</h3>
+        <h3>Quem propõe nos temas críticos <button class="info" type="button" data-info="g_autores" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Deputados com mais proposições em cada tema crítico</div>
         <div class="autores" id="autores"></div>
       </div>
       <div class="box">
-        <h3>De onde vêm as proposições</h3>
+        <h3>De onde vêm as proposições <button class="info" type="button" data-info="g_origem" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Primeiro autor de cada proposição normativa</div>
         <div class="empilhada" id="origem"></div><div class="leg-emp" id="origemLeg"></div>
       </div>
       <div class="box">
-        <h3>Deputados mais ativos</h3>
+        <h3>Deputados mais ativos <button class="info" type="button" data-info="g_deputados" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Proposições normativas de autoria no período</div>
         <div class="bars" id="chartDeputados"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblDeputados"></div></details>
@@ -1167,13 +1196,13 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">04 · Como o Plenário decide</span><h2 id="m4">&nbsp;</h2><p id="p4"></p></div>
       <div class="box">
-        <h3>Coesão partidária</h3>
+        <h3>Coesão partidária <button class="info" type="button" data-info="g_coesao" aria-label="Como é calculado">i</button></h3>
         <div class="sub">% dos votos iguais ao voto majoritário do próprio partido, nas votações nominais</div>
         <div class="bars" id="chartCoesao"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblCoesao"></div></details>
       </div>
       <div class="box">
-        <h3>Como cada partido votou</h3>
+        <h3>Como cada partido votou <button class="info" type="button" data-info="g_partidos" aria-label="Como é calculado">i</button></h3>
         <div class="sub">% de votos "Sim" nas votações nominais do Plenário (partidos com 100 votos ou mais)</div>
         <div class="bars" id="chartPartidos"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblPartidos"></div></details>
@@ -1182,7 +1211,7 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">05 · Dinheiro público em contexto</span><h2 id="m5">&nbsp;</h2><p id="p5"></p></div>
       <div class="box">
-        <h3>Para onde vai a cota parlamentar</h3>
+        <h3>Para onde vai a cota parlamentar <button class="info" type="button" data-info="g_despesas" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Gasto líquido por tipo de despesa (R$), já sem estornos</div>
         <div class="bars" id="chartDespesas"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblDespesas"></div></details>
@@ -1191,18 +1220,18 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">06 · Dá para confiar nos números?</span><h2 id="m6">&nbsp;</h2><p id="p6"></p></div>
       <div class="box">
-        <h3>Onde um humano deve olhar</h3>
+        <h3>Onde um humano deve olhar <button class="info" type="button" data-info="g_revisar" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Temas críticos com a menor margem entre o 1º e o 2º tema</div>
         <div id="tblRevisar"></div>
       </div>
       <div class="box">
-        <h3>Saúde da automação</h3>
+        <h3>Saúde da automação <button class="info" type="button" data-info="g_saude" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Execuções do pipeline no período e as últimas registradas em <code>pipeline_execucoes</code></div>
         <div class="saude" id="saude"></div>
         <div id="tblExec" style="margin-top:16px"></div>
       </div>
       <div class="box">
-        <h3>Custo da IA</h3>
+        <h3>Custo da IA <button class="info" type="button" data-info="g_custos" aria-label="Como é calculado">i</button></h3>
         <div class="sub">Acumulado de todas as execuções, calculado pelos tokens reais (<code>ia_custos</code>)</div>
         <div id="tblCustos"></div>
       </div>
@@ -1223,7 +1252,7 @@ footer{font-size:12.5px}
   </div>
   <div class="wrap doc">
     <nav class="toc" id="toc">
-      <a href="#d-visao">Visão geral</a><a href="#d-arq">Arquitetura</a><a href="#d-etapas">Etapas do pipeline</a>
+      <a href="#d-visao">Visão geral</a><a href="#d-arq">Arquitetura</a><a href="#d-etapas">Etapas do pipeline</a><a href="#d-calculos">Cálculos e indicadores</a>
       <a href="#d-qualidade">Qualidade de dados</a><a href="#d-ia">Camada de IA e prompts</a><a href="#d-auto">Automação</a>
       <a href="#d-seg">Segurança</a><a href="#d-decisoes">Decisões e por quê</a><a href="#d-rodar">Como rodar</a><a href="#d-marca">Identidade visual</a><a href="#d-limites">Limitações</a>
     </nav>
@@ -1298,6 +1327,12 @@ footer{font-size:12.5px}
         <p>Detalhada na seção de automação.</p>
       </section>
 
+      <section id="d-calculos">
+        <h2>Como calculamos os indicadores</h2>
+        <p>Todo número do portal vem de uma <i>view</i> do banco (<code>sql/04_dashboard_publico.sql</code>), recalculada a cada carga diária. O período é contado a partir da data de apresentação na Câmara: últimos 30 ou 90 dias, no horário de Brasília. Em cada indicador, gráfico e métrica do portal, o botão <span class="info info-demo" aria-hidden="true">i</span> mostra a mesma explicação desta tabela.</p>
+        <div id="calcTabelas"></div>
+      </section>
+
       <section id="d-qualidade">
         <h2>Qualidade de dados</h2>
         <p>Cada regra remove as linhas inválidas e <b>registra quantas removeu</b> na tabela <code>dq_rejeicoes</code>. A qualidade fica medida, não escondida.</p>
@@ -1367,10 +1402,10 @@ Ementa: {ementa}</pre>
         <p>Credenciais do n8n: Postgres com o usuário <code>leitor</code> (o n8n só consulta), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
         <p><b>Evidência:</b> execução manual dos dois workflows em 14/12/2026. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta; o semanal enviou o radar.</p>
         <div class="shots">
-          <div class="shot"><img src="img/n8n-workflow.png" alt="Workflow diário executado no n8n" loading="lazy"></div>
-          <div class="shot"><img src="img/n8n-radar-semanal.png" alt="Workflow semanal executado no n8n" loading="lazy"></div>
-          <div class="shot"><img src="img/email-alerta.png" alt="E-mail de alerta recebido" loading="lazy"></div>
-          <div class="shot"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"></div>
+          <div class="shot" data-zoom="img/n8n-workflow.png" data-leg="Workflow diário executado no n8n" tabindex="0" role="button" aria-label="Ampliar: Workflow diário executado no n8n"><img src="img/n8n-workflow.png" alt="Workflow diário executado no n8n" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
+          <div class="shot" data-zoom="img/n8n-radar-semanal.png" data-leg="Workflow semanal executado no n8n" tabindex="0" role="button" aria-label="Ampliar: Workflow semanal executado no n8n"><img src="img/n8n-radar-semanal.png" alt="Workflow semanal executado no n8n" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
+          <div class="shot" data-zoom="img/email-alerta.png" data-leg="E-mail de alerta recebido" tabindex="0" role="button" aria-label="Ampliar: E-mail de alerta recebido"><img src="img/email-alerta.png" alt="E-mail de alerta recebido" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
+          <div class="shot" data-zoom="img/email-radar.png" data-leg="E-mail do radar semanal recebido" tabindex="0" role="button" aria-label="Ampliar: E-mail do radar semanal recebido"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
         </div>
       </section>
 
@@ -1641,9 +1676,9 @@ function render(){
     <span>${quando}</span><span>·</span><span>Dados de ${new Date(R.janela_inicio + "T12:00").toLocaleDateString("pt-BR")} a ${new Date(R.janela_fim + "T12:00").toLocaleDateString("pt-BR")}</span>
     <span>·</span><span>Fonte: ${vivo ? "Supabase · carga diária às 6h" : "fotografia de " + esc(window.SNAPSHOT._gerado_em).replace("T", " ")}</span>`;
 
-  const kp = [[fmt(R.proposicoes), "proposições normativas"], [fmt(R.criticas), "em temas críticos"], [fmt(R.votacoes), "votações no Plenário"],
-              [fmt(R.votos), "votos nominais"], [brl(R.gasto_cota), "gasto líquido da cota (já sem estornos)"], ["US$ " + fmt(R.custo_ia_usd, 3), "custo total da IA"]];
-  $("#kpis").innerHTML = kp.map(([v, t]) => `<div class="kpi"><div class="v">${v}</div><div class="t">${t}</div></div>`).join("");
+  const kp = [[fmt(R.proposicoes), "proposições normativas", "k_proposicoes"], [fmt(R.criticas), "em temas críticos", "k_criticas"], [fmt(R.votacoes), "votações no Plenário", "k_votacoes"],
+              [fmt(R.votos), "votos nominais", "k_votos"], [brl(R.gasto_cota), "gasto líquido da cota (já sem estornos)", "k_gasto"], ["US$ " + fmt(R.custo_ia_usd, 3), "custo total da IA", "k_custo"]];
+  $("#kpis").innerHTML = kp.map(([v, t, k]) => `<div class="kpi"><div class="v">${v}</div><div class="t">${t}${infoBtn(k)}</div></div>`).join("");
   $$("[data-key]").forEach(el => { const v = R[el.dataset.key]; if (v) el.dataset.count = v; });
 
   // top proposições
@@ -1957,33 +1992,36 @@ function indicadoresDe(V, todos){
   return [
     {rot:"Velocidade", v: I.latencia_mediana_h != null ? fmt(I.latencia_mediana_h, 1) : "—", u:"h", d:"mediana da apresentação na Câmara até a entrada no banco",
      dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.",
-     nota: +I.latencia_amostra
+     info: "i_velocidade", nota: +I.latencia_amostra
        ? `Amostra pequena: ${fmt(I.latencia_amostra)} proposições que entraram por cargas no formato diário (janela de 3 dias). As cargas históricas de 30 e 90 dias ficam fora. O número ganha peso a cada dia de operação.`
        : "Ainda sem amostra: o indicador conta só proposições que entraram por cargas no formato diário (janela de 3 dias), e não as cargas históricas de 30 e 90 dias. Ele se preenche com a operação diária."},
-    {rot:"Volume crítico", v: ult ? fmt(semanas[ult] || 0) : "—", u:"na última semana completa",
+    {rot:"Volume crítico", info:"i_volume", v: ult ? fmt(semanas[ult] || 0) : "—", u:"na última semana completa",
      d: varPct == null ? "poucas semanas completas para comparar" : `${varPct >= 0 ? "+" : ""}${varPct}% contra a média das ${anteriores.length} semanas completas anteriores`,
      dor:"Ninguém sabia quantas proposições por tema entram por semana."},
-    {rot:"Urgência", v: fmt((V.dash_urgentes || []).length), u:"em tema crítico", d:"em regime de urgência ou prioridade",
+    {rot:"Urgência", info:"i_urgencia", v: fmt((V.dash_urgentes || []).length), u:"em tema crítico", d:"em regime de urgência ou prioridade",
      dor:"O que pode ser votado rápido e precisa ser lido primeiro?"},
-    {rot:"Tramitação", v: fmt(pronta.criticas || 0), u:"prontas para votar", d:`entre as críticas · ${fmt(pronta.todas || 0)} no total`,
+    {rot:"Tramitação", info:"i_tramitacao", v: fmt(pronta.criticas || 0), u:"prontas para votar", d:`entre as críticas · ${fmt(pronta.todas || 0)} no total`,
      dor:"\"Em que pé está?\" é a primeira pergunta do cliente."},
-    {rot:"Quem propõe", v: pctDep + "%", u:"de deputados", d:"o resto vem de comissões, do Executivo e de outros órgãos",
+    {rot:"Quem propõe", info:"i_origem", v: pctDep + "%", u:"de deputados", d:"o resto vem de comissões, do Executivo e de outros órgãos",
      dor:"Com quem a equipe de relações governamentais deve conversar?"},
-    {rot:"Coesão partidária", v: fmt(coesMed, 1) + "%", u:"média", d:`mais coeso: ${esc(maisCoeso.partido || "—")} (${fmt(maisCoeso.coesao, 1)}%)`,
+    {rot:"Coesão partidária", info:"i_coesao", v: fmt(coesMed, 1) + "%", u:"média", d:`mais coeso: ${esc(maisCoeso.partido || "—")} (${fmt(maisCoeso.coesao, 1)}%)`,
      dor:"Dá para prever o voto? Coesão alta indica voto em bloco, então a orientação da liderança ajuda a antecipar o resultado."},
-    {rot:"Escala (estimativa)", v: "~" + fmt(I.horas_poupadas), u:"h de leitura", d:`estimativa: ${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min por proposição (premissa, não medido) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} de IA por proposição`,
+    {rot:"Escala (estimativa)", info:"i_escala", v: "~" + fmt(I.horas_poupadas), u:"h de leitura", d:`estimativa: ${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min por proposição (premissa, não medido) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} de IA por proposição`,
      dor:"Cada cliente novo exigia mais horas de analista."},
-    {rot:"Classificação da IA", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% desempatadas pelo LLM · ${fmt(I.margem_baixa)} com margem baixa na fila de revisão humana`,
+    {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% desempatadas pelo LLM · ${fmt(I.margem_baixa)} com margem baixa na fila de revisão humana`,
      dor:"Posso confiar na classificação? E onde um humano deve olhar?"},
-    {rot:"Saúde da automação", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "de sucesso" : "aguardando 06h",
+    {rot:"Saúde da automação", info:"i_saude", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "de sucesso" : "aguardando 06h",
      d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
      dor:"Não veio alerta porque não houve nada ou porque quebrou?"},
   ];
 }
 function desenharIndicadores(alvo, lista, revelar = false){
-  alvo.innerHTML = lista.map(c => `<div class="ind ${revelar ? "reveal" : ""}"><div class="rot">${c.rot}</div>
+  // a nota de método (ex.: tamanho da amostra) não fica no cartão: vai para o "i" e para a documentação
+  lista.forEach(c => { if (c.info && INFO[c.info]) INFO[c.info].extra = c.nota || ""; });
+  alvo.innerHTML = lista.map(c => `<div class="ind ${revelar ? "reveal" : ""}"><div class="rot">${c.rot}${infoBtn(c.info)}</div>
     <div class="v">${c.v}<small>${c.u}</small></div><div class="d">${c.d}</div>
-    <div class="dor"><b>Dor:</b> ${c.dor}</div>${c.nota ? `<div class="nota">${c.nota}</div>` : ""}</div>`).join("");
+    <div class="dor"><b>Dor:</b> ${c.dor}</div></div>`).join("");
+  renderCalculos();
 }
 function renderRelatorio(){
   const V30 = porPeriodo(30), V90 = porPeriodo(90);
@@ -2232,6 +2270,94 @@ function iniciar(){
   tamanho(); quadro();
 }
 if (window.CENA_DADOS) iniciar(); else addEventListener("dados-prontos", iniciar, {once: true});
+</script>
+<script>
+/* ───────── O "i" de cada indicador, gráfico e métrica: uma fonte só, usada no popover e na documentação ───────── */
+const INFO = {
+  // indicadores (Relatório)
+  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos.", f:"dash_indicadores.latencia_mediana_h"},
+  i_volume:{g:"Indicadores", t:"Volume crítico", c:"Soma das proposições dos temas críticos (Tributário, Tecnologia e Trabalho) na última semana completa, comparada com a média das semanas completas anteriores. A primeira semana do período e a semana em curso ficam fora porque estão incompletas.", f:"dash_tema_semana"},
+  i_urgencia:{g:"Indicadores", t:"Urgência", c:"Quantas proposições dos temas críticos estão em regime de urgência ou prioridade, ou seja, podem ser votadas a qualquer momento.", f:"dash_urgentes"},
+  i_tramitacao:{g:"Indicadores", t:"Tramitação", c:"A situação informada pela Câmara é agrupada em 5 etapas. \"Pronta para votar\" reúne \"Pronta para Pauta\" e \"Aguardando Deliberação\". O número mostra quantas proposições críticas estão nessa etapa.", f:"dash_funil"},
+  i_origem:{g:"Indicadores", t:"Quem propõe", c:"Percentual de proposições cujo primeiro autor é um deputado. O restante vem de comissões, do Poder Executivo e de outros órgãos.", f:"dash_origem"},
+  i_coesao:{g:"Indicadores", t:"Coesão partidária", c:"Em cada votação nominal, vemos qual foi o voto da maioria do partido (Sim ou Não) e contamos quantos deputados votaram igual. A média é ponderada pelo número de votos. Partidos com menos de 100 votos ficam fora.", f:"dash_coesao"},
+  i_escala:{g:"Indicadores", t:"Escala (estimativa)", c:"Estimativa, não medição: proposições classificadas pela IA × 6 minutos de leitura que um analista gastaria, divididos por 60. O custo de IA por proposição vem dos tokens reais.", f:"dash_indicadores.horas_poupadas"},
+  i_classificacao:{g:"Indicadores", t:"Classificação da IA", c:"Percentual de proposições cujo tema saiu direto da comparação por embeddings (similaridade de cosseno entre a ementa e a descrição de cada tema). Quando os dois temas mais próximos ficam a menos de 0,03 um do outro, um LLM desempata. Esses casos de margem baixa vão para revisão humana.", f:"dash_indicadores.pct_desempate_llm"},
+  i_saude:{g:"Indicadores", t:"Saúde da automação", c:"Percentual das execuções automáticas do período (n8n às 6h e cron de segurança do GitHub Actions) que terminaram com sucesso. Testes manuais não entram na conta.", f:"dash_indicadores.pct_sucesso"},
+  // KPIs do resumo executivo
+  k_proposicoes:{g:"Resumo executivo", t:"Proposições normativas", c:"Proposições apresentadas no período dos 5 tipos que podem virar norma: PEC, MPV, PLP, PL e PDL.", f:"dash_resumo.proposicoes"},
+  k_criticas:{g:"Resumo executivo", t:"Em temas críticos", c:"Proposições do período classificadas em Tributário, Tecnologia ou Trabalho, os temas que mais afetam os clientes.", f:"dash_resumo.criticas"},
+  k_votacoes:{g:"Resumo executivo", t:"Votações no Plenário", c:"Votações do Plenário registradas no período.", f:"dash_resumo.votacoes"},
+  k_votos:{g:"Resumo executivo", t:"Votos nominais", c:"Votos individuais dos deputados nessas votações (Sim, Não, Abstenção, Obstrução e outros).", f:"dash_resumo.votos"},
+  k_gasto:{g:"Resumo executivo", t:"Gasto líquido da cota", c:"Soma do valor líquido da cota parlamentar desde o primeiro dia do mês em que o período começa. Estornos (como passagens canceladas) entram negativos, então o total já vem descontado.", f:"dash_resumo.gasto_cota"},
+  k_custo:{g:"Resumo executivo", t:"Custo total da IA", c:"Soma do custo de todas as chamadas de IA desde a primeira carga: tokens de entrada e saída de cada chamada × preço do modelo.", f:"ia_custos"},
+  // métricas dos cartões de IA
+  m_triadas:{g:"Camada de IA", t:"Proposições classificadas", c:"Proposições do período que já têm tema atribuído pela IA.", f:"dash_indicadores.triadas"},
+  m_desempate:{g:"Camada de IA", t:"% decididas pelo LLM", c:"Percentual de proposições em que os dois temas mais próximos quase empataram (margem menor que 0,03) e o LLM escolheu entre os 3 primeiros.", f:"dash_indicadores.pct_desempate_llm"},
+  m_resumos:{g:"Camada de IA", t:"Resumos no período", c:"Proposições do período com resumo executivo gerado por LLM. O resumo é feito só para tema crítico e para as 20 mais relevantes da semana.", f:"dash_resumo.resumos_ia"},
+  // gráficos do dashboard
+  g_semanas:{g:"Gráficos do dashboard", t:"Proposições críticas por semana", c:"Cada coluna soma as proposições dos temas críticos apresentadas naquela semana (segunda a domingo). A última coluna, em cinza, é a semana em curso, ainda incompleta.", f:"dash_tema_semana"},
+  g_temas:{g:"Gráficos do dashboard", t:"Proposições por tema", c:"Quantas proposições do período caíram em cada tema. O tema é o de maior similaridade de cosseno entre a ementa e a descrição do tema; em quase empate, o LLM decide.", f:"dash_temas"},
+  g_urgentes:{g:"Gráficos do dashboard", t:"Em urgência, nos temas críticos", c:"Proposições dos temas críticos em regime de urgência ou prioridade, da mais para a menos relevante.", f:"dash_urgentes"},
+  g_funil:{g:"Gráficos do dashboard", t:"Em que etapa estão", c:"A situação de cada proposição é agrupada em 5 etapas: protocolo e despacho, comissões, pronta para votar, aprovada ou enviada ao Senado, e encerrada sem aprovação. Azul mostra todas; verde, só as críticas.", f:"dash_funil"},
+  g_top:{g:"Gráficos do dashboard", t:"As mais relevantes", c:"Relevância = pontos pelo tipo (PEC 40, MPV 35, PLP 30, PL 20, PDL 10) + 20 se está em urgência + 25 se o tema é crítico + similaridade com o tema × 15. A lista vai da maior para a menor nota.", f:"dash_top"},
+  g_autores:{g:"Gráficos do dashboard", t:"Quem propõe nos temas críticos", c:"Para cada tema crítico, os 3 deputados que mais aparecem como autores de proposições do período.", f:"dash_autores_criticos"},
+  g_origem:{g:"Gráficos do dashboard", t:"De onde vêm as proposições", c:"Cada proposição é contada uma vez, pelo tipo do primeiro autor: deputados, comissões, Poder Executivo ou outros órgãos.", f:"dash_origem"},
+  g_deputados:{g:"Gráficos do dashboard", t:"Deputados mais ativos", c:"Número de proposições normativas do período em que o deputado aparece como autor.", f:"dash_deputados"},
+  g_coesao:{g:"Gráficos do dashboard", t:"Coesão partidária", c:"Percentual dos votos Sim ou Não do partido que acompanharam a maioria do próprio partido em cada votação nominal. Só partidos com 100 votos ou mais.", f:"dash_coesao"},
+  g_partidos:{g:"Gráficos do dashboard", t:"Como cada partido votou", c:"Percentual de votos \"Sim\" entre todos os votos do partido nas votações nominais do Plenário. Só partidos com 100 votos ou mais.", f:"dash_partidos"},
+  g_despesas:{g:"Gráficos do dashboard", t:"Para onde vai a cota parlamentar", c:"Soma do valor líquido por tipo de despesa. Estornos entram negativos, então cada total já vem descontado.", f:"dash_despesas"},
+  g_revisar:{g:"Gráficos do dashboard", t:"Onde um humano deve olhar", c:"Margem = similaridade do 1º tema menos a do 2º. Quanto menor a margem, maior a dúvida da IA. Mostramos as proposições de tema crítico com menor margem.", f:"dash_revisar"},
+  g_saude:{g:"Gráficos do dashboard", t:"Saúde da automação", c:"Execuções automáticas do período, percentual com sucesso, duração média e horas desde a última carga bem-sucedida. A tabela mostra as últimas execuções, inclusive os testes manuais, com a origem de cada uma.", f:"dash_indicadores · dash_execucoes"},
+  g_custos:{g:"Gráficos do dashboard", t:"Custo da IA", c:"Cada chamada grava os tokens reais e o custo (tokens × preço do modelo). A tabela soma por etapa: embeddings dos temas, embeddings das proposições, desempate e resumo.", f:"dash_custos"},
+};
+function infoBtn(k){ return k && INFO[k] ? `<button class="info" type="button" data-info="${k}" aria-label="Como é calculado: ${INFO[k].t}">i</button>` : ""; }
+function renderCalculos(){
+  const alvo = document.getElementById("calcTabelas"); if (!alvo) return;
+  const grupos = {};
+  Object.values(INFO).forEach(it => (grupos[it.g] = grupos[it.g] || []).push(it));
+  alvo.innerHTML = Object.entries(grupos).map(([g, itens]) => `<div class="calc-tab"><h3>${g}</h3><table><tr><th>Indicador</th><th>Como calculamos</th><th>Fonte no banco</th></tr>
+    ${itens.map(it => `<tr><td>${it.t}</td><td>${it.c}${it.extra ? `<small>${it.extra}</small>` : ""}</td><td><code>${it.f}</code></td></tr>`).join("")}</table></div>`).join("");
+}
+(() => {
+  const pop = document.createElement("div"); pop.id = "infoPop"; pop.setAttribute("role", "tooltip"); document.body.append(pop);
+  let dono = null;
+  const fechar = () => { pop.classList.remove("on"); if (dono) dono.setAttribute("aria-expanded", "false"); dono = null; };
+  const abrir = b => {
+    const it = INFO[b.dataset.info]; if (!it) return;
+    if (dono) dono.setAttribute("aria-expanded", "false");
+    dono = b; b.setAttribute("aria-expanded", "true");
+    pop.innerHTML = `<b>${it.t}</b><p>${it.c}</p>${it.extra ? `<p>${it.extra}</p>` : ""}`;
+    const w = Math.min(340, innerWidth - 24); pop.style.width = w + "px";
+    const r = b.getBoundingClientRect();
+    pop.style.left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), innerWidth - w - 12) + "px";
+    let y = r.bottom + 10; pop.style.top = y + "px"; pop.classList.add("on");
+    if (y + pop.offsetHeight > innerHeight - 12) pop.style.top = Math.max(12, r.top - pop.offsetHeight - 10) + "px";
+  };
+  document.addEventListener("click", e => {
+    const b = e.target.closest(".info[data-info]");
+    if (b) { e.preventDefault(); e.stopPropagation(); return dono === b ? fechar() : abrir(b); }
+    if (!e.target.closest("#infoPop")) fechar();
+  }, true);
+  addEventListener("scroll", fechar, true); addEventListener("resize", fechar);
+
+  const lb = document.createElement("div"); lb.id = "lightbox"; lb.setAttribute("role", "dialog"); lb.setAttribute("aria-modal", "true");
+  lb.innerHTML = '<button class="lb-x" type="button" aria-label="Fechar">×</button><img alt=""><p></p>'; document.body.append(lb);
+  let volta = null;
+  const fecharLb = () => { lb.classList.remove("on"); if (volta) volta.focus(); volta = null; };
+  const abrirLb = z => { volta = z; lb.querySelector("img").src = z.dataset.zoom; lb.querySelector("img").alt = z.dataset.leg; lb.querySelector("p").textContent = z.dataset.leg; lb.classList.add("on"); lb.querySelector(".lb-x").focus(); };
+  document.addEventListener("click", e => {
+    const z = e.target.closest("[data-zoom]");
+    if (z && !e.target.closest(".info")) { e.preventDefault(); abrirLb(z); }
+    else if (lb.classList.contains("on") && (e.target === lb || e.target.closest(".lb-x"))) fecharLb();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") { fechar(); if (lb.classList.contains("on")) fecharLb(); }
+    const z = e.target.closest && e.target.closest("[data-zoom]");
+    if (z && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirLb(z); }
+  });
+  renderCalculos();
+})();
 </script>
 </body>
 </html>
