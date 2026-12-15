@@ -57,7 +57,7 @@ Decisões que tomei na exploração (notebook 01):
 - **`DIAS`**: janela de ingestão. Carga inicial = 30 dias; a execução diária usa uma janela curta (ex.: 3 dias), porque a carga é idempotente (rodar de novo não duplica).
 - **`TIPOS_PROPOSICAO`**: só os tipos que **mudam regra para empresas** (PL, PLP, PEC, MPV, PDL). Requerimentos e indicações são ~90% do volume e quase nunca afetam o cliente.
 - **`ID_ORGAO_PLENARIO = 180`**: votações do Plenário são as que decidem; votações de comissão são numerosas e quase nunca nominais.
-- **`AMOSTRA`**: se definida, a camada de IA roda só para N proposições — é como medimos custo antes de rodar para tudo.
+- **`AMOSTRA`**: se definida, a camada de IA roda só para N proposições em cada passo pago (embeddings novos, reclassificação, checagem de resumos antigos e resumos novos) — é como medimos custo antes de rodar para tudo.
 '''),
 ("code", '''
 DIAS = int(os.getenv("DIAS", "30"))
@@ -262,8 +262,12 @@ O link `next` já traz todos os parâmetros, por isso zeramos `params` depois da
 def get_paginado(path, params=None, itens=100):
     url = f"{API_BASE}{path}"
     params = {**(params or {}), "itens": itens}
-    registros = []
+    registros, vistas = [], set()
     while url:                                                   # enquanto houver próxima página...
+        chave = (url, tuple(sorted((params or {}).items())))
+        if chave in vistas:                                      # API repetiu o link: a lista estaria incompleta
+            raise RuntimeError(f"paginação em ciclo em {path}: link next repetido ({url}); lista incompleta não é gravada")
+        vistas.add(chave)
         payload = get_json(url, params)
         registros.extend(payload.get("dados", []))
         url = next((l["href"] for l in payload.get("links", []) if l.get("rel") == "next"), None)
@@ -273,9 +277,12 @@ def get_paginado(path, params=None, itens=100):
 
 def get_todas_paginas(url, ausente_ok=False):
     """Endpoints de detalhe (/votacoes/{id}/votos, /proposicoes/{id}/autores) também seguem links.next:
-    se a API paginar a resposta, nada fica na 1ª página. O conjunto `vistas` impede laço se a API repetir o link."""
+    se a API paginar a resposta, nada fica na 1ª página. Se a API repetir um link, é ERRO (não resultado completo):
+    a chamada conta como falha da API, a carga fica parcial e a reconciliação não apaga autores ou votos daquele item."""
     registros, vistas = [], set()
-    while url and url not in vistas:
+    while url:
+        if url in vistas:
+            raise RuntimeError(f"paginação em ciclo: link next repetido ({url}); resposta incompleta")
         vistas.add(url)
         payload = get_json(url, ausente_ok=ausente_ok)
         registros.extend(payload.get("dados", []))
@@ -1098,6 +1105,8 @@ if RECLASSIFICAR:
                                and e.hash_entrada = md5(p.ementa || ' ' || coalesce(p.keywords, ''))"""), eng,
                           params={"modelo": EMBEDDING_MODEL})
     antigas = antigas[~antigas["id_proposicao"].isin(novas["id_proposicao"])]
+    if AMOSTRA:                                  # medição de custo: a amostra também limita a reclassificação
+        antigas = antigas.head(AMOSTRA)
     antigas["vetor_novo"] = False
     if len(antigas):
         P_antigas = np.stack(antigas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))
@@ -1269,7 +1278,8 @@ def verificar(fonte, resumo):
 pendentes = pd.read_sql(text("""
     select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.resumo_executivo
     from proposicoes p join temas t using (id_tema)
-    where p.resumo_executivo is not null and not p.resumo_verificado"""), eng)
+    where p.resumo_executivo is not null and not p.resumo_verificado
+    order by p.relevancia desc nulls last""" + (f" limit {AMOSTRA}" if AMOSTRA else "")), eng)   # amostra limita o custo também aqui
 reprovados = 0
 for r in pendentes.itertuples():
     fiel, veredito = verificar(fonte_de(r), r.resumo_executivo)

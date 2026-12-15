@@ -55,7 +55,7 @@ def aplicar_schema(eng) -> None:
             driver.execute(arq.read_text(encoding="utf-8"))
 
 
-AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo com o id gerado pelo n8n
+AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo AGENDADO do n8n (teste = 'n8nteste-')
 COMPLETA = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0"     # nenhuma chamada da API falhou
 PARCIAL = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) > 0"
 
@@ -100,7 +100,15 @@ def main() -> int:
         con.execute(text("""update pipeline_execucoes set status = 'erro', finalizado_em = now(),
                                erro = 'interrompida: não finalizou em 2 horas (processo encerrado antes do fim)'
                              where status = 'rodando' and iniciado_em < now() - interval '2 hours'"""))
-        if a.se_nao_rodou_hoje:
+        # A proteção do usuário público `leitor` depende do job `limita_leitor` do pg_cron: se ele sumir ou parar,
+        # o aviso aparece no log de toda execução (o Actions guarda o log), em vez de a falha passar em silêncio.
+        if con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
+            job = con.execute(text("""select case when to_regclass('cron.job') is null then 'sem pg_cron'
+                                       else (select case when active then 'ativo' else 'inativo' end
+                                             from cron.job where jobname = 'limita_leitor') end""")).scalar()
+            if job != "ativo":
+                print(f"AVISO: job de proteção do leitor (pg_cron limita_leitor) está {job or 'ausente'}; "
+                      "o limite de 30 s por consulta do usuário público não está sendo imposto")
             # só conta execução AUTOMÁTICA e COMPLETA: teste manual não substitui a carga diária, e carga parcial
             # (algumas chamadas da API falharam) faz o cron rodar de novo
             ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where """ + COMPLETA + """
@@ -111,18 +119,29 @@ def main() -> int:
                 return 0
         # Recuperação automática (só nas execuções automáticas; um teste manual respeita o --dias pedido):
         #  - cobertura = fim da última carga COMPLETA de qualquer origem (um teste manual completo também cobre o período);
-        #  - carga PARCIAL ainda não coberta por uma carga completa posterior que contenha a janela dela volta a ser buscada;
+        #  - o trecho de uma carga PARCIAL que nenhuma carga completa posterior cobriu (união das janelas) volta a ser buscado;
         #  - a janela começa no ponto mais antigo pendente. Se passar de 90 dias, processa os 90 mais antigos primeiro e as
         #    execuções seguintes continuam de onde esta parou (janelas sucessivas, nada fica para trás).
         if a.origem in ("n8n", "agendado"):
             hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date")).scalar()
-            cobertura = con.execute(text("select max(janela_fim) from pipeline_execucoes where " + COMPLETA)).scalar()
-            parcial = con.execute(text("""select min(p.janela_inicio) from pipeline_execucoes p
-                where """ + PARCIAL.replace("status", "p.status").replace("(linhas", "(p.linhas") + """
-                  and not exists (select 1 from pipeline_execucoes c
-                                  where """ + COMPLETA.replace("status", "c.status").replace("(linhas", "(c.linhas") + """
-                                    and c.id > p.id and c.janela_inicio <= p.janela_inicio and c.janela_fim >= p.janela_fim)""")).scalar()
-            inicio = min([d for d in (cobertura, parcial) if d], default=None)
+            completas = con.execute(text("select id, janela_inicio, janela_fim from pipeline_execucoes where " + COMPLETA
+                                         + " and janela_inicio is not null and janela_fim is not null")).all()
+            parciais = con.execute(text("select id, janela_inicio, janela_fim from pipeline_execucoes where " + PARCIAL
+                                        + " and janela_inicio is not null and janela_fim is not null")).all()
+            cobertura = max((c.janela_fim for c in completas), default=None)
+            pendentes = [cobertura] if cobertura else []
+            for p in parciais:
+                # 1ª data da janela parcial que NENHUMA carga completa posterior cobriu. Usa a UNIÃO das janelas completas
+                # (não exige uma única janela que contenha a parcial inteira): duas cargas de 90 dias seguidas fecham uma
+                # parcial que cruza a divisa entre elas, e a recuperação não repete a mesma janela para sempre.
+                d = p.janela_inicio
+                for ci, cf in sorted((c.janela_inicio, c.janela_fim) for c in completas if c.id > p.id):
+                    if ci > d:
+                        break
+                    d = max(d, cf + timedelta(days=1))
+                if d <= p.janela_fim:
+                    pendentes.append(d)
+            inicio = min(pendentes, default=None)
             if inicio:
                 pedidos = a.dias or 3
                 necessarios = (hoje - inicio).days + 1

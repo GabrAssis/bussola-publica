@@ -128,7 +128,7 @@ postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.po
 
 No DBeaver: *Nova conexão → PostgreSQL*, preencha a tabela acima e clique em *Testar conexão*. As tabelas ficam em `postgres → Schemas → public`.
 
-O usuário `leitor` **só tem permissão de SELECT** em todas as tabelas e views: não pode inserir, alterar nem apagar dados, nem criar tabelas no banco.
+O usuário `leitor` **só tem permissão de SELECT** nas tabelas do modelo e nas views (a camada bruta `raw_api` fica de fora): não pode inserir, alterar nem apagar dados, nem criar tabelas no banco.
 A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 3 conexões ao mesmo tempo.
 Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
 tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Nenhum dos dois altera os dados do projeto; o limite de

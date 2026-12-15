@@ -1421,7 +1421,7 @@ Ementa: {ementa}</pre>
           <li><b>Nenhuma chave no código.</b> Localmente, as chaves ficam no <code>.env</code> (ignorado pelo <code>.gitignore</code>); no Actions, em <i>Secrets</i>; no n8n, em <i>Credentials</i>. O histórico do Git foi varrido antes do primeiro push.</li>
           <li><b>RLS ligado em todas as tabelas.</b> O Supabase expõe o schema <code>public</code> pela API REST. Sem policy, a chave pública não lê nenhuma tabela.</li>
           <li><b>Chave pública só lê views agregadas</b> <code>dash_*</code>, com dados que já são públicos na API da Câmara. É assim que este dashboard funciona sem servidor.</li>
-          <li><b>Usuário <code>leitor</code></b> para avaliadores: só <code>SELECT</code>, sessão que começa somente leitura, limite padrão de 15 s por consulta e 3 conexões; uma tarefa do <code>pg_cron</code> cancela consulta dele acima de 30 s. Ele pode criar tabelas temporárias da própria sessão (somem ao desconectar), mas nunca alterar os dados.</li>
+          <li><b>Usuário <code>leitor</code></b> para avaliadores: só <code>SELECT</code> nas tabelas do modelo e nas views (sem a camada bruta <code>raw_api</code>), sessão que começa somente leitura, limite padrão de 15 s por consulta e 3 conexões; uma tarefa do <code>pg_cron</code> cancela consulta dele acima de 30 s. Ele pode criar tabelas temporárias da própria sessão (somem ao desconectar), mas nunca alterar os dados.</li>
           <li><b>Chave pública fechada em duas camadas:</b> <code>anon</code> perde todo privilégio em tabelas e views (inclusive os padrões do Supabase para objetos novos) e só recebe leitura nas <code>dash_*</code>. E o RLS bloqueia, caso um GRANT volte por engano.</li>
           <li><b>Token do GitHub com escopo mínimo:</b> dispara o pipeline e não consegue alterar o código (testado: HTTP 403).</li>
           <li><b>Limite de gasto</b> configurado na OpenAI, caso a chave vaze.</li>
@@ -2300,7 +2300,7 @@ const INFO = {
   // métricas dos cartões de IA
   m_triadas:{g:"Camada de IA", t:"Proposições classificadas", c:"Proposições do período que já têm tema atribuído pela IA.", f:"dash_indicadores.triadas"},
   m_desempate:{g:"Camada de IA", t:"% decididas pelo LLM", c:"Percentual de proposições em que os dois temas mais próximos quase empataram (margem menor que 0,03) e o LLM escolheu entre os 3 primeiros.", f:"dash_indicadores.pct_desempate_llm"},
-  m_resumos:{g:"Camada de IA", t:"Resumos no período", c:"Proposições do período com resumo executivo gerado por LLM. O resumo é feito só para tema crítico e para as 20 mais relevantes da semana.", f:"dash_resumo.resumos_ia"},
+  m_resumos:{g:"Camada de IA", t:"Resumos no período", c:"Proposições do período com resumo executivo publicado: gerado por LLM, aprovado na checagem de fidelidade e ainda em dia com a ementa, a situação e o regime atuais. O resumo é feito só para tema crítico e para as 20 mais relevantes da semana.", f:"dash_resumo.resumos_ia"},
   // gráficos do dashboard
   g_semanas:{g:"Gráficos do dashboard", t:"Proposições críticas por semana", c:"Cada coluna soma as proposições dos temas críticos apresentadas naquela semana (segunda a domingo). A última coluna, em cinza, é a semana em curso, ainda incompleta.", f:"dash_tema_semana"},
   g_temas:{g:"Gráficos do dashboard", t:"Proposições por tema", c:"Quantas proposições do período caíram em cada tema. O tema é o de maior similaridade de cosseno entre a ementa e a descrição do tema; em quase empate, o LLM decide.", f:"dash_temas"},

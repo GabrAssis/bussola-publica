@@ -39,8 +39,11 @@ CSS = ("font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c")
 # (no máximo 15 vezes = 45 min, o mesmo limite do job) → se sucesso, envia os lotes de alerta ainda não enviados.
 # Qualquer falha (disparo recusado, pipeline com erro, sem resposta em 45 min) cai no e-mail de aviso.
 
-JS_ID = r"""// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo
-return [{ json: { disparo: `n8n-${$execution.id}-${Date.now()}` } }];"""
+JS_ID = r"""// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo.
+// Só o agendamento gera "n8n-..." (conta como carga automática do dia). Execução pelo botão de teste gera
+// "n8nteste-...": roda igual, mas não impede o cron de segurança das 6h30 nem conta como a carga diária.
+const prefixo = $execution.mode === 'manual' ? 'n8nteste' : 'n8n';
+return [{ json: { disparo: `${prefixo}-${$execution.id}-${Date.now()}` } }];"""
 
 SQL_STATUS = """select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao,
        coalesce((e.linhas ->> 'falhas_api')::int, 0) as falhas_api   -- > 0: carga parcial

@@ -49,9 +49,9 @@ jobs:
           if [ -n "$DISPARO" ] && ! [[ "$DISPARO" =~ ^[A-Za-z0-9_.:-]{1,80}$ ]]; then echo "disparo inválido"; exit 1; fi
           if [ "$EVENTO" = "schedule" ]; then
             python pipeline.py --dias "$DIAS" --se-nao-rodou-hoje --origem agendado
-          elif [[ "$DISPARO" == n8n-* ]]; then        # id gerado pelo próprio n8n: execução automática
+          elif [[ "$DISPARO" == n8n-* ]]; then        # agendamento do n8n: execução automática
             python pipeline.py --dias "$DIAS" --disparo "$DISPARO" --origem n8n
-          elif [ -n "$DISPARO" ]; then                # disparo manual com id (teste): não conta como automática
+          elif [ -n "$DISPARO" ]; then                # botão de teste do n8n (n8nteste-...) ou id manual: não conta como automática
             python pipeline.py --dias "$DIAS" --disparo "$DISPARO" --origem manual
           else
             python pipeline.py --dias "$DIAS" --origem manual

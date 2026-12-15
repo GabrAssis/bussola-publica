@@ -32,7 +32,10 @@ select
   (select count(*) from despesas d where d.tipo_lancamento = 'despesa' and make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde) and make_date(d.ano, d.mes, 1) < j.ate) as despesas,
   (select round(sum(valor_liquido)) from despesas d where make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde) and make_date(d.ano, d.mes, 1) < j.ate) as gasto_cota,
   (select count(*) from proposicoes p join temas t using (id_tema) where t.critico and p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as criticas,
-  (select count(*) from proposicoes p where p.resumo_executivo is not null and p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as resumos_ia,
+  (select count(*) from proposicoes p    -- só resumo PUBLICADO: passou na checagem de fidelidade e foi escrito para a ementa/situação/regime/tema atuais
+     where p.resumo_executivo is not null and p.resumo_verificado
+       and p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
+       and p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as resumos_ia,
   (select round(sum(custo_usd), 4) from ia_custos)                                                  as custo_ia_usd,
   (select min(data_apresentacao)::date from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate)     as janela_inicio,
   (select max(data_apresentacao)::date from proposicoes)                                            as janela_fim,

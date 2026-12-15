@@ -18,17 +18,22 @@ begin
   -- A senha do leitor é publicada no README de propósito (acesso para avaliação). Ela é tratada como pública:
   -- se houver abuso, troca-se com ALTER ROLE leitor PASSWORD '...' e atualiza-se o README.
 
+  -- Menor privilégio: o leitor vê o modelo (tabelas do dicionário) e as views; NÃO vê a camada bruta raw_api
+  -- (JSON grande, consulta cara e sem valor para quem avalia o modelo). Tabela nova não entra sozinha: precisa estar na lista.
   grant usage on schema public to leitor;
-  grant select on all tables in schema public to leitor;
-
-  -- RLS está ligado em todas as tabelas (bloqueia a API pública do Supabase).
-  -- Para o leitor, liberamos SOMENTE leitura via policy específica.
+  revoke select on all tables in schema public from leitor;
   foreach t in array array['partidos','deputados','temas','proposicoes','proposicao_embeddings',
-    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos','raw_api','alertas']
+    'proposicao_autores','votacoes','votos','despesas','pipeline_execucoes','dq_rejeicoes','ia_custos','alertas']
   loop
+    execute format('grant select on %I to leitor', t);
+    -- RLS está ligado em todas as tabelas (bloqueia a API pública do Supabase): policy só de leitura para o leitor
     execute format('drop policy if exists leitor_select on %I', t);
     execute format('create policy leitor_select on %I for select to leitor using (true)', t);
   end loop;
+  for t in select table_name from information_schema.views where table_schema = 'public' loop
+    execute format('grant select on %I to leitor', t);
+  end loop;
+  drop policy if exists leitor_select on raw_api;
 end $$;
 
 -- Limite imposto DE FORA da sessão: o leitor pode mudar o próprio statement_timeout (qualquer usuário Postgres pode),
