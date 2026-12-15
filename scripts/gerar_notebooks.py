@@ -783,26 +783,34 @@ def como_inteiro(serie):
     return t.where(~inteiro, t.str.replace(r"\\.0+$", "", regex=True)).fillna("")
 
 
-cod = como_inteiro(despesas["codDocumento"])
-documento = cod.where(cod != "0", "num:" + como_inteiro(despesas["numDocumento"]))
-chave = (como_inteiro(despesas["id_deputado"]) + "|" + documento + "|" + como_inteiro(despesas["parcela"])
-         + np.where(despesas["tipo_lancamento"] == "estorno", "|estorno", ""))
-centavos = (despesas["valor_documento"].abs() * 100).round().astype("int64").astype(str).str.zfill(12)
-# o conteúdo usa TODOS os campos que a origem publica (competência, lote, ressarcimento, data, CNPJ, URL, valores)
-ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) + "|" + despesas["tipo_despesa"]
-         + "|" + despesas["nome_fornecedor"].fillna("") + "|" + centavos
-         + "|" + como_inteiro(despesas["codLote"]) + "|" + como_inteiro(despesas["numRessarcimento"])
-         + "|" + despesas["data_documento"].astype(str) + "|" + despesas["cnpj_cpf_fornecedor"].astype("string").fillna("")
-         + "|" + despesas["url_documento"].astype("string").fillna("")
-         + "|" + (despesas["valor_liquido_api"].abs() * 100).round().astype("int64").astype(str)
-         + "|" + despesas["valor_glosa"].fillna(0).astype(str))
-# Identidade = chave base + hash do CONTEÚDO, para todo lançamento: o id não depende da presença de nenhum outro
-# (surgir ou sumir uma colisão não muda nada). Só cópias idênticas em tudo (indistinguíveis) são numeradas entre si.
-# Se a Câmara corrigir o PRÓPRIO lançamento, ele ganha id novo: a substituição do deputado × mês completo remove o antigo.
-conteudo = ordem.map(lambda s: hashlib.md5(s.encode()).hexdigest()[:12])
-copia = ordem.groupby(chave + "|" + conteudo).cumcount()
-chave = chave + "|" + conteudo + np.where(copia > 0, "|" + copia.astype(str), "")
-despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
+def ids_despesas(df):
+    """Id de cada lançamento = md5(chave base + hash do CONTEÚDO). Não depende da presença de nenhum outro lançamento
+    (surgir ou sumir uma colisão não muda nada); só cópias idênticas em tudo (indistinguíveis) são numeradas entre si.
+    Se a Câmara corrigir o PRÓPRIO lançamento, ele ganha id novo: a substituição do deputado × mês completo remove o antigo."""
+    def texto(serie):                            # campo vazio vira "": no pandas 3, um vazio na soma apagaria o texto inteiro
+        return serie.astype("string").fillna("")
+
+    def em_centavos(serie):
+        return (serie.abs() * 100).round().astype("int64").astype("string")
+
+    cod = como_inteiro(df["codDocumento"])
+    documento = cod.where(~cod.isin(["0", ""]), "num:" + como_inteiro(df["numDocumento"]))
+    chave = (como_inteiro(df["id_deputado"]) + "|" + documento + "|" + como_inteiro(df["parcela"])
+             + np.where(df["tipo_lancamento"] == "estorno", "|estorno", ""))
+    # o conteúdo usa TODOS os campos que a origem publica (competência, lote, ressarcimento, data, CNPJ, URL, valores)
+    conteudo = (texto(df["ano"]) + texto(df["mes"]).str.zfill(2) + "|" + texto(df["tipo_despesa"])
+                + "|" + texto(df["nome_fornecedor"]) + "|" + em_centavos(df["valor_documento"]).str.zfill(12)
+                + "|" + como_inteiro(df["codLote"]) + "|" + como_inteiro(df["numRessarcimento"])
+                + "|" + texto(df["data_documento"].dt.strftime("%Y-%m-%d")) + "|" + texto(df["cnpj_cpf_fornecedor"])
+                + "|" + texto(df["url_documento"]) + "|" + em_centavos(df["valor_liquido_api"])
+                + "|" + texto(df["valor_glosa"].astype("float64").fillna(0)))
+    completa = chave + "|" + conteudo.map(lambda t: hashlib.md5(t.encode()).hexdigest()[:12])
+    copia = completa.groupby(completa).cumcount()
+    completa = completa + np.where(copia > 0, "|" + copia.astype(str), "")
+    return completa.map(lambda t: hashlib.md5(t.encode()).hexdigest())
+
+
+despesas["id_despesa"] = ids_despesas(despesas)
 despesas = deduplicar("despesas", despesas, ["id_despesa"])
 despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
 despesas["data_documento"] = despesas["data_documento"].dt.date

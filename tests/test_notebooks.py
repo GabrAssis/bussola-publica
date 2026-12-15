@@ -1,21 +1,37 @@
 """Funções puras dos notebooks 03 e 04, extraídas do código versionado."""
 import ast
+import hashlib
 import json
 import unittest
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+
 NOTEBOOKS = Path(__file__).resolve().parent.parent / "notebooks"
 
 
-def funcao(notebook, nome):
+def funcao(notebook, nome, **nomes):
     for c in json.loads((NOTEBOOKS / notebook).read_text(encoding="utf-8"))["cells"]:
         fonte = "".join(c["source"])
         if c["cell_type"] == "code" and f"def {nome}(" in fonte:
             no = next(n for n in ast.parse(fonte).body if isinstance(n, ast.FunctionDef) and n.name == nome)
-            ns = {}
+            ns = {"np": np, "pd": pd, "hashlib": hashlib, **nomes}
             exec(compile(ast.Module([no], []), notebook, "exec"), ns)
             return ns[nome]
     raise AssertionError(f"{nome} não encontrada em {notebook}")
+
+
+def ids(*linhas):
+    """Ids de lançamentos que partem de um modelo completo; cada argumento só diz o que muda."""
+    modelo = {"id_deputado": 1, "codDocumento": "77", "numDocumento": "A1", "parcela": 0, "tipo_lancamento": "despesa", "ano": 2026,
+              "mes": 9, "tipo_despesa": "TELEFONIA", "nome_fornecedor": "Fornecedor", "valor_documento": 10.5, "codLote": 5,
+              "numRessarcimento": None, "data_documento": "2026-09-10", "cnpj_cpf_fornecedor": "123", "url_documento": None,
+              "valor_liquido_api": 10.5, "valor_glosa": 0.0}
+    df = pd.DataFrame([{**modelo, **linha} for linha in linhas])
+    df["data_documento"] = pd.to_datetime(df["data_documento"])
+    nb = "03_transformacao_carga.ipynb"
+    return list(funcao(nb, "ids_despesas", como_inteiro=funcao(nb, "como_inteiro"))(df))
 
 
 class Notebooks(unittest.TestCase):
@@ -27,6 +43,21 @@ class Notebooks(unittest.TestCase):
         f = funcao("03_transformacao_carga.ipynb", "para_revisar")
         self.assertTrue(f("obrigatório nulo: ementa") and f("data fora do intervalo") and f("deputado fora da dimensão"))
         self.assertFalse(f("duplicado por ['id_deputado']") or f("valor_documento = 0"))
+
+    def test_id_da_despesa_com_campos_vazios(self):                     # falha real da execução 31 (data_documento nula)
+        vazios = {"data_documento": None, "codLote": None, "parcela": None, "valor_glosa": None, "nome_fornecedor": None}
+        a, b, c = ids({}, vazios, {**vazios, "valor_documento": 11.0})
+        self.assertEqual(len({a, b, c}), 3)
+        self.assertEqual(ids(vazios), [b])
+
+    def test_id_da_despesa_nao_depende_das_outras_nem_do_tipo(self):
+        self.assertEqual(ids({"valor_documento": 99.0}, {})[1], ids({})[0])
+        self.assertEqual(ids({"parcela": 1.0, "codLote": "5.0"}), ids({"parcela": 1, "codLote": 5}))
+
+    def test_copia_identica_numerada_e_numero_do_documento_distingue(self):
+        self.assertEqual(len(set(ids({}, {}))), 2)
+        sem_codigo = {"codDocumento": None}
+        self.assertNotEqual(ids(sem_codigo), ids({**sem_codigo, "numDocumento": "B2"}))
 
     def test_desempate_so_aceita_uma_das_opcoes(self):
         f, temas = funcao("04_camada_ia.ipynb", "interpretar_desempate"), ["Saúde", "Educação", "Trabalho e Emprego"]
