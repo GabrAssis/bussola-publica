@@ -6,6 +6,7 @@ import re
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -34,6 +35,19 @@ def ids(*linhas):
     df["data_documento"] = pd.to_datetime(df["data_documento"])
     nb = "03_transformacao_carga.ipynb"
     return list(funcao(nb, "ids_despesas", como_inteiro=funcao(nb, "como_inteiro"))(df))
+
+
+class IAFalsa:
+    """Responde como a OpenAI: uma função decide o texto a partir do modelo e do que foi perguntado."""
+    def __init__(self, responder):
+        self.chamadas = []
+
+        def criar(model, messages, **_):
+            self.chamadas.append(model)
+            texto = responder(model, messages[-1]["content"])
+            mensagem = SimpleNamespace(message=SimpleNamespace(content=texto))
+            return SimpleNamespace(choices=[mensagem], usage=SimpleNamespace(prompt_tokens=10, completion_tokens=1))
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=criar))
 
 
 class Notebooks(unittest.TestCase):
@@ -85,6 +99,25 @@ class Notebooks(unittest.TestCase):
         self.assertEqual(f([sancao, depois, senado]), ("2026-12-09", "enviada à sanção"))
         self.assertEqual(f([senado, depois]), ("2026-11-25", "enviada ao Senado"))
         self.assertIsNone(f([depois, {"dataHora": "2026-12-01", "despacho": "Aprovado o requerimento de urgência."}]))
+
+    def test_celula_do_llm_de_ponta_a_ponta(self):                    # a execução 38 caiu aqui: faltava a descrição dos temas
+        celulas = ["".join(c["source"]) for c in json.loads((NOTEBOOKS / "04_camada_ia.ipynb").read_text(encoding="utf-8"))["cells"]]
+        consulta = re.findall(r'temas = pd\.read_sql\("select (.+?) from temas', "\n".join(celulas))[-1]
+        dados = {"id_tema": [10, 20, 30, 40, 50], "nome": ["Saúde", "Trabalho", "Educação", "Cultura", "Esporte"],
+                 "descricao": ["SUS", "CLT", "escolas", "artes", "atletas"], "critico": [False, True, False, False, False]}
+        temas = pd.DataFrame({c: dados[c] for c in (x.strip() for x in consulta.split(",")) if c in dados})
+        # 0: crítico em 2º (confirma) · 1: quase empate sem crítico · 2: claro · 3: crítico, resposta inválida e margem alta
+        ordem = np.array([[0, 1, 2, 3, 4], [2, 3, 0, 1, 4], [3, 4, 0, 2, 1], [1, 0, 2, 3, 4]])
+        novas = pd.DataFrame({"ementa": list("abcd"), "keywords": [""] * 4, "margem": [.2, .01, .2, .2], "metodo": ["embedding"] * 4,
+                              "id_tema": [10, 30, 40, 20], "similaridade": [.5] * 4})
+        ia = IAFalsa(lambda modelo, texto: ("2" if "Ementa: a" in texto else "não sei") if modelo == "forte" else
+                     ("NENHUMA" if "Opções" in texto else "5. Esporte"))
+        ns = {"np": np, "pd": pd, "re": re, "temas": temas, "novas": novas, "ordem": ordem, "similaridade": np.full((4, 5), .4), "cliente": ia,
+              "CHAT_MODEL": "leve", "CHAT_MODEL_FORTE": "forte", "registrar_custo": lambda *a: None, "print": lambda *a: None}
+        exec(next(c for c in celulas if "def confirmar_tema" in c), ns)
+        self.assertEqual(list(novas["id_tema"]), [20, 50, 40, 20])
+        self.assertEqual(list(novas["metodo"]), ["llm_confirmacao", "llm_desempate", "embedding", "embedding"])
+        self.assertEqual(ia.chamadas, ["forte", "forte", "leve", "leve"])
 
     def test_disputa_critica_olha_os_tres_primeiros(self):
         f, criticos = funcao("04_camada_ia.ipynb", "disputa_critica"), [False, True, False, False, False]

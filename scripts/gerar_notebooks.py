@@ -1249,7 +1249,7 @@ if desatualizadas:          # reclassificação pendente (taxonomia mudou, inclu
     RECLASSIFICAR = True
     print(desatualizadas, "proposições foram classificadas com outra versão da taxonomia → reclassificação")
 
-temas = pd.read_sql("select id_tema, nome, critico, embedding::text as emb from temas order by id_tema", eng)
+temas = pd.read_sql("select id_tema, nome, descricao, critico, embedding::text as emb from temas order by id_tema", eng)
 M = np.stack(temas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))    # matriz 15 × 1536
 temas[["id_tema", "nome", "critico"]]
 '''),
@@ -1374,7 +1374,7 @@ tokens_in = tokens_out = 0
 
 
 def confirmar_tema(pos):
-    """Modelo mais forte escolhe entre os 15 temas, com a descrição de cada um e os critérios. Devolve (tema ou None, uso)."""
+    """Modelo mais forte escolhe entre os 15 temas, com a descrição de cada um e os critérios. None se a resposta for inválida."""
     lista = "\\n".join(f"{n}. {t.nome}: {t.descricao}" for n, t in enumerate(temas.itertuples(), 1))
     resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0, max_tokens=5, messages=[
         {"role": "system", "content": f"{CRITERIOS}\\n\\nTemas:\\n{lista}"},
