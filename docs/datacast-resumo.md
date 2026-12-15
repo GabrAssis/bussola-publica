@@ -36,6 +36,6 @@ Resumo do DataCast oficial do Projeto Integrador (Fase 1, "Radar Legislativo"), 
 
 ## Frases-âncora do áudio para usar no pitch
 - O problema não é falta de dado, é falta de engenharia de dados.
-- O tempo de resposta do alerta cai de **3 dias para 3 segundos**.
+- O tempo de resposta do alerta deve cair de **3 dias para a manhã seguinte**.
 - O risco de uma chave vazada no GitHub é uma fatura de **US$ 5 mil** no dia seguinte, e por isso `.env` e Secrets.
 - **Próximo passo** (provocação final do áudio): a mesma arquitetura (ETL + classificação semântica) serve para organizar documentos internos de empresas, como contratos, PDFs e e-mails. Só muda a fonte.

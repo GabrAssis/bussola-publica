@@ -1,0 +1,51 @@
+# Qualidade e auditorias (QA)
+
+Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa disso.
+
+## 1. Testes automáticos
+
+`python -m unittest discover -s tests`, sem banco, API nem chaves. Rodam no GitHub a cada push ([`testes.yml`](../.github/workflows/testes.yml)) e leem o código dos notebooks versionados, não uma cópia.
+
+| Arquivo | O que garante |
+|---|---|
+| [`test_recuperacao.py`](../tests/test_recuperacao.py) | Qual período a próxima carga busca: parada, lacuna, carga parcial, período antigo que sempre falha e 300 históricos aleatórios |
+| [`test_pipeline.py`](../tests/test_pipeline.py) | Quando a carga roda ou não, origem de cada execução e uso do cron de segurança |
+| [`test_paginacao.py`](../tests/test_paginacao.py) | Todas as páginas são lidas; resposta vazia ou velha da API é conferida em outra URL |
+| [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, regras do tema por LLM e do grupo de matérias iguais |
+| [`test_n8n.py`](../tests/test_n8n.py) | Ligações dos fluxos, novas tentativas, aviso de erro, semana do radar e nenhum segredo nos JSON |
+
+**Não cobrem:** a gravação no banco, o restante da transformação e a qualidade das respostas da IA, que é medida à parte (item 3).
+
+## 2. Qualidade dos dados
+
+- **Na carga:** campo obrigatório vazio, data impossível, valor zerado e duplicado são barrados e contados em `dq_rejeicoes`.
+- **Na exclusão:** nenhuma despesa é apagada se a lista recebida for muito menor que a do banco. Lista menor só vale depois de confirmada por três URLs.
+- **Contra a origem:** as auditorias compararam amostras com a API da Câmara (proposições, votos, partidos e despesas). As diferenças encontradas viraram correção ou estão em *Limitações*, no [README](../README.md).
+
+## 3. Qualidade da IA
+
+Um modelo mais forte que os do pipeline (`gpt-4.1`) confere uma amostra de temas e 40 resumos. Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
+
+## 4. Auditorias
+
+O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, automação, comunicação e segurança, com acesso somente leitura. **Foram feitas por agentes de IA (Codex e Claude) e validadas pelo autor do projeto, que acompanhou as rodadas e aprovou as correções.** Cada rodada gerou correções, e os commits citam a rodada que as motivou. O que elas acharam de mais importante:
+
+| Achado | Correção |
+|---|---|
+| 1.074 despesas gravadas duas vezes, porque o id dependia do tipo da coluna | Id calculado só com o conteúdo do lançamento, com teste |
+| O alerta podia perder ou repetir proposições | Fila `alertas` no banco: cada proposição entra em um lote só |
+| O n8n olhava "a última execução", que podia ser outra | Um id por disparo, gravado na execução |
+| Teste manual contava como carga automática | Origem separada; só o agendamento conta |
+| 17 propostas contra a mesma portaria com 4 temas diferentes | Matérias iguais formam um grupo com um só tema |
+| O radar de segunda nunca mostrava o que entrava na própria segunda | Semana fechada, de segunda a domingo |
+| CPF visível no nome de alguns fornecedores | Máscara também no nome, com e sem pontuação |
+
+## 5. Incidentes
+
+| Execução | O que aconteceu | Causa | O que evita repetir |
+|---|---|---|---|
+| 31 | A carga falhou | Despesa sem data de documento quebrava o cálculo do id | Id tolera campo vazio, com teste |
+| 34 | 5.675 despesas boas apagadas, restauradas do bruto meia hora depois (35) | A API respondeu sucesso com listas vazias | Lista vazia ou muito menor nunca apaga, com teste |
+| 38 e 39 | A carga parou na etapa de IA | Erros do autor ao trocar o modelo | Teste da etapa de ponta a ponta, com IA falsa |
+| 42 | Primeira carga pelo relógio (6h01 de 15/12/2026) terminou parcial; nada foi apagado | Resposta vazia presa ao endereço exato da consulta | Lista menor que o esperado é pedida de novo em outras URLs, com teste |
+| Cron de segurança | O GitHub não disparou às 6h30 de 15/12/2026, nem nos horários extras criados no mesmo dia (9h07 e 10h30) | O GitHub não garante o horário do agendamento | Três horários de reserva; se nenhum rodar, a carga seguinte busca o que faltou |
