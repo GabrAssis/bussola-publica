@@ -42,7 +42,7 @@ select p.identificacao, p.data_apresentacao::date as data, t.nome as tema, t.cri
 from proposicoes p
 left join temas t on t.id_tema = p.id_tema
 where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1   -- 7 datas civis: hoje e os 6 dias anteriores, no horário de Brasília (coluna sem fuso)
-order by p.relevancia desc nulls last;
+order by p.relevancia desc nulls last, p.data_apresentacao desc, p.id_proposicao;   -- desempate estável
 
 -- Indicador: quantas proposições por tema entram por semana
 create or replace view vw_kpi_tema_semana with (security_invoker = true) as
@@ -70,4 +70,4 @@ left join (select id_deputado, sum(valor_liquido) gasto from despesas group by 1
 
 -- Top 5 da semana para o e-mail do n8n
 create or replace view vw_top5_email with (security_invoker = true) as
-select * from vw_proposicoes_semana limit 5;
+select * from vw_proposicoes_semana order by relevancia desc nulls last, data desc, link limit 5;

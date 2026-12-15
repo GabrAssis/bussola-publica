@@ -120,16 +120,16 @@ from ia_custos group by 1, 2;
 -- ───────────── Indicadores de negócio (cada um responde a uma dor do caso) ─────────────
 drop view if exists dash_indicadores, dash_urgentes, dash_funil, dash_autores_criticos, dash_origem, dash_coesao, dash_revisar;
 
--- Etapa de tramitação a partir da "situação" da Câmara (texto livre → 5 etapas legíveis)
+-- Etapa de tramitação a partir da "situação" da Câmara (texto livre → 6 etapas legíveis)
 create or replace view dash_etapa as   -- auxiliar (não é exposta)
 select p.id_proposicao,
        case
          when p.situacao is null or p.situacao ilike 'Aguardando Despacho%' or p.situacao ilike 'Aguardando Encaminhamento%'
               or p.situacao ilike 'Aguardando Autoriza%' or p.situacao ilike 'Aguardando Chancela%' then 1
          when p.situacao ilike 'Pronta para Pauta%' or p.situacao ilike 'Aguardando Delibera%' then 3
-         when p.situacao ilike 'Transformad%' or p.situacao ilike 'Aguardando Envio%' or p.situacao ilike 'Tramitação Finalizada%'
-              or p.situacao ilike 'Aguardando Sanção%' then 4
+         when p.situacao ilike 'Transformad%' or p.situacao ilike 'Aguardando Envio%' or p.situacao ilike 'Aguardando Sanção%' then 4
          when p.situacao ilike 'Prejudicialidade%' or p.situacao ilike 'Retirad%' or p.situacao ilike 'Arquivad%' then 5
+         when p.situacao ilike 'Tramitação Finalizada%' then 6      -- a Câmara não informa o desfecho: não dá para dizer que foi aprovada
          else 2
        end as ordem
 from proposicoes p;
@@ -138,7 +138,7 @@ revoke all on dash_etapa from anon, authenticated;
 -- Dor "em que pé está?": funil de tramitação (todas × temas críticos)
 create view dash_funil as
 select j.periodo, e.ordem,
-       (array['Protocolo e despacho','Nas comissões','Pronta para votar','Aprovada ou enviada ao Senado','Encerrada sem aprovação'])[e.ordem] as etapa,
+       (array['Protocolo e despacho','Nas comissões','Pronta para votar','Aprovada ou enviada ao Senado','Encerrada sem aprovação','Finalizada, resultado não informado'])[e.ordem] as etapa,
        count(*) as todas,
        count(*) filter (where t.critico) as criticas
 from dash_janelas j
@@ -252,7 +252,7 @@ select
   -- Testes manuais, inclusive os disparados à mão pelo caminho do Actions, ficam fora
   (select count(*) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
   -- sucesso = carga COMPLETA (nenhuma chamada da API falhou); carga parcial (sucesso com falhas_api > 0) é contada à parte
-  (select round(100.0 * avg((status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0)::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
+  (select round(100.0 * avg((status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, -1) = 0)::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
   (select round(avg(extract(epoch from finalizado_em - iniciado_em))) from pipeline_execucoes
     where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo') and status = 'sucesso') as duracao_media_s,
   (select round(extract(epoch from now() - max(finalizado_em)) / 3600, 1) from pipeline_execucoes where status = 'sucesso') as horas_desde_ultima_carga,

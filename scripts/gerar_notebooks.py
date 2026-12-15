@@ -291,10 +291,10 @@ def get_todas_paginas(url, ausente_ok=False):
 '''),
 ("md", '''
 ## 3. Salvar o bruto ANTES de qualquer tratamento, e paralelizar com educação
-- `salvar` grava o JSON **exatamente como veio** (só junta as páginas) assim que **cada etapa** termina, em dois lugares:
+- `salvar` grava os registros **sem transformação** (páginas consolidadas, sem os envelopes de paginação) assim que **cada etapa** termina, em dois lugares:
   1. **arquivo** `data/raw/<data>/<etapa>.json` (o notebook 03 lê daqui; no Actions vira artefato, mesmo se a execução falhar);
   2. **tabela `raw_api`** no Supabase (camada bruta permanente: o artefato do Actions some em 14 dias, o banco não).
-- Se a extração cair no meio, **nada do que já foi baixado se perde**. `python pipeline.py --retomar` reaproveita as etapas
+- Se a extração cair no meio, **as etapas concluídas são preservadas** (a que estava em andamento é refeita). `python pipeline.py --retomar` reaproveita as etapas
   já salvas no dia e só chama a API para o que falta. `--pular-extracao` refaz o tratamento sem chamar a API.
 - `etapa(nome, buscar)` aplica essa regra: com `RETOMAR`, reaproveita só a etapa **marcada como concluída** em `_concluidas.json` (a marca é gravada por último, depois dos dados, das partições e de `raw_api`) e a regrava em `raw_api`; etapa que caiu no meio é refeita inteira. Os arquivos são escritos de forma atômica (temporário + troca de nome).
 - `em_paralelo` faz até **6 chamadas simultâneas** (detalhe de 500 proposições em segundos, não minutos) sem sobrecarregar a API pública.
@@ -555,7 +555,9 @@ print("Transformando:", PASTA)
 ("md", '''
 ## 1. Funções de validação
 Cada função recebe um DataFrame, remove as linhas que violam a regra e **anota quantas foram removidas e por quê**
-na lista `REJEICOES`. É o mesmo raciocínio de `df[df["valor"] < 0]`, só que reaproveitável.
+na lista `REJEICOES`, com até 20 ids de exemplo. Campo obrigatório vazio, data impossível e deputado desconhecido contam em
+`rejeitadas_revisar` na execução. Eles **não** reabrem a janela: buscar de novo traria o mesmo dado inválido da origem, então a
+pendência é de revisão, não de recarga. É o mesmo raciocínio de `df[df["valor"] < 0]`, só que reaproveitável.
 '''),
 ("code", '''
 REJEICOES = []
@@ -568,8 +570,15 @@ def rejeitar(tabela, regra, mascara, df):
     """Remove as linhas onde mascara == True e registra a rejeição."""
     qtd = int(mascara.sum())
     if qtd:
-        REJEICOES.append({"tabela": tabela, "regra": regra, "qtd": qtd})
+        id_linha = next((c for c in df.columns if c.startswith("id_")), None)     # até 20 ids, para achar o registro na origem
+        exemplos = ", ".join(df.loc[mascara, id_linha].astype("string").fillna("sem id").head(20)) if id_linha else None
+        REJEICOES.append({"tabela": tabela, "regra": regra, "qtd": qtd, "exemplos": exemplos})
     return df[~mascara]
+
+
+def para_revisar(regra):
+    """Rejeição que indica dado ruim ou faltando (e não limpeza esperada, como duplicata ou valor zero)."""
+    return regra.startswith("obrigatório nulo") or "fora do intervalo" in regra or "fora da dimensão" in regra
 
 
 def obrigatorios(tabela, df, colunas):
@@ -863,6 +872,7 @@ def upsert(tabela, df, lote=1000, con=None):
 
 CARGA = {}
 CARGA["falhas_api"] = sum(int(f["falhas"]) for f in (ler("_falhas") or {}).values())   # > 0: carga parcial, refeita pela próxima automática
+CARGA["rejeitadas_revisar"] = sum(r["qtd"] for r in REJEICOES if para_revisar(r["regra"]))   # detalhe em dq_rejeicoes
 CARGA["partidos"] = upsert("partidos", partidos)
 CARGA["deputados"] = upsert("deputados", deputados)
 sem = proposicoes["id_proposicao"].isin(SEM_DETALHE)
@@ -881,8 +891,29 @@ with eng.begin() as con:
                                     {"ids": reconciliar}).rowcount
     CARGA["proposicao_autores"] = upsert("proposicao_autores", autores, con=con)
 CARGA["autorias_reconciliadas"] = len(reconciliar)
-for nome, df in [("votacoes", votacoes), ("votos", votos)]:
-    CARGA[nome] = upsert(nome, df)
+CARGA["votacoes"] = upsert("votacoes", votacoes)
+
+
+def votacoes_integras(recebidos, carregados):
+    """Votações cuja lista de votos veio com todas as páginas e entrou inteira. Lista vazia fica fora de propósito: a API
+    responde 404 tanto para votação simbólica quanto numa falha passageira, e apagar votos por isso perderia dado bom."""
+    return sorted(k for k, n in recebidos.items() if n and carregados.get(k, 0) == n)
+
+
+# Votos: numa votação íntegra, o voto que está no banco e não veio mais (corrigido ou retirado na origem) sai.
+# Consulta que falhou, veio vazia ou teve linha barrada só recebe upsert. Tudo na mesma transação.
+integras_vot = votacoes_integras({k: len(v) for k, v in (ler("votos") or {}).items()},
+                                 votos.groupby("id_votacao").size().to_dict() if len(votos) else {})
+with eng.begin() as con:
+    CARGA["votos"] = upsert("votos", votos, con=con)
+    CARGA["votos_substituidos"] = 0
+    if integras_vot:
+        CARGA["votos_substituidos"] = con.execute(text("""
+            delete from votos v where v.id_votacao = any(cast(:vots as text[]))
+              and not exists (select 1 from unnest(cast(:ids as text[]), cast(:deps as int[])) as n(id_votacao, id_deputado)
+                              where n.id_votacao = v.id_votacao and n.id_deputado = v.id_deputado)"""),
+            {"vots": integras_vot, "ids": list(votos["id_votacao"]), "deps": [int(x) for x in votos["id_deputado"]]}).rowcount
+CARGA["votacoes_reconciliadas"] = len(integras_vot)
 
 # proposições que entraram AGORA (criado_em depois do início desta execução) ganham o id desta execução.
 # O upsert nunca mexe nessa coluna, então ela guarda a 1ª carga: é a base do indicador de velocidade.
@@ -940,8 +971,8 @@ with eng.begin() as con:
         con.execute(text("update pipeline_execucoes set linhas = cast(:l as jsonb), janela_inicio = :i, janela_fim = :f where id = :id"),
                     {"l": json.dumps(CARGA), "i": INICIO, "f": FIM, "id": EXEC_ID})
     for r in REJEICOES:
-        con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, :t, :r, :q)"),
-                    {"e": EXEC_ID, "t": r["tabela"], "r": r["regra"], "q": r["qtd"]})
+        con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd, exemplos) values (:e, :t, :r, :q, :x)"),
+                    {"e": EXEC_ID, "t": r["tabela"], "r": r["regra"], "q": r["qtd"], "x": r.get("exemplos")})
 pd.read_sql("select 'proposicoes' t, count(*) from proposicoes union all select 'votacoes', count(*) from votacoes "
             "union all select 'votos', count(*) from votos union all select 'despesas', count(*) from despesas "
             "union all select 'deputados', count(*) from deputados", eng)
@@ -1087,6 +1118,7 @@ sql = """select p.id_proposicao, p.ementa, coalesce(p.keywords, '') as keywords
          where e.id_proposicao is null
             or e.hash_entrada is distinct from md5(p.ementa || ' ' || coalesce(p.keywords, ''))   -- texto mudou na origem
             or e.modelo is distinct from :modelo                                                   -- trocou o modelo de embedding
+            or (p.tema_metodo = 'embedding' and p.tema_margem < 0.03)                              -- quase empate que ficou sem desempate
          order by p.data_apresentacao desc"""
 if AMOSTRA:
     sql += f" limit {AMOSTRA}"
@@ -1149,10 +1181,21 @@ usamos um modelo **híbrido**:
 - margem ≥ 0,03 → fica o tema do embedding (a maioria, custo ~zero);
 - margem < 0,03 → o LLM escolhe **entre os 3 temas mais próximos** (não pode inventar tema fora da taxonomia).
 
-O método usado fica gravado em `tema_metodo`, para auditar quantas foram decididas por cada caminho.
+Se a resposta não for uma das opções, o LLM recebe as opções numeradas e tenta de novo. Se falhar outra vez, fica o tema mais
+parecido e o caso é gravado como `desempate_invalido`. O método usado fica em `tema_metodo`, para auditar quantas foram decididas por cada caminho.
 '''),
 ("code", '''
 MARGEM_AMBIGUA = 0.03
+
+
+def interpretar_desempate(resposta, candidatos):
+    """Tema escolhido pelo LLM, ou None se a resposta não for uma das opções (pelo nome ou pelo número, 1 a 3)."""
+    r = resposta.strip().strip('."*').strip()
+    if r.isdigit() and 1 <= int(r) <= len(candidatos):
+        return candidatos[int(r) - 1]
+    return next((c for c in candidatos if c.casefold() == r.casefold()), None)
+
+
 nomes = temas["nome"].to_numpy()
 tokens_in = tokens_out = 0
 if len(novas):
@@ -1161,13 +1204,23 @@ if len(novas):
         pergunta = (f"Ementa de uma proposição legislativa brasileira:\\n{novas.at[pos, 'ementa']}\\n\\n"
                     f"Qual destes temas descreve melhor a proposição? Opções: {'; '.join(candidatos)}.\\n"
                     "Responda APENAS com o nome exato de uma das opções.")
-        resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0, max_tokens=20,
-                                               messages=[{"role": "user", "content": pergunta}])
-        registrar_custo("desempate_tema", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
-        tokens_in += resp.usage.prompt_tokens
-        tokens_out += resp.usage.completion_tokens
-        escolha = resp.choices[0].message.content.strip().strip('."')
-        if escolha in candidatos:                                 # só aceita resposta dentro da taxonomia
+        # 2ª tentativa, só se a 1ª resposta não for uma das opções: opções numeradas, responder com o número
+        numerada = (f"Ementa de uma proposição legislativa brasileira:\\n{novas.at[pos, 'ementa']}\\n\\n"
+                    "Qual tema é o MENOS inadequado? Escolha obrigatoriamente um:\\n"
+                    + "\\n".join(f"{n}. {c}" for n, c in enumerate(candidatos, 1)) + "\\nResponda APENAS com o número.")
+        escolha = None
+        for texto in (pergunta, numerada):
+            resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0, max_tokens=20,
+                                                   messages=[{"role": "user", "content": texto}])
+            registrar_custo("desempate_tema", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+            tokens_in += resp.usage.prompt_tokens
+            tokens_out += resp.usage.completion_tokens
+            escolha = interpretar_desempate(resp.choices[0].message.content or "", candidatos)
+            if escolha:
+                break
+        if escolha is None:                                       # fica o tema mais parecido, mas marcado: não finge que houve desempate
+            novas.at[pos, "metodo"] = "desempate_invalido"
+        else:                                                     # só aceita resposta dentro da taxonomia
             j = int(np.where(nomes == escolha)[0][0])
             novas.at[pos, "id_tema"] = int(temas.at[j, "id_tema"])
             novas.at[pos, "similaridade"] = float(similaridade[pos, j])

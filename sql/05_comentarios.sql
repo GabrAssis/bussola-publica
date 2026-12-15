@@ -43,7 +43,7 @@ comment on column proposicoes.keywords is 'Palavras-chave da indexação oficial
 comment on column proposicoes.id_tema is 'IA · Tema atribuído (FK para temas): maior similaridade de cosseno, ou escolha do LLM no desempate.';
 comment on column proposicoes.tema_similaridade is 'IA · Similaridade de cosseno entre a ementa e o tema escolhido (0 a 1).';
 comment on column proposicoes.tema_margem is 'IA · Diferença de similaridade entre o 1º e o 2º tema. Abaixo de 0,03 = ambígua.';
-comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding ou llm_desempate.';
+comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding, llm_desempate (margem < 0,03) ou desempate_invalido (o LLM não escolheu uma das opções em 2 tentativas; fica o tema mais parecido).';
 comment on column proposicoes.resumo_executivo is 'IA · Resumo em 3 linhas (o que muda · quem é afetado · status), só para tema crítico e top da semana.';
 comment on column proposicoes.relevancia is 'Score 0–100: peso do tipo + urgência (+20) + tema crítico (+25) + confiança da IA (até +15).';
 comment on column proposicoes.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
@@ -112,6 +112,7 @@ comment on column dq_rejeicoes.id_execucao is 'FK para pipeline_execucoes.';
 comment on column dq_rejeicoes.tabela is 'Tabela validada.';
 comment on column dq_rejeicoes.regra is 'Regra violada (obrigatório nulo, data fora do intervalo, duplicado, valor inválido...).';
 comment on column dq_rejeicoes.qtd is 'Quantidade de linhas rejeitadas.';
+comment on column dq_rejeicoes.exemplos is 'Até 20 ids das linhas rejeitadas, para localizar o registro na origem.';
 comment on column dq_rejeicoes.registrado_em is 'Quando foi registrado.';
 
 comment on table ia_custos is 'OPERAÇÃO · Custo de cada etapa de IA por execução, calculado a partir dos tokens informados pela OpenAI.';

@@ -57,7 +57,7 @@ def aplicar_schema(eng) -> None:
 
 
 AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo AGENDADO do n8n (teste = 'n8nteste-')
-COMPLETA = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0"     # nenhuma chamada da API falhou
+COMPLETA = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, -1) = 0"     # nenhuma chamada da API falhou; sem o registro (cargas antigas) não conta como completa
 
 
 def main() -> int:
