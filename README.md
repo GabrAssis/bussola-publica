@@ -198,7 +198,7 @@ Mais indicadores (partidos nas votações, deputados mais ativos, cota parlament
 
 ### Automação testada (n8n, 15/12/2026)
 
-Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são dos testes de 15/12/2026, de madrugada, já com a versão atual dos JSON em [`n8n/`](n8n/): fila de alertas, id por disparo, aviso de carga parcial, três tentativas nos nós de banco e e-mail e saída de erro ligada ao aviso. Nesse teste a API da Câmara estava instável e o fluxo enviou o aviso de carga parcial. O e-mail de alerta ao lado é o modelo com as 27 proposições críticas apresentadas desde 07/12, montado com o código do fluxo e os dados atuais. A operação agendada começa às 6h de 15/12/2026: veja **Status da operação** em Limitações.
+Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são dos testes de 15/12/2026, de madrugada, já com a versão atual dos JSON em [`n8n/`](n8n/): fila de alertas, id por disparo, aviso de carga parcial, três tentativas nos nós de banco e e-mail e saída de erro ligada ao aviso. No teste do print, o alerta saiu com 7 proposições críticas novas e com o aviso de carga parcial, porque a API da Câmara estava instável. O e-mail de alerta ao lado é o modelo com as 27 proposições críticas apresentadas desde 07/12, montado com o código do fluxo e os dados atuais. A operação agendada começa às 6h de 15/12/2026: veja **Status da operação** em Limitações.
 
 | Pipeline diário 06h + alerta crítico | Radar semanal (segunda 08h) |
 |---|---|
