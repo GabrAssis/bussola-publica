@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import unittest
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -88,8 +89,37 @@ class Notebooks(unittest.TestCase):
     def test_meses_de_despesa_buscam_notas_atrasadas(self):
         nb = "02_extracao.ipynb"
         f = funcao(nb, "meses_de_despesa", meses_entre=funcao(nb, "meses_entre"))
-        self.assertEqual(f(date(2026, 12, 13), date(2026, 12, 15)), [(2026, 11), (2026, 12)])                        # terça
-        self.assertEqual(f(date(2027, 1, 2), date(2027, 1, 4)), [(2026, 10), (2026, 11), (2026, 12), (2027, 1)])     # segunda, virada
+        segunda, terca = date(2026, 12, 14), date(2026, 12, 15)
+        self.assertEqual(f(date(2026, 12, 13), terca, segunda), [(2026, 11), (2026, 12)])                            # semana já refeita
+        self.assertEqual(f(date(2027, 1, 2), date(2027, 1, 4), terca), [(2026, 10), (2026, 11), (2026, 12), (2027, 1)])  # segunda, virada
+
+    def test_meses_antigos_que_falharam_na_segunda_voltam_na_terca(self):                                            # 3ª rodada
+        nb = "02_extracao.ipynb"
+        f = funcao(nb, "meses_de_despesa", meses_entre=funcao(nb, "meses_entre"))
+        profunda = [(2026, 9), (2026, 10), (2026, 11), (2026, 12)]
+        self.assertEqual(f(date(2026, 12, 20), date(2026, 12, 22), date(2026, 12, 14)), profunda)
+        self.assertEqual(f(date(2026, 12, 20), date(2026, 12, 22), None), profunda)
+
+    def test_cpf_no_nome_do_fornecedor_e_mascarado_e_cnpj_nao(self):                                                 # 3ª rodada
+        f = funcao("03_transformacao_carga.ipynb", "mascarar_cpf")
+        nomes = pd.Series(["FULANO 12345678901", "FULANO - 123.456.789-01", "LOJA 12.345.678/0001-90", "LOJA 12345678000190", None])
+        self.assertEqual(f(nomes).fillna("-").tolist(),
+                         ["FULANO ***456789**", "FULANO - ***456789**", "LOJA 12.345.678/0001-90", "LOJA 12345678000190", "-"])
+
+    def test_mesmo_ato_sustado(self):
+        f = funcao("04_camada_ia.ipynb", "ato_sustado")
+        a = f("Susta os efeitos da Portaria MJSP nº 2.272, de 28 de outubro de 2026, do Ministério da Justiça")
+        b = f("Susta, nos termos do art. 49 da Constituição, a Portaria nº 2272, de 28 de outubro de 2026")
+        self.assertEqual((a, b), ("portaria 2272/2026",) * 2)
+        self.assertNotEqual(a, f("Susta a Portaria nº 2.272, de 3 de maio de 2024"))
+        self.assertIsNone(f("Altera a Lei nº 2.272, de 2026"))
+
+    def test_grupo_fica_com_o_tema_da_maioria(self):
+        agrupar = funcao("04_camada_ia.ipynb", "agrupar", defaultdict=defaultdict)
+        tema = funcao("04_camada_ia.ipynb", "tema_do_grupo", Counter=Counter)
+        self.assertEqual(sorted(map(sorted, agrupar([1, 2, 3, 4, 5], [(1, 2), (2, 3)]))), [[1, 2, 3]])
+        self.assertEqual(tema([(7, False, .5), (7, False, .4), (1, True, .9)]), 7)
+        self.assertEqual(tema([(7, False, .9), (1, True, .4)]), 1)                                                   # empate: crítico
 
     def test_saida_da_camara_usa_o_ultimo_despacho(self):
         f = funcao("03_transformacao_carga.ipynb", "saida_da_camara")

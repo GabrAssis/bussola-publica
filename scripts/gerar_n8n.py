@@ -199,20 +199,31 @@ wf1 = {"name": "Bússola Pública — Pipeline diário 06h + alerta crítico",
 SQL_TOP5 = """select identificacao, tema, critico, round(relevancia) as relevancia,
        coalesce(resumo_executivo, ementa) as texto, situacao, link
 from vw_top5_email order by relevancia desc nulls last;"""
-SQL_KPI = """select t.nome as tema, count(*) as qtd
-from proposicoes p join temas t using (id_tema)
-where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1   -- 7 datas civis: hoje e os 6 dias anteriores
-group by 1 order by 2 desc;"""
+# 7 dias fechados até ontem: na segunda, de segunda a domingo. Uma linha sai sempre (left join), com a data da última carga.
+SQL_KPI = """with carga as (
+  select max(finalizado_em at time zone 'America/Sao_Paulo') as em from pipeline_execucoes where status = 'sucesso'),
+volume as (
+  select t.nome as tema, count(*) as qtd
+  from proposicoes p join temas t using (id_tema)
+  where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date
+  group by 1)
+select v.tema, v.qtd, to_char(c.em, 'DD/MM "às" HH24:MI') as ultima_carga,
+       coalesce(c.em::date = (now() at time zone 'America/Sao_Paulo')::date, false) as carga_de_hoje
+from carga c left join volume v on true order by v.qtd desc nulls last;"""
 JS_SEMANAL = r"""// Junta o top 5 com o volume por tema da semana num e-mail executivo
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML
 const link = v => /^https:\/\/www\.camara\.leg\.br\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara
 // semana sem proposições: as consultas devolvem um item vazio (alwaysOutputData) e o e-mail diz isso, em vez de não sair
 const top = $('Top 5 da semana').all().map(i => i.json).filter(r => r.identificacao);
-const kpi = $('Volume por tema').all().map(i => i.json).filter(r => r.tema);
+const linhas = $('Volume por tema').all().map(i => i.json);
+const kpi = linhas.filter(r => r.tema);
+const carga = linhas[0] ?? {};
+// a carga das 6h falhou: o radar sai com o que há, mas diz isso
+const aviso = carga.carga_de_hoje ? '' : `<p style="background:#fffbeb;border:1px solid #f6e05e;padding:10px;font-size:13px">Atenção: a carga de hoje não terminou. Os dados são de ${esc(carga.ultima_carga ?? 'data desconhecida')}.</p>`;
 const total = kpi.reduce((s, r) => s + Number(r.qtd), 0);
 const cards = top.length ? top.map((r, i) => `
   <tr><td style="padding:14px;border-bottom:1px solid #e2e8f0">
-    <div style="font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>
+    <div style="font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold">#${i + 1} · ${esc(String(r.tema ?? 'Sem tema').toUpperCase())} · relevância ${r.relevancia}</div>
     <div style="font-size:16px;font-weight:bold;margin:4px 0"><a href="${link(r.link)}">${esc(r.identificacao)}</a></div>
     <div style="white-space:pre-line;font-size:14px">${esc(r.texto)}</div>
   </td></tr>`).join('') : '<tr><td style="padding:14px">Nenhuma proposição normativa nos últimos 7 dias.</td></tr>';
@@ -222,9 +233,9 @@ const barras = kpi.map(r => `<tr><td style="font-size:13px;padding:2px 8px 2px 0
 const html = `<div style="CSS">
   <h2 style="margin-bottom:0">🧭 Bússola Pública — Radar semanal</h2>
   <p style="color:#718096;margin-top:4px">${total} proposições normativas entraram na Câmara nos últimos 7 dias. ${top.length ? 'Estas são as mais relevantes.' : ''}</p>
-  <table style="width:100%;border-collapse:collapse">${cards}</table>
+  ${aviso}<table style="width:100%;border-collapse:collapse">${cards}</table>
   <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>
-  <p style="font-size:12px;color:#a0aec0">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;
+  <p style="font-size:12px;color:#a0aec0">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara · última carga: ${esc(carga.ultima_carga ?? 'não informada')}</p></div>`;
 return [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];""".replace("CSS", CSS)
 
 s_cron = node("Segunda 08:00", "n8n-nodes-base.scheduleTrigger", [0, 300],
@@ -250,6 +261,8 @@ con2 = liga(("Segunda 08:00", "Top 5 da semana"), ("Top 5 da semana", "Volume po
 for n in (s_top, s_kpi):
     resistente(n)
     liga_erro(con2, n["name"], "Avisa falha do radar")
+s_monta["onError"] = "continueErrorOutput"            # erro no código também avisa, em vez de o radar sumir em silêncio
+liga_erro(con2, s_monta["name"], "Avisa falha do radar")
 resistente(s_mail, saida_de_erro=False)               # se o próprio Gmail cair, não há outro canal: a execução fica com erro no n8n
 resistente(s_falha, saida_de_erro=False)
 wf2 = {"name": "Bússola Pública — Radar semanal (top 5 por e-mail)",

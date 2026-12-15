@@ -533,7 +533,8 @@ A API organiza despesas por **deputado × mês**. Geramos a lista de meses da ja
 
 **Notas que chegam atrasadas:** o deputado tem até 90 dias para apresentar a nota, então um mês continua mudando depois de acabar
 (em outubro/2026, 28% do valor veio em documentos com data de novembro em diante). Por isso toda carga busca também o **mês anterior**
-e, às **segundas-feiras**, os **três meses anteriores**.
+e, **uma vez por semana**, os **três meses anteriores**: na segunda-feira e, se a carga de segunda falhar ou ficar parcial, nos dias seguintes
+até uma fechar completa.
 '''),
 ("code", '''
 def meses_entre(inicio, fim):
@@ -544,10 +545,12 @@ def meses_entre(inicio, fim):
     return meses
 
 
-def meses_de_despesa(inicio, fim):
-    """Meses da janela mais os anteriores que ainda recebem notas: 1 mês nos dias comuns, 3 às segundas-feiras."""
+def meses_de_despesa(inicio, fim, ultima_profunda=None):
+    """Meses da janela mais os anteriores que ainda recebem notas: 3 até uma carga completa da semana (que começa na segunda)
+    ter buscado todos eles, 1 nos demais dias. `ultima_profunda`: dia da última carga completa com os 3 meses anteriores."""
+    segunda = fim - timedelta(days=fim.weekday())
     primeiro = date(inicio.year, inicio.month, 1)
-    for _ in range(3 if fim.weekday() == 0 else 1):
+    for _ in range(1 if ultima_profunda and ultima_profunda >= segunda else 3):
         primeiro = (primeiro - timedelta(days=1)).replace(day=1)
     return meses_entre(primeiro, fim)
 
@@ -560,11 +563,22 @@ def despesas_no_banco():
         return {(d, a, m): n for d, a, m, n in con.execute(text("select id_deputado, ano, mes, count(*) from despesas group by 1, 2, 3"))}
 
 
+def ultima_carga_profunda():
+    """Dia da última carga completa (nenhuma falha da API) que refez pelo menos 4 meses de despesas."""
+    if ENG is None:
+        return None
+    with ENG.connect() as con:
+        return con.execute(text("""select max((iniciado_em at time zone 'America/Sao_Paulo')::date) from pipeline_execucoes
+                                   where status = 'sucesso' and (linhas ->> 'falhas_api')::int = 0
+                                     and (linhas ->> 'meses_de_despesa')::int >= 4""")).scalar()
+
+
 def buscar_despesas():
     # legislatura inteira (não só quem está em exercício hoje): cobre suplentes e licenciados que gastaram na janela.
     # A lista de deputados traz uma linha por mandato: sem tirar os repetidos, 35% das chamadas seriam em dobro.
     ids = list(dict.fromkeys(d["id"] for d in deputados))
-    tarefas = [(i, ano, mes) for i in ids for ano, mes in meses_de_despesa(INICIO, FIM)]
+    meses = meses_de_despesa(INICIO, FIM, ultima_carga_profunda())
+    tarefas = [(i, ano, mes) for i in ids for ano, mes in meses]
     temos = despesas_no_banco()
     despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}, minimo=temos.get(t, 1)),
                            tarefas, "despesas")
@@ -860,7 +874,7 @@ despesas = normalizar(ler("despesas"), ["idDeputado", "tipoDespesa", "dataDocume
     "valorDocumento": "valor_documento", "valorLiquido": "valor_liquido", "valorGlosa": "valor_glosa",
     "nomeFornecedor": "nome_fornecedor", "cnpjCpfFornecedor": "cnpj_cpf_fornecedor", "urlDocumento": "url_documento"})
 despesas["data_documento"] = pd.to_datetime(despesas["data_documento"], errors="coerce")
-despesas["tipo_despesa"] = despesas["tipo_despesa"].str.strip().str.rstrip(".")
+despesas["tipo_despesa"] = despesas["tipo_despesa"].astype("string").str.strip().str.rstrip(".")
 # quantos lançamentos cada deputado × mês trouxe da API, ANTES das validações (usado na substituição do mês, seção 9)
 RECEBIDAS_POR_MES = despesas.groupby(["id_deputado", "ano", "mes"]).size()
 
@@ -920,8 +934,12 @@ despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_depu
 despesas["data_documento"] = despesas["data_documento"].dt.date
 # fornecedor pessoa física: o CPF é público na Câmara, mas aqui a senha de leitura também é pública → grava mascarado (o id já foi calculado)
 doc = despesas["cnpj_cpf_fornecedor"].astype("string")
-# nome empresarial de MEI traz o CPF no próprio nome: mascara os 11 dígitos ali também
-despesas["nome_fornecedor"] = despesas["nome_fornecedor"].astype("string").str.replace(r"(?<!\\d)\\d{3}(\\d{6})\\d{2}(?!\\d)", r"***\\1**", regex=True)
+# nome empresarial de MEI traz o CPF no próprio nome, só com dígitos ou no formato 000.000.000-00: mascara ali também
+def mascarar_cpf(nomes):
+    return nomes.astype("string").str.replace(r"(?<!\\d)\\d{3}\\.?(\\d{3})\\.?(\\d{3})-?\\d{2}(?!\\d)", r"***\\1\\2**", regex=True)
+
+
+despesas["nome_fornecedor"] = mascarar_cpf(despesas["nome_fornecedor"])
 despesas["cnpj_cpf_fornecedor"] = doc.where(~doc.str.fullmatch(r"\\d{11}").fillna(False), "***" + doc.str[3:9] + "**")
 despesas = despesas[["id_despesa", "id_deputado", "ano", "mes", "tipo_despesa", "tipo_lancamento", "data_documento", "valor_documento",
                      "valor_liquido", "valor_liquido_api", "valor_glosa", "nome_fornecedor", "cnpj_cpf_fornecedor", "url_documento"]]
@@ -1121,6 +1139,7 @@ suspeitas = sorted(k for k in completas if suspeita(recebidas.get(k, 0), no_banc
 # recebido e carregado precisam bater (nenhuma linha barrada na validação)
 integras = sorted(k for k in completas if carregadas.get(k, 0) == recebidas.get(k, 0) and k not in set(suspeitas))
 CARGA["meses_suspeitos"] = len(suspeitas)
+CARGA["meses_de_despesa"] = len({(a, m) for _, a, m in completas})      # 4 ou mais: a carga da semana já refez os meses antigos
 if suspeitas:
     log.warning(f"despesas: {len(suspeitas)} deputado×mês vieram vazios ou muito menores que o banco; nada foi apagado neles")
 if len(suspeitas) > 5:                  # caso isolado pode ser remoção real; vários juntos são falha da API: a carga fica parcial
@@ -1365,15 +1384,18 @@ if len(novas):
 ## 4b. LLM onde o embedding não basta: tema crítico e quase empate
 **Tema crítico (confirmação).** Um erro aqui vira alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham
 tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto (taxa de concurso, carreira de servidor) e
-deixava de fora 48 que eram críticas. Por isso, sempre que um tema crítico está entre os 3 primeiros, o `CHAT_MODEL_FORTE` decide
-entre os 15 temas, com a descrição de cada um e critérios explícitos. Método gravado: `llm_confirmacao`. Depois, proposições quase
-idênticas em que só uma ficou em tema crítico são alinhadas a ela (`llm_gemea`).
+deixava de fora 48 que eram críticas (pela decisão do modelo mais forte, não por gabarito humano). Por isso, sempre que um tema crítico
+está entre os 3 primeiros, ou a ementa abre crédito no orçamento ou regulamenta uma profissão, o `CHAT_MODEL_FORTE` decide
+entre os 15 temas, com a descrição de cada um e critérios explícitos. Método gravado: `llm_confirmacao`.
+
+**Mesma matéria, mesmo tema (grupo).** Proposições quase idênticas (cosseno ≥ 0,95) ou que sustam o **mesmo ato** (ex.: 17 PDLs contra a
+mesma portaria) formam um grupo, e o grupo inteiro fica com o tema da maioria; no empate, com o crítico. Quem muda é gravado como `llm_gemea`.
 
 **Quase empate (desempate), nos demais casos.**
 No teste com 10 proposições, um acordo internacional sobre serviços aéreos caiu em "Trabalho e Emprego" com **margem de 0,003**:
 o embedding ficou em dúvida entre temas quase empatados. Em vez de mandar **tudo** para o LLM (caro e menos consistente),
 usamos um modelo **híbrido**:
-- margem ≥ 0,03 → fica o tema do embedding (a maioria, custo ~zero);
+- margem ≥ 0,03 → fica o tema do embedding (custo ~zero);
 - margem < 0,03 → o LLM escolhe **entre os 3 temas mais próximos** ou responde "nenhuma". Se nenhum servir, escolhe entre os
   **15 temas** da taxonomia (nunca inventa tema).
 
@@ -1386,10 +1408,15 @@ CRITERIOS = """Você classifica proposições legislativas brasileiras pelo ASSU
 não o meio usado nem um termo que aparece de passagem.
 Critérios:
 - Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
-  ou orçamento e dívida públicos. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
-- Trabalho e Emprego: relações de trabalho em geral. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
+  ou orçamento e dívida públicos. Abertura de crédito extraordinário, suplementar ou especial é orçamento: fica aqui, seja qual for o
+  ministério que recebe o dinheiro. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições, piso),
+  seja qual for a área da profissão. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
 - Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
   uso acessório de meio digital não basta."""
+
+
+SINAL_CRITICO = re.compile(r"cr[ée]dito (extraordin[áa]rio|suplementar|especial)\\b|regulament\\w+ (d?o exerc[íi]cio )?(d?as? )?profiss", re.I)
 
 
 def disputa_critica(ordem_temas, criticos):
@@ -1430,7 +1457,8 @@ def aplicar(pos, escolha, metodo):
 
 
 if len(novas):
-    em_disputa = [pos for pos in range(len(novas)) if disputa_critica(ordem[pos], criticos)]
+    em_disputa = [pos for pos in range(len(novas))
+                  if disputa_critica(ordem[pos], criticos) or SINAL_CRITICO.search(novas.at[pos, "ementa"])]
     confirmadas = set()
     for pos in em_disputa:
         escolha = confirmar_tema(pos)
@@ -1486,22 +1514,76 @@ if len(novas):
                         {"t": int(r.id_tema), "s": round(float(r.similaridade), 4), "mg": round(float(r.margem), 4),
                          "me": r.metodo, "tx": TAXONOMIA, "i": int(r.id_proposicao)})
 
-# Gêmeas: textos quase iguais (cosseno ≥ 0,95) em que só uma ficou em tema crítico, como dois projetos que sustam a mesma
-# portaria. As duas ficam no tema crítico: na dúvida, o alerta sai, e o cliente não vê o mesmo assunto com dois nomes.
-with eng.begin() as con:
-    gemeas = con.execute(text("""
-        with par as (
-          select distinct on (a.id_proposicao) a.id_proposicao, pb.id_tema, 1 - (a.embedding <=> tb.embedding) as sim
-          from proposicao_embeddings a join proposicoes pa using (id_proposicao) join temas ta on ta.id_tema = pa.id_tema and not ta.critico
-          join proposicao_embeddings b on b.id_proposicao <> a.id_proposicao and a.embedding <=> b.embedding <= 0.05
-          join proposicoes pb on pb.id_proposicao = b.id_proposicao join temas tb on tb.id_tema = pb.id_tema and tb.critico
-          order by a.id_proposicao, a.embedding <=> b.embedding)
-        update proposicoes p set id_tema = par.id_tema, tema_similaridade = round(par.sim::numeric, 4), tema_metodo = 'llm_gemea'
-        from par where par.id_proposicao = p.id_proposicao returning p.identificacao""")).scalars().all()
-print("gêmeas alinhadas ao tema crítico:", gemeas)
 if len(novas):
     amostra = novas.merge(temas[["id_tema", "nome"]], on="id_tema")
     display(amostra[["ementa", "nome", "similaridade", "margem", "metodo"]].head(10))
+'''),
+("md", '''
+## 4d. Mesma matéria, mesmo tema
+Classificadas uma a uma, 17 propostas contra a **mesma portaria** tinham recebido 4 temas diferentes. Aqui elas viram um grupo, por dois critérios:
+textos quase iguais (cosseno ≥ 0,95, calculado pelo pgvector) ou o mesmo ato sustado (tipo, número e ano). O grupo fica com o tema da
+maioria; no empate, com o crítico, porque na dúvida o alerta sai. Roda sobre a base toda: uma proposta nova entra no tema do grupo que já existe.
+'''),
+("code", '''
+from collections import Counter, defaultdict
+
+
+def ato_sustado(ementa):
+    """'portaria 2272/2026' quando a ementa susta um ato numerado; None nos demais casos."""
+    if not re.match(r"\\s*susta", ementa or "", re.I):
+        return None
+    m = re.search(r"\\b(decreto|portaria|resolução|instrução normativa|deliberação|ato)\\b[^,;]{0,80}?\\bn[º°o.]*\\s*(\\d[\\d.]*)", ementa, re.I)
+    if not m:
+        return None
+    ano = re.search(r"\\b(?:19|20)\\d\\d\\b", ementa[m.end():])
+    return f"{m[1].lower()} {m[2].replace('.', '')}/{ano[0] if ano else '?'}"
+
+
+def agrupar(ids, pares):
+    """Junta em grupos os ids ligados direta ou indiretamente. Devolve só os grupos com 2 ou mais."""
+    pai = {i: i for i in ids}
+
+    def raiz(i):
+        while pai[i] != i:
+            pai[i] = pai[pai[i]]
+            i = pai[i]
+        return i
+    for a, b in pares:
+        pai[raiz(a)] = raiz(b)
+    grupos = defaultdict(list)
+    for i in ids:
+        grupos[raiz(i)].append(i)
+    return [g for g in grupos.values() if len(g) > 1]
+
+
+def tema_do_grupo(membros):
+    """`membros`: (id_tema, crítico, similaridade). Vence a maioria; no empate, o crítico; depois, o de maior similaridade."""
+    votos = Counter(t for t, _, _ in membros)
+    return max(membros, key=lambda m: (votos[m[0]], bool(m[1]), m[2], -m[0]))[0]
+
+
+base = pd.read_sql("""select p.id_proposicao, p.identificacao, p.ementa, p.id_tema, t.critico, coalesce(p.tema_similaridade, 0)::float as sim
+                      from proposicoes p join temas t using (id_tema) order by p.id_proposicao""", eng).set_index("id_proposicao")
+pares = [tuple(r) for r in pd.read_sql("""select a.id_proposicao as a, b.id_proposicao as b
+                      from proposicao_embeddings a join proposicao_embeddings b
+                        on a.id_proposicao < b.id_proposicao and a.embedding <=> b.embedding <= 0.05""", eng).itertuples(index=False)
+         if r.a in base.index and r.b in base.index]
+por_ato = defaultdict(list)
+for i, ementa in base["ementa"].items():
+    if ato := ato_sustado(ementa):
+        por_ato[ato].append(i)
+pares += [(g[0], outro) for g in por_ato.values() for outro in g[1:]]
+mudancas = []
+for grupo in agrupar(list(base.index), pares):
+    tema = tema_do_grupo([(int(base.at[i, "id_tema"]), base.at[i, "critico"], base.at[i, "sim"]) for i in grupo])
+    mudancas += [(int(i), tema) for i in grupo if int(base.at[i, "id_tema"]) != tema]
+with eng.begin() as con:
+    for i, tema in mudancas:
+        con.execute(text("""update proposicoes p set id_tema = t.id_tema, tema_metodo = 'llm_gemea',
+                              tema_similaridade = round((1 - (e.embedding <=> t.embedding))::numeric, 4)
+                            from temas t, proposicao_embeddings e
+                            where p.id_proposicao = :i and e.id_proposicao = p.id_proposicao and t.id_tema = :t"""), {"i": i, "t": tema})
+print(len(mudancas), "alinhadas ao tema do grupo:", [base.at[i, "identificacao"] for i, _ in mudancas])
 '''),
 ("md", '''
 ## 5. Score de relevância (regra transparente)
@@ -1550,12 +1632,17 @@ Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, se
 incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
 benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
 de uma regra."
+Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
+ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
+Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
+Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
 Situação atual: {situacao} | Regime: {regime}
-Ementa: {ementa}"""
+Ementa: {ementa}
+Palavras-chave da Câmara: {keywords}"""
 
 # Checagem de fidelidade ANTES de publicar: um segundo chamado (temperatura 0) compara o resumo com a fonte.
 PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
@@ -1563,7 +1650,7 @@ Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não tr
 nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
 ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); se afirmar a direção de um efeito
 que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir incentivos", sem dizer de quê, e o resumo diz que os
-incentivos acabam); ou se apontar como afetado um público
+incentivos acabam; a ementa "dispõe sobre a acessibilidade de aplicativos" e o resumo diz que "obriga os aplicativos"); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
 da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
@@ -1579,7 +1666,10 @@ RESUMO
 
 def fonte_de(r):
     return (f"Proposição: {r.identificacao}\\nTema: {r.tema}\\nSituação atual: {r.situacao or 'não informada'} | "
-            f"Regime: {r.regime or 'não informado'}\\nEmenta: {r.ementa}")
+            f"Regime: {r.regime or 'não informado'}\\nEmenta: {r.ementa}\\nPalavras-chave da Câmara: {r.keywords or 'não informadas'}")
+
+
+RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 3"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
 
 
 def verificar(fonte, resumo):
@@ -1594,7 +1684,7 @@ def verificar(fonte, resumo):
 # Resumos publicados antes da checagem existir passam por ela uma vez. Reprovado: sai do ar (views e e-mails mostram
 # a ementa) e é refeito logo abaixo, já com a checagem.
 pendentes = pd.read_sql(text("""
-    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.resumo_executivo
+    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.keywords, p.resumo_executivo
     from proposicoes p join temas t using (id_tema)
     where p.resumo_executivo is not null and not p.resumo_verificado
     order by p.relevancia desc nulls last""" + (f" limit {AMOSTRA}" if AMOSTRA else "")), eng)   # amostra limita o custo também aqui
@@ -1616,14 +1706,14 @@ alvo = pd.read_sql(text("""
     with semana as (          -- posição no ranking calculada SÓ entre as proposições dos últimos 7 dias
         select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
         from proposicoes
-        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)
-    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa
+        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)
+    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.keywords
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
              md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
-           or p.resumo_modelo is distinct from :modelo)                    -- resumo de modelo anterior é refeito
+           or p.resumo_modelo is distinct from :modelo)                    -- resumo de modelo ou prompt anterior é refeito
       and (t.critico or s.posicao <= 20 or p.resumo_executivo is not null)
-    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 400, "modelo": CHAT_MODEL_FORTE})
+    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 400, "modelo": RESUMO_VERSAO})
 print(len(alvo), "proposições vão receber resumo")
 
 import re
@@ -1640,7 +1730,7 @@ invalidos = infieis = 0
 tokens_in = tokens_out = 0
 for r in alvo.itertuples():
     mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
-                                     regime=r.regime or "não informado", ementa=r.ementa)
+                                     regime=r.regime or "não informado", ementa=r.ementa, keywords=r.keywords or "não informadas")
     resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0.2, max_tokens=220,
                                            messages=[{"role": "system", "content": PROMPT_SISTEMA},
                                                      {"role": "user", "content": mensagem}])
@@ -1661,7 +1751,7 @@ for r in alvo.itertuples():
         con.execute(text("""update proposicoes set resumo_executivo = :r, resumo_verificado = true,
                               resumo_modelo = :m, resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
-                    {"r": resumo, "m": CHAT_MODEL_FORTE, "i": int(r.id_proposicao)})
+                    {"r": resumo, "m": RESUMO_VERSAO, "i": int(r.id_proposicao)})
 print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato · "
       f"{infieis} barrados na checagem de fidelidade (não publicados)")
 if EXEC_ID:
@@ -1674,8 +1764,9 @@ if EXEC_ID:
 '''),
 ("md", '''
 ## 6b. Lote de alertas desta execução
-Cada proposição de **tema crítico** apresentada nos últimos 7 dias e que ainda não foi avisada entra na tabela `alertas`
-com o id desta execução. A chave primária é a proposição: ela entra em **um** lote só, então nunca é avisada duas vezes.
+Cada proposição de **tema crítico** apresentada nos últimos 30 dias e que ainda não foi avisada entra na tabela `alertas`
+com o id desta execução. São 30 dias, e não só a janela da carga, porque uma proposição pode virar crítica depois: a ementa muda ou a
+classificação é refeita. O que é anterior a 07/12/2026, primeiro dia coberto pelos alertas, já era conhecido e não gera aviso. A chave primária é a proposição: ela entra em **um** lote só, então nunca é avisada duas vezes.
 O n8n envia tudo o que tem `enviado_em` nulo (inclusive de um dia em que o e-mail falhou), sem limite de quantidade, e marca
 `enviado_em` só nas proposições que foram no e-mail. O estado da entrega fica no banco, não no n8n.
 '''),
@@ -1687,9 +1778,9 @@ if EXEC_ID:
             select p.id_proposicao, :e
             from proposicoes p join temas t using (id_tema)
             where t.critico
-              -- 7 dias; numa execução automática que cobriu uma lacuna, desde o início da janela (nada fica sem alerta)
-              and p.data_apresentacao >= least((now() at time zone 'America/Sao_Paulo')::date - 6,
-                                               case when :auto then cast(:inicio as date) end)
+              -- 30 dias; numa execução automática que cobriu uma lacuna maior, desde o início da janela (nada fica sem alerta)
+              and p.data_apresentacao >= greatest(date '2026-12-07', least((now() at time zone 'America/Sao_Paulo')::date - 29,
+                                                                           case when :auto then cast(:inicio as date) end))
               and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1
             on conflict (id_proposicao) do nothing"""),
             {"e": EXEC_ID, "auto": os.getenv("ORIGEM") in ("n8n", "agendado"), "inicio": INICIO}).rowcount

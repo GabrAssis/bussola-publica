@@ -32,6 +32,11 @@ def operar(cargas, dias, completa=lambda janela: True):
 
 
 class Recuperacao(unittest.TestCase):
+    def test_periodo_antigo_que_sempre_da_erro_nao_bloqueia_hoje(self):   # 3ª rodada
+        antiga = [carga(400, 300), carga(150, 100, completa=False)]
+        _, janelas = operar(antiga, 6, completa=lambda j: j.fim >= HOJE)
+        self.assertGreaterEqual(sum(j.fim >= HOJE for j in janelas), 3)
+
     def test_sem_historico_usa_a_janela_pedida(self):
         self.assertEqual(proxima_janela([], HOJE, 3)[:2], (HOJE, 3))
 

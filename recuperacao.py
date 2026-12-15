@@ -2,7 +2,7 @@
 
 Regra única, dia a dia, repassando as execuções na ordem em que aconteceram:
   - carga COMPLETA fecha os dias da janela dela, menos o último (a carga das 6h só viu o último dia até as 6h);
-  - carga PARCIAL (alguma chamada da API falhou) reabre todos os dias da janela dela;
+  - carga PARCIAL (alguma chamada da API falhou) ou que terminou em ERRO reabre todos os dias da janela dela;
   - a próxima carga começa no 1º dia que ficou aberto, desde o início do histórico.
 Parada longa, lacuna entre cargas e parcial que cruza o limite de 90 dias são casos dessa mesma regra.
 """

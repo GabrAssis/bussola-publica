@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import traceback
+from datetime import timedelta
 from pathlib import Path
 
 import nbformat
@@ -131,18 +132,24 @@ def main() -> int:
                 print("A carga automática de hoje já rodou completa (n8n ou cron). Nada a fazer.")
                 return 0
         # Recuperação automática (a regra está em recuperacao.py). Só nas execuções automáticas: teste manual respeita o --dias
+        janela = None
         if a.origem in ("n8n", "agendado"):
             hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date as hoje")).scalar()
+            # entram também as tentativas que terminaram em erro: sem elas, um período antigo que falha sempre seria
+            # tentado todo dia e os dados de hoje nunca teriam a vez
             historico = con.execute(text("select janela_inicio, janela_fim, (iniciado_em at time zone 'America/Sao_Paulo')::date, "
                                          + COMPLETA + """ from pipeline_execucoes
-                where status = 'sucesso' and janela_inicio is not null and janela_fim is not null order by id""")).all()
+                where status in ('sucesso', 'erro') and janela_inicio is not null and janela_fim is not null order by id""")).all()
             janela = proxima_janela([Carga(*linha) for linha in historico], hoje, a.dias or 3)
             if janela.motivo:
                 print(janela.motivo)
             os.environ["DIAS"], os.environ["DATA_FIM"] = str(janela.dias), janela.fim.isoformat()
         os.environ["ORIGEM"] = a.origem
-        exec_id = con.execute(text("insert into pipeline_execucoes (disparo, origem) values (:d, :o) returning id"),
-                              {"d": a.disparo, "o": a.origem}).scalar()
+        fim = janela.fim if janela else None           # automática: a janela fica registrada já no início, mesmo que a carga falhe
+        inicio = fim - timedelta(days=janela.dias - 1) if janela else None
+        exec_id = con.execute(text("""insert into pipeline_execucoes (disparo, origem, janela_inicio, janela_fim)
+                                      values (:d, :o, :i, :f) returning id"""),
+                              {"d": a.disparo, "o": a.origem, "i": inicio, "f": fim}).scalar()
     os.environ["EXEC_ID"] = str(exec_id)
     saida = ROOT / "execucoes" / str(exec_id)
     saida.mkdir(parents=True, exist_ok=True)

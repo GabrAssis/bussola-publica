@@ -197,8 +197,8 @@ update proposicoes set situacao_api = situacao where situacao_api is null and si
 update votacoes set id_proposicao_votada = substring(id_votacao from '^(\d+)-')::bigint where id_proposicao_votada is null and id_votacao ~ '^\d+-';
 -- CPF de fornecedor pessoa física: mascarado (o leitor tem senha pública)
 update despesas set cnpj_cpf_fornecedor = '***' || substr(cnpj_cpf_fornecedor, 4, 6) || '**' where cnpj_cpf_fornecedor ~ '^\d{11}$';
-update despesas set nome_fornecedor = regexp_replace(nome_fornecedor, '(^|[^0-9])[0-9]{3}([0-9]{6})[0-9]{2}([^0-9]|$)', '\1***\2**\3')
-where nome_fornecedor ~ '(^|[^0-9])[0-9]{11}([^0-9]|$)';
+update despesas set nome_fornecedor = regexp_replace(nome_fornecedor, '(^|[^0-9])[0-9]{3}\.?([0-9]{3})\.?([0-9]{3})-?[0-9]{2}([^0-9]|$)', '\1***\2\3**\4')
+where nome_fornecedor ~ '(^|[^0-9])[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}([^0-9]|$)';
 -- bruto: a janela entra na chave, para a carga diária não substituir o bruto de uma carga longa do mesmo dia
 do $$
 begin

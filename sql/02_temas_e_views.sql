@@ -41,7 +41,9 @@ select p.identificacao, p.data_apresentacao::date as data, t.nome as tema, t.cri
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from proposicoes p
 left join temas t on t.id_tema = p.id_tema
-where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1   -- 7 datas civis: hoje e os 6 dias anteriores, no horário de Brasília (coluna sem fuso)
+-- 7 dias FECHADOS, até ontem, no horário de Brasília (coluna sem fuso). Na segunda-feira, é a semana de segunda a domingo. Contar o
+-- dia de hoje perdia as segundas: a carga das 6h ainda não viu o dia, e o radar seguinte já começava na terça.
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date
 order by p.relevancia desc nulls last, p.data_apresentacao desc, p.id_proposicao;   -- desempate estável
 
 -- Indicador: quantas proposições por tema entram por semana
