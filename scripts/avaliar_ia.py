@@ -81,6 +81,7 @@ for r in amostra.itertuples():
                         f"Ementa: {r.ementa}\n\nResponda APENAS com o nome exato do tema.").strip('."')
     aceitavel = perguntar(f"Ementa: {r.ementa}\n\nO tema \"{r.tema}\" é uma classificação aceitável para esta proposição "
                           f"(mesmo que outro tema também servisse)? Responda apenas SIM ou NÃO.").upper().startswith("SIM")
+    aceitavel = aceitavel or escolha == r.tema      # o juiz escolheu o mesmo tema: não pode, ao mesmo tempo, recusá-lo
     linhas.append({"faixa": str(r.faixa), "critico": bool(r.critico), "estrato": (str(r.faixa), bool(r.critico)), "metodo": r.metodo, "atribuido": r.tema,
                    "juiz": escolha if escolha in nomes else f"(fora da lista) {escolha}", "igual": escolha == r.tema,
                    "aceitavel": aceitavel, "identificacao": r.identificacao})
@@ -118,7 +119,8 @@ md = [f"# Avaliação da camada de IA\n",
       f"## Classificação de tema ({len(cls)} proposições)\n",
       f"- **Estimativa para a base inteira** ({len(props)} proposições classificadas, ponderada pelo tamanho real de cada faixa): "
       f"concordância **{pct(ponderada['igual'])}** · tema aceitável **{pct(ponderada['aceitavel'])}**. "
-      f"Quase empates são {pct(part_empate)} da base, mas um terço da amostra, por isso a taxa simples abaixo é pessimista.\n",
+      f"A amostra tem o mesmo número por faixa (quase empates são {pct(part_empate)} da base e um terço da amostra); "
+      "a estimativa corrige esse desenho.\n",
       f"- Taxa simples na amostra: concordância {pct(cls['igual'].mean())} (IC 95%: {ic(cls['igual'])}) · "
       f"aceitável {pct(cls['aceitavel'].mean())} (IC 95%: {ic(cls['aceitavel'])}).\n",
       "| Faixa de margem | Amostra | Concordância | Aceitável |", "|---|---:|---:|---:|"]
@@ -137,11 +139,13 @@ md += ["", f"## Fidelidade dos resumos publicados ({len(resumos)} de {len(public
        + (f" (IC 95%: {ic(resumos['fiel'])})" if len(resumos) else ""), ""]
 inv = resumos[~resumos["fiel"]] if len(resumos) else resumos
 if len(inv):
-    md += ["| Proposição | O que o juiz apontou |", "|---|---|"] + [f"| {r.identificacao} | {r.veredito.replace('|', '/')[:220]} |" for r in inv.itertuples()]
+    md += ["| Proposição | O que o juiz apontou |", "|---|---|"] + [f"| {r.identificacao} | {" ".join(r.veredito.split()).replace('|', '/')[:220]} |" for r in inv.itertuples()]
 md += ["", "## Como isso entra na operação",
        "- A margem é usada como sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
-       "ficam listados no dashboard para conferência por amostragem.",
-       "- Os resumos passam por validação de formato (3 linhas: o que muda · quem é afetado · status) antes de serem publicados.",
+       "ficam listados no dashboard para conferência por amostragem. Compare as faixas: o desempate por LLM levanta os quase empates; "
+       "se a faixa média (sem desempate) ficar abaixo deles, é sinal para ampliar o limite do desempate.",
+       "- Os resumos só são publicados depois de duas travas: formato (3 linhas: o que muda · quem é afetado · status) e fidelidade "
+       "(um segundo LLM confere com a ementa). Este juiz, mais rígido, mede o que ainda escapa.",
        "- Rodar de novo: `python scripts/avaliar_ia.py` (só lê o banco; o custo aparece no topo deste arquivo)."]
 (RAIZ / "docs" / "avaliacao_ia.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 print(json.dumps({"classificacao": len(cls), "concordancia": round(cls["igual"].mean(), 3), "aceitavel": round(cls["aceitavel"].mean(), 3),
