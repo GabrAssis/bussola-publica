@@ -9,9 +9,9 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 | Arquivo | O que garante |
 |---|---|
 | [`test_recuperacao.py`](../tests/test_recuperacao.py) | Qual período a próxima carga busca: parada, lacuna, carga parcial, período antigo que sempre falha e 300 históricos aleatórios |
-| [`test_pipeline.py`](../tests/test_pipeline.py) | Quando a carga roda ou não, origem de cada execução e uso do cron de segurança |
+| [`test_pipeline.py`](../tests/test_pipeline.py) | Quando a carga roda ou não, origem de cada execução e uso do cron de segurança; tabela ocupada não prende a carga |
 | [`test_paginacao.py`](../tests/test_paginacao.py) | Todas as páginas são lidas; resposta vazia ou velha da API é conferida em outra URL |
-| [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, regras do tema por LLM e do grupo de matérias iguais |
+| [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, votação e autoria incompletas contam como falha, regras do tema por LLM e do grupo de matérias iguais |
 | [`test_n8n.py`](../tests/test_n8n.py) | Ligações dos fluxos, novas tentativas, aviso de erro, semana do radar e nenhum segredo nos JSON |
 
 **Não cobrem:** a gravação no banco, o restante da transformação e a qualidade das respostas da IA, que é medida à parte (item 3).
@@ -39,13 +39,15 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | 17 propostas contra a mesma portaria com 4 temas diferentes | Matérias iguais formam um grupo com um só tema |
 | O radar de segunda nunca mostrava o que entrava na própria segunda | Semana fechada, de segunda a domingo |
 | CPF visível no nome de alguns fornecedores | Máscara também no nome, com e sem pontuação |
+| A senha pública de leitura permitia segurar as tabelas e travar a carga diária | Transação do `leitor` é encerrada depois de 1 minuto e antes de cada carga, que espera no máximo 15 s. Reproduzido no banco: a carga seguiu em 6 s |
+| Lista de votos ou de autores vazia passava como carga completa | O placar na descrição da votação diz quantos votos esperar; faltando, conta como falha |
 
 ## 5. Incidentes
 
 | Execução | O que aconteceu | Causa | O que evita repetir |
 |---|---|---|---|
 | 31 | A carga falhou | Despesa sem data de documento quebrava o cálculo do id | Id tolera campo vazio, com teste |
-| 34 | 5.675 despesas boas apagadas, restauradas do bruto meia hora depois (35) | A API respondeu sucesso com listas vazias | Lista vazia ou muito menor nunca apaga, com teste |
+| 34 | 5.645 despesas boas apagadas, restauradas do bruto cinco minutos depois (35) | A API respondeu sucesso com listas vazias | Lista vazia ou muito menor nunca apaga, com teste |
 | 38 e 39 | A carga parou na etapa de IA | Erros do autor ao trocar o modelo | Teste da etapa de ponta a ponta, com IA falsa |
 | 42 | Primeira carga pelo relógio (6h01 de 15/12/2026) terminou parcial; nada foi apagado | Resposta vazia presa ao endereço exato da consulta | Lista menor que o esperado é pedida de novo em outras URLs, com teste |
 | Cron de segurança | O GitHub não disparou às 6h30 de 15/12/2026, nem nos horários extras criados no mesmo dia (9h07 e 10h30) | O GitHub não garante o horário do agendamento | Três horários de reserva; se nenhum rodar, a carga seguinte busca o que faltou |

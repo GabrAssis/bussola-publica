@@ -22,6 +22,11 @@ class N8n(unittest.TestCase):
                     self.assertEqual(n["onError"], "continueErrorOutput", n["name"])
                     self.assertTrue(f["connections"][n["name"]]["main"][1], n["name"])
 
+    def test_erro_ao_montar_o_email_tambem_avisa(self):                # 4ª rodada: só o radar avisava
+        for f, no in ((FLUXOS[0], "Monta e-mail de alerta"), (FLUXOS[1], "Monta e-mail semanal")):
+            self.assertEqual(next(n for n in f["nodes"] if n["name"] == no)["onError"], "continueErrorOutput")
+            self.assertTrue(f["connections"][no]["main"][1][0]["node"].startswith("Avisa falha"))
+
     def test_botao_de_teste_nao_conta_como_carga_automatica(self):     # o n8n chama o modo de 'test'; 'manual' não existia
         codigo = next(n["parameters"]["jsCode"] for n in FLUXOS[0]["nodes"] if n["name"] == "Gera id do disparo")
         self.assertIn("['test', 'manual'].includes($execution.mode) ? 'n8nteste' : 'n8n'", codigo)

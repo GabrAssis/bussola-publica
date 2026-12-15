@@ -1002,7 +1002,7 @@ footer{font-size:12.5px}
         <h2 class="title dividido reveal">Não falta dado. <span class="grad">Falta engenharia de dados.</span></h2>
         <p class="lead reveal d2">Votos, proposições e cada centavo da cota parlamentar estão numa API aberta e gratuita. Mesmo assim, o processo da consultoria depende de leitura manual e planilhas pessoais.</p>
         <div class="stats">
-          <div class="stat reveal d1"><div class="n" data-count="7813">0</div><div class="l">proposições apresentadas em 30 dias, de todos os tipos (15/11 a 14/12/2026)</div></div>
+          <div class="stat reveal d1"><div class="n" data-count="7813">0</div><div class="l">proposições apresentadas em 30 dias, de todos os tipos (16/11 a 15/12/2026)</div></div>
           <div class="stat reveal d2"><div class="n" data-count="513">0</div><div class="l">deputados votando pautas que afetam empresas</div></div>
           <div class="stat reveal d3"><div class="n" data-count="2">0</div><div class="l">analistas e planilhas. Não escala.</div></div>
         </div>
@@ -1055,8 +1055,8 @@ footer{font-size:12.5px}
           <div class="passo" data-passo="2"><div class="n">ETAPA 03 / 07</div><h3>O bruto vem primeiro</h3><p>Cada etapa grava os registros sem transformação, em arquivo e na tabela <code>raw_api</code>, antes de qualquer tratamento. Se algo quebra no meio, as etapas concluídas são preservadas: <code>--retomar</code> continua de onde parou.</p></div>
           <div class="passo" data-passo="3"><div class="n">ETAPA 04 / 07</div><h3>Qualidade medida</h3><p>Datas válidas, chaves únicas, valores coerentes. Cada regra conta o que barrou em <code>dq_rejeicoes</code>. Passagem cancelada entra como estorno, com valor negativo.</p></div>
           <div class="passo" data-passo="4"><div class="n">ETAPA 05 / 07</div><h3>Um banco de verdade</h3><p>Modelo estrela no Postgres do Supabase, com carga idempotente sobre chaves estáveis. Rodar de novo atualiza as mesmas linhas, sem duplicar.</p></div>
-          <div class="passo" data-passo="5"><div class="n">ETAPA 06 / 07</div><h3>IA onde muda a decisão</h3><p>Embeddings classificam o tema, um LLM desempata só quando há dúvida e resume só o que vai para o cliente.</p></div>
-          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Agendado para as 6h: o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal. Testado em 14 e 15/12/2026; a operação agendada começa em 15/12/2026.</p></div>
+          <div class="passo" data-passo="5"><div class="n">ETAPA 06 / 07</div><h3>IA onde muda a decisão</h3><p>Embeddings comparam cada proposição com os temas. Um LLM decide quando há tema crítico na disputa ou dúvida, e resume só o que vai para o cliente.</p></div>
+          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Agendado para as 6h: o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal. Testado em 14 e 15/12/2026; a primeira carga pelo relógio foi em 15/12/2026, às 6h.</p></div>
         </div>
       </div>
     </div>
@@ -1161,7 +1161,7 @@ footer{font-size:12.5px}
       <div class="ato-cab"><span class="ato-n">01 · O que entrou</span><h2 id="m1">&nbsp;</h2><p id="p1"></p></div>
       <div class="box">
         <h3>Proposições críticas por semana <button class="info" type="button" data-info="g_semanas" aria-label="Como é calculado">i</button></h3>
-        <div class="sub">Tributário, Tecnologia e Trabalho. A última barra é a semana em curso, ainda parcial.</div>
+        <div class="sub">Tributário, Tecnologia e Trabalho. Barras cinza são semanas parciais: a que está em curso e, às vezes, a primeira do período.</div>
         <div class="colunas" id="chartSemanas"></div><div class="eixo-x" id="eixoSemanas"></div>
         <details class="tbl"><summary>ver tabela</summary><div id="tblSemanas"></div></details>
       </div>
@@ -1330,7 +1330,7 @@ footer{font-size:12.5px}
         <h3>2 · Extração <small class="mono">02_extracao.ipynb</small></h3>
         <ul>
           <li><b>Paginação</b>: um <code>while</code> segue o link <code>rel="next"</code> até ele acabar (100 itens por página).</li>
-          <li><b>Erros</b>: timeout, erro de conexão, HTTP 429 e 5xx → até 5 tentativas com espera exponencial (2, 4, 8, 16 s). HTTP 404 → "sem dados" (votação simbólica não tem lista de votos).</li>
+          <li><b>Erros</b>: timeout, erro de conexão, HTTP 429 e 5xx → até 5 tentativas com espera exponencial (2, 4, 8, 16 s). HTTP 404 ou lista vazia em <code>/votos</code> → "sem dados" (votação simbólica), a não ser que a descrição traga o placar: aí é falha.</li>
           <li><b>Paralelismo educado</b>: 6 chamadas simultâneas para detalhes, autores, votos e despesas. Uma falha isolada é registrada e não derruba a execução.</li>
           <li><b>JSON bruto salvo antes de transformar</b> em <code>data/raw/&lt;início&gt;_&lt;fim&gt;/</code> (uma pasta por janela) e na tabela <code>raw_api</code>. Para reprocessar sem chamar a API: <code>python pipeline.py --pular-extracao</code>.</li>
         </ul>
@@ -1366,7 +1366,7 @@ footer{font-size:12.5px}
           <tr><td>Integridade referencial</td><td>votos, despesas, autores</td><td>Voto ou despesa de deputado fora da dimensão é rejeitado. Autor que não é deputado fica com FK nula.</td></tr>
         </table>
         <div class="callout"><b>A armadilha das despesas negativas.</b> O guia sugere filtrar <code>valor &lt; 0</code>. Ao aplicar a regra, <b>98% das despesas</b> cairiam. Investigando (inclusive em meses de 2025), vimos que a API publica <code>valorLiquido = −valorDocumento</code>. É uma <i>convenção de sinal</i>, não dado inválido. Decisão: gravar em <code>valor_liquido</code> o valor com sinal econômico (positivo na despesa) e manter o original em <code>valor_liquido_api</code> para auditoria. Na carga de 3 meses apareceu o caso oposto: passagens canceladas vêm com <code>valorDocumento</code> negativo. Elas entram como <code>tipo_lancamento = 'estorno'</code>, com valor negativo, e uma <i>check constraint</i> garante o sinal certo para cada tipo. O gasto do painel é <b>líquido</b>: despesas menos estornos.</div>
-        <div class="callout"><b>Votações simbólicas.</b> Das 333 votações do Plenário em 30 dias, só 35 foram nominais. As demais respondem 404 em <code>/votos</code>, o que é esperado. Só nesse endpoint o 404 é tratado como "sem dados"; em qualquer outro ele é erro e entra nas falhas da extração.</div>
+        <div class="callout"><b>Votações simbólicas.</b> Das 333 votações do Plenário em 30 dias, só 35 foram nominais. As demais respondem 404 ou lista vazia em <code>/votos</code>, o que é esperado. Se a descrição traz o placar ("Total: 490") e vieram menos votos, a chamada conta como falha. Em qualquer outro endpoint o 404 é erro.</div>
       </section>
 
       <section id="d-ia">
@@ -1379,23 +1379,31 @@ footer{font-size:12.5px}
           <li>A <b>margem</b> (1º − 2º colocado) mede a dúvida da classificação.</li>
         </ol>
         <h3>A+ · LLM onde o embedding não basta (híbrido)</h3>
-        <p><b>Confirmação de tema crítico.</b> Errar aqui gera alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto e deixava de fora 48 que eram críticas, pela decisão do modelo mais forte (não há gabarito humano). Por isso, sempre que um tema crítico está entre os 3 primeiros, ou a ementa abre crédito no orçamento ou regulamenta uma profissão, o <code>gpt-4.1-mini</code> decide entre os 15 temas, com a descrição de cada um e estes critérios:</p>
+        <p><b>Confirmação de tema crítico.</b> Errar aqui gera alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto e deixava de fora 48 que eram críticas, pela decisão do modelo mais forte (não há gabarito humano). Por isso, sempre que um tema crítico está entre os 3 primeiros, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações), o <code>gpt-4.1-mini</code> dá duas opiniões entre os 15 temas, uma só com o número e outra descrevendo a matéria antes; se discordam, o <code>gpt-4o</code> decide. Todos recebem a descrição de cada tema e estes critérios:</p>
 <pre>[system] Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
 não o meio usado nem um termo que aparece de passagem.
 Critérios:
 - Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
   ou orçamento e dívida públicos. Abertura de crédito extraordinário, suplementar ou especial é orçamento: fica aqui, seja qual for o
-  ministério que recebe o dinheiro. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
-- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições, piso),
-  seja qual for a área da profissão. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
-- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
-  uso acessório de meio digital não basta.
+  ministério que recebe o dinheiro. Regra fiscal e gestão fiscal (LC 200, Lei de Responsabilidade Fiscal, metas e limites de despesa)
+  também ficam aqui. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições)
+  e piso salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor são Administração Pública e Política.
+- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra que permite, limita ou
+  proíbe o uso de inteligência artificial, em qualquer setor; telecomunicações (menos outorga de rádio e TV) ficam aqui. Uso acessório de meio digital não basta: venda, aposta, investimento,
+  correio, censo, sigilo bancário, acesso à informação e gasto com publicidade ficam no tema da matéria, mesmo que a norma cite
+  plataforma ou sistema.
+- Homenagens e Datas Comemorativas: homenagem, título, denominação ou criação de dia, semana ou mês, seja qual for o assunto da data;
+  norma que regula uma atividade não fica aqui.
 
 Temas: {os 15, numerados, com a descrição}
 
 [user] Ementa: {ementa}
 Palavras-chave: {keywords}
-Responda APENAS com o número do tema.</pre>
+1ª opinião: Responda APENAS com o número do tema.
+2ª opinião: Responda em duas linhas:
+MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
+TEMA: só o número do tema</pre>
         <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. Por fim, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, e o grupo fica com o tema da maioria; no empate, com o crítico.</p>
 <pre>Ementa de uma proposição legislativa brasileira:
 {ementa}
@@ -1426,6 +1434,7 @@ benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do 
 de uma regra."
 Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
 ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
+Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo.
 Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
 Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
@@ -1546,7 +1555,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <tr><td>Recuperação de cargas</td><td>Nenhum dia fica para trás depois de parada, falha ou carga parcial, inclusive em 300 históricos aleatórios.</td></tr>
           <tr><td>Execução do pipeline</td><td>Teste manual nunca conta como carga automática, e a carga de reserva só roda se precisar.</td></tr>
           <tr><td>Paginação da API</td><td>Todas as páginas são lidas; resposta vazia ou velha é conferida em outra URL.</td></tr>
-          <tr><td>Transformação e IA</td><td>Id estável das despesas, proteção contra apagar dado bom, máscara de CPF e regras de quando o LLM decide o tema.</td></tr>
+          <tr><td>Transformação e IA</td><td>Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, votação e autoria incompletas contam como falha, e regras de quando o LLM decide o tema.</td></tr>
           <tr><td>Fluxos do n8n</td><td>Ligações válidas, novas tentativas, aviso de erro e nenhum segredo nos arquivos.</td></tr>
         </table>
         <p>Não cobrem a gravação no banco nem a qualidade das respostas da IA, que é medida à parte em <a href="#d-ia">Camada de IA</a>.</p>
@@ -1558,11 +1567,13 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <tr><td>Teste manual contava como carga automática</td><td>Origem separada; só o agendamento conta.</td></tr>
           <tr><td>17 propostas contra a mesma portaria com 4 temas</td><td>Matérias iguais formam um grupo com um só tema.</td></tr>
           <tr><td>O radar de segunda perdia o que entrava na própria segunda</td><td>Semana fechada, de segunda a domingo.</td></tr>
+          <tr><td>A senha pública de leitura podia travar a carga diária</td><td>Transação aberta desse usuário é encerrada, e a carga espera no máximo 15 s pelas tabelas.</td></tr>
+          <tr><td>Lista de votos ou de autores vazia passava como completa</td><td>O placar da votação diz quantos votos esperar; faltando, conta como falha.</td></tr>
         </table>
         <h3>Incidentes</h3>
         <table><tr><th>Execução</th><th>O que aconteceu</th><th>O que evita repetir</th></tr>
           <tr><td>31</td><td>A carga falhou por uma despesa sem data de documento.</td><td>O id tolera campo vazio, com teste.</td></tr>
-          <tr><td>34</td><td>A API respondeu sucesso com listas vazias e 5.675 despesas boas foram apagadas. Voltaram do bruto meia hora depois.</td><td>Lista vazia ou muito menor nunca apaga, com teste.</td></tr>
+          <tr><td>34</td><td>A API respondeu sucesso com listas vazias e 5.645 despesas boas foram apagadas. Voltaram do bruto em cinco minutos.</td><td>Lista vazia ou muito menor nunca apaga, com teste.</td></tr>
           <tr><td>38 e 39</td><td>A carga parou na etapa de IA por erros na troca do modelo.</td><td>Teste da etapa de ponta a ponta, com IA falsa.</td></tr>
           <tr><td>42</td><td>A primeira carga pelo relógio terminou parcial, por respostas vazias da API. Nada foi apagado.</td><td>Lista menor que o esperado é pedida de novo em outras URLs, com teste.</td></tr>
         </table>
@@ -2091,8 +2102,9 @@ function semanasCriticas(todos){
   (todos.dash_tema_semana || []).filter(r => +r.periodo === 90 && crit.has(r.tema)).forEach(r => soma[r.semana] = (soma[r.semana] || 0) + +r.qtd);
   const dia = d => d.toISOString().slice(0, 10), mais = (d, n) => new Date(d.getTime() + n * 864e5);
   const r90 = (todos.dash_resumo || []).find(r => +r.periodo === 90) || {};
-  if (!r90.janela_inicio) return {n: 0, varPct: null};
-  let seg = new Date(r90.janela_inicio.slice(0, 10) + "T00:00Z"); const hoje = mais(seg, 89), ks = [];
+  const desde = r90.desde || r90.janela_inicio;      // início da janela, e não a 1ª proposição: no recesso elas não coincidem
+  if (!desde) return {n: 0, varPct: null};
+  let seg = new Date(desde.slice(0, 10) + "T00:00Z"); const hoje = mais(seg, 89), ks = [];
   while (seg.getUTCDay() !== 1) seg = mais(seg, 1);
   for (; mais(seg, 6) < hoje; seg = mais(seg, 7)) ks.push(dia(seg));
   const ult = ks[ks.length - 1], ant = ks.slice(0, -1), qtd = soma[ult] || 0;
@@ -2183,8 +2195,10 @@ function renderDashExtra(V){
   const sem = {}; (V.dash_tema_semana || []).forEach(r => { if (temasCrit.has(r.tema)) sem[r.semana] = (sem[r.semana] || 0) + +r.qtd; });
   const ks = Object.keys(sem).sort(), maxS = Math.max(1, ...ks.map(k => sem[k]));
   const dm = k => new Date(k + "T12:00").toLocaleDateString("pt-BR", {day: "2-digit", month: "2-digit"});
-  $("#chartSemanas").innerHTML = ks.map((k, i) => `<div class="c" data-tip="Semana de ${dm(k)}: ${fmt(sem[k])} proposições críticas${i === ks.length - 1 ? " (parcial)" : ""}">
-    <span class="vv">${fmt(sem[k])}</span><div class="barra ${i === ks.length - 1 ? "out" : ""}" style="height:0" data-h="${100 * sem[k] / maxS}"></div></div>`).join("");
+  // parcial: a semana em curso e a primeira, quando a janela começa no meio dela
+  const ini = ((V.dash_resumo || [])[0] || {}).desde, parcial = (k, i) => i === ks.length - 1 || (ini && k < ini.slice(0, 10));
+  $("#chartSemanas").innerHTML = ks.map((k, i) => `<div class="c" data-tip="Semana de ${dm(k)}: ${fmt(sem[k])} proposições críticas${parcial(k, i) ? " (parcial)" : ""}">
+    <span class="vv">${fmt(sem[k])}</span><div class="barra ${parcial(k, i) ? "out" : ""}" style="height:0" data-h="${100 * sem[k] / maxS}"></div></div>`).join("");
   $("#eixoSemanas").innerHTML = ks.map((k, i) => `<span>${ks.length > 8 && i % 2 ? "" : dm(k)}</span>`).join("");
   $$("#chartSemanas .c").forEach(c => dica(c, `<b>${c.dataset.tip}</b>`));
   tabela($("#tblSemanas"), [{t:"Semana", f:k => dm(k)}, {t:"Críticas", num:1, f:k => fmt(sem[k])}], ks);
@@ -2411,7 +2425,7 @@ const INFO = {
   m_desempate:{g:"Camada de IA", t:"% decididas pelo LLM", c:"Percentual de proposições cujo tema foi decidido por LLM: havia tema crítico entre os 3 mais próximos, ou os dois primeiros quase empataram (margem menor que 0,03).", f:"dash_indicadores.pct_desempate_llm"},
   m_resumos:{g:"Camada de IA", t:"Resumos no período", c:"Proposições do período com resumo executivo publicado: gerado por LLM, aprovado na checagem de fidelidade e ainda em dia com a ementa, a situação e o regime atuais. O resumo é feito só para tema crítico e para as 20 mais relevantes da semana.", f:"dash_resumo.resumos_ia"},
   // gráficos do dashboard
-  g_semanas:{g:"Gráficos do dashboard", t:"Proposições críticas por semana", c:"Cada coluna soma as proposições dos temas críticos apresentadas naquela semana (segunda a domingo). A última coluna, em cinza, é a semana em curso, ainda incompleta.", f:"dash_tema_semana"},
+  g_semanas:{g:"Gráficos do dashboard", t:"Proposições críticas por semana", c:"Cada coluna soma as proposições dos temas críticos apresentadas naquela semana (segunda a domingo). Coluna cinza é semana incompleta: a que está em curso e a primeira, quando o período começa no meio dela.", f:"dash_tema_semana"},
   g_temas:{g:"Gráficos do dashboard", t:"Proposições por tema", c:"Quantas proposições do período caíram em cada tema. O tema é o de maior similaridade de cosseno entre a ementa e a descrição do tema; com tema crítico em disputa ou quase empate, o LLM decide.", f:"dash_temas"},
   g_urgentes:{g:"Gráficos do dashboard", t:"Em urgência, nos temas críticos", c:"Proposições dos temas críticos em regime de urgência ou prioridade, da mais para a menos relevante.", f:"dash_urgentes"},
   g_funil:{g:"Gráficos do dashboard", t:"Em que etapa estão", c:"A situação de cada proposição é agrupada em 6 etapas: protocolo e despacho, comissões, pronta para votar, aprovada pela Câmara, encerrada sem aprovação, e finalizada sem resultado informado pela Câmara. Azul mostra todas; verde, só as críticas.", f:"dash_funil"},

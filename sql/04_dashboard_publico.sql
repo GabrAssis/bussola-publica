@@ -25,7 +25,7 @@ revoke all on dash_janelas from anon, authenticated;
 
 create view dash_resumo as
 select
-  j.periodo,
+  j.periodo, j.desde::date as desde,
   (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate)                         as proposicoes,
   (select count(*) from votacoes v where v.data >= j.desde::date and v.data < j.ate::date)                                   as votacoes,
   (select count(*) from votos vo join votacoes v using (id_votacao) where v.data >= j.desde::date and v.data < j.ate::date)  as votos,
@@ -125,7 +125,10 @@ drop view if exists dash_indicadores, dash_urgentes, dash_funil, dash_autores_cr
 create or replace view dash_etapa as   -- auxiliar (não é exposta)
 select p.id_proposicao,
        case
-         when p.situacao is null or p.situacao ilike 'Aguardando Despacho%' or p.situacao ilike 'Aguardando Encaminhamento%'
+         -- sem situação informada (comum em MPV), quem diz a etapa é o órgão: na MESA aguarda despacho; fora dela já foi distribuída
+         -- (a MPV em 'PLEN' só teve o prazo prorrogado: não dá para dizer que está pronta para votar)
+         when p.situacao is null and p.orgao_atual <> 'MESA' then 2
+         when p.situacao is null or p.situacao ilike 'Ag. Análise%' or p.situacao ilike 'Aguardando Despacho%' or p.situacao ilike 'Aguardando Encaminhamento%'
               or p.situacao ilike 'Aguardando Autoriza%' or p.situacao ilike 'Aguardando Chancela%' then 1
          when p.situacao ilike 'Pronta para Pauta%' or p.situacao ilike 'Aguardando Delibera%' then 3
          when p.situacao ilike 'Aprovada pela Câmara%' or p.situacao ilike 'Aguardando Aprecia%Senado%' or p.situacao ilike 'Aguardando Autógrafos%'

@@ -188,7 +188,8 @@ for n in (n_status, n_busca, n_mail, n_marca):
 resistente(n_falha, saida_de_erro=False)
 con["Marca alertas como enviados"] = {"main": [[]]}
 liga_erro(con, "Status deste disparo", "Decide")
-for origem in ("Busca alertas pendentes", "Envia alerta", "Marca alertas como enviados"):
+n_monta["onError"] = "continueErrorOutput"            # erro no código do e-mail também avisa; os alertas continuam na fila
+for origem in ("Busca alertas pendentes", "Monta e-mail de alerta", "Envia alerta", "Marca alertas como enviados"):
     liga_erro(con, origem, "Avisa falha do pipeline")
 wf1 = {"name": "Bússola Pública — Pipeline diário 06h + alerta crítico",
        "nodes": [n_cron, n_id, n_dispara, n_falha_disp, n_espera, n_status, n_decide, n_ok, n_rodando,

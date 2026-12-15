@@ -39,7 +39,8 @@ end $$;
 
 -- Limite imposto DE FORA da sessão: o leitor pode mudar o próprio statement_timeout (qualquer usuário Postgres pode),
 -- então um job do pg_cron, rodando como dono do banco, cancela a cada minuto consulta do leitor com mais de 30 s
--- e encerra sessão dele parada há mais de 10 min. Assim a senha pública não consegue prender as 3 conexões.
+-- e encerra sessão dele parada há mais de 10 min ou com transação aberta há mais de 1 min, mesmo que ela continue recebendo
+-- consultas: transação aberta segura as tabelas e faria o pipeline esperar. Conta o início da TRANSAÇÃO, não o da última consulta.
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'leitor') then
@@ -51,7 +52,8 @@ begin
     select pg_cancel_backend(pid) from pg_stat_activity
      where usename = 'leitor' and state = 'active' and now() - query_start > interval '30 seconds';
     select pg_terminate_backend(pid) from pg_stat_activity
-     where usename = 'leitor' and state <> 'active' and now() - state_change > interval '10 minutes';
+     where usename = 'leitor' and ((state <> 'active' and now() - state_change > interval '10 minutes')
+                                   or now() - xact_start > interval '1 minute');
   $job$);
 exception when others then
   raise notice 'pg_cron indisponível (%): os limites do leitor ficam só nas configurações do role', sqlerrm;

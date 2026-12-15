@@ -73,6 +73,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-4o-mini")
 CHAT_MODEL_FORTE = os.getenv("CHAT_MODEL_FORTE", "gpt-4.1-mini")   # onde o erro custa caro: tema crítico e resumo publicado
+CHAT_MODEL_ARBITRO = os.getenv("CHAT_MODEL_ARBITRO", "gpt-4o")      # só quando as duas opiniões sobre o tema crítico discordam
 AMOSTRA = int(os.getenv("AMOSTRA")) if os.getenv("AMOSTRA") else None
 RECLASSIFICAR = os.getenv("RECLASSIFICAR") == "1"   # refaz o tema de todas as proposições (sem novo custo de embedding)
 RETOMAR = os.getenv("RETOMAR") == "1"               # extração: reaproveita as etapas já salvas hoje e busca só o que falta
@@ -202,7 +203,7 @@ pd.json_normalize(desp["dados"])[["tipoDespesa", "dataDocumento", "valorDocument
 
 **Armadilhas encontradas (e documentadas):**
 1. **~93% das proposições não são normas novas**: são pareceres, substitutivos, requerimentos, emendas e documentos → filtramos 5 tipos normativos (551 de 7.813 entre 16/11 e 15/12/2026).
-2. **A maioria das votações é simbólica** → `/votos` responde **404**; isso é esperado, não é erro.
+2. **A maioria das votações é simbólica** → `/votos` responde **404 ou lista vazia**; isso é esperado, não é erro.
 3. **`valorLiquido` vem negativo em ~98% das linhas**: a API usa sinal invertido (despesa = saída) → normalizamos para valor absoluto e guardamos o original.
 4. **`regime = "."`** significa "não informado" → vira nulo.
 5. Deputados **licenciados** votam/aparecem em despesas → a dimensão usa a **legislatura inteira**, não só quem está em exercício.
@@ -222,6 +223,7 @@ O que este notebook faz:
 '''),
 ("code", '''
 %run ./00_config.ipynb
+import re
 import time
 import requests
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -230,7 +232,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 ## 1. Uma chamada HTTP robusta: `get_json`
 - `requests.Session()` reaproveita a conexão TCP → bem mais rápido em centenas de chamadas.
 - Até **5 tentativas** com *backoff exponencial* (espera 2s, 4s, 8s, 16s...) para erros temporários.
-- **404** só é "sem dados" em `/votacoes/{id}/votos` (votação simbólica não tem lista de votos), passando `ausente_ok=True`. Nos outros endpoints é erro e entra nas falhas.
+- **404** só é "sem dados" em `/votacoes/{id}/votos` (na votação simbólica a API responde ora 404, ora lista vazia), passando `ausente_ok=True`. Nos outros endpoints é erro e entra nas falhas.
 - Outros 4xx (parâmetro errado) **não** são repetidos: repetir não resolve, então falhamos rápido com mensagem clara.
 '''),
 ("code", '''
@@ -494,11 +496,21 @@ def detalhe(i):
 
 
 etapa("proposicoes_detalhe", lambda: list(em_paralelo(detalhe, ids, "detalhe das proposições").values()))
-etapa("proposicoes_autores", lambda: {str(k): v for k, v in
-    em_paralelo(lambda i: get_todas_paginas(f"{API_BASE}/proposicoes/{i}/autores"), ids, "autores").items()})
+
+
+def autores_de(i):
+    autores = get_todas_paginas(f"{API_BASE}/proposicoes/{i}/autores")
+    if not autores:                                                  # toda proposição tem autor: vazio é falha da API
+        raise RuntimeError("lista de autores veio vazia")
+    return autores
+
+
+etapa("proposicoes_autores", lambda: {str(k): v for k, v in em_paralelo(autores_de, ids, "autores").items()})
 '''),
 ("md", '''
 ## 6. Fato votações do Plenário (+ votos nominais)
+Para a votação simbólica a API responde ora 404, ora 200 com lista vazia. O que distingue "simbólica" de "falha" é o **placar na descrição**:
+se ela diz "Total: 490" e vieram menos votos, a chamada conta como falha e a carga fica parcial.
 '''),
 ("code", '''
 def buscar_votacoes():
@@ -517,9 +529,25 @@ etapa("proposicoes_tramitacoes", lambda: em_paralelo(
     votadas, "tramitações das votadas"))
 
 
+def votos_esperados(descricao):
+    """Votação nominal traz o placar na descrição ("Sim: 342; Não: 145; Total: 490."): é o mínimo de votos que a lista deve ter.
+    Votação simbólica não tem placar: 0."""
+    total = re.search(r"\\bTotal:\\s*(\\d+)", descricao or "")
+    return int(total[1]) if total else int(bool(re.search(r"\\bSim:\\s*\\d", descricao or "")))
+
+
+def votos_de(i):
+    votos = get_todas_paginas(f"{API_BASE}/votacoes/{i}/votos", ausente_ok=True)
+    if len(votos) < ESPERADOS[i]:                       # vazia ou cortada: falha da API, não "votação simbólica"
+        raise RuntimeError(f"{len(votos)} votos para um placar de {ESPERADOS[i]}")
+    return votos
+
+
+ESPERADOS = {v["id"]: votos_esperados(v.get("descricao")) for v in votacoes}
+
+
 def buscar_votos():
-    votos = em_paralelo(lambda i: get_todas_paginas(f"{API_BASE}/votacoes/{i}/votos", ausente_ok=True),
-                        [v["id"] for v in votacoes], "votos")
+    votos = em_paralelo(votos_de, list(ESPERADOS), "votos")
     return {k: v for k, v in votos.items() if v}       # só votações nominais têm lista de votos
 
 
@@ -1055,7 +1083,7 @@ CARGA["votacoes"] = upsert("votacoes", votacoes)
 
 def votacoes_integras(recebidos, carregados):
     """Votações cuja lista de votos veio com todas as páginas e entrou inteira. Lista vazia fica fora de propósito: a API
-    responde 404 tanto para votação simbólica quanto numa falha passageira, e apagar votos por isso perderia dado bom."""
+    responde vazio tanto para votação simbólica quanto numa falha passageira, e apagar votos por isso perderia dado bom."""
     return sorted(k for k, n in recebidos.items() if n and carregados.get(k, 0) == n)
 
 
@@ -1118,7 +1146,7 @@ if EXEC_ID:
 #   2. nenhuma linha daquele mês foi barrada nas validações (senão apagaríamos a versão antiga de uma linha
 #      que só não entrou agora por um problema de dado).
 #   3. o que veio é plausível perto do que já temos. Em 15/12/2026 a API respondeu 200 com lista VAZIA para centenas de
-#      deputados que tinham despesas; sem esta regra, a carga apagou 5.675 lançamentos bons (restaurados do bruto).
+#      deputados que tinham despesas; sem esta regra, a carga apagou 5.645 lançamentos bons (restaurados do bruto).
 # Mês incompleto ou suspeito só recebe upsert: nada é apagado. Upsert e substituição rodam na MESMA transação.
 def por_mes(df):
     """{(deputado, ano, mês): quantidade de linhas}, com chaves inteiras."""
@@ -1220,7 +1248,8 @@ cliente = OpenAI(api_key=OPENAI_API_KEY)
 eng = engine()
 
 # Preço público por 1 milhão de tokens (entrada, saída) — usado para calcular o custo de cada etapa
-PRECO_POR_MILHAO = {"text-embedding-3-small": (0.02, 0.0), "gpt-4o-mini": (0.15, 0.60), "gpt-4.1-mini": (0.40, 1.60)}
+PRECO_POR_MILHAO = {"text-embedding-3-small": (0.02, 0.0), "gpt-4o-mini": (0.15, 0.60), "gpt-4.1-mini": (0.40, 1.60),
+                    "gpt-4o": (2.50, 10.00)}
 '''),
 ("md", '''
 ## 1. Funções de apoio
@@ -1385,8 +1414,12 @@ if len(novas):
 **Tema crítico (confirmação).** Um erro aqui vira alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham
 tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto (taxa de concurso, carreira de servidor) e
 deixava de fora 48 que eram críticas (pela decisão do modelo mais forte, não por gabarito humano). Por isso, sempre que um tema crítico
-está entre os 3 primeiros, ou a ementa abre crédito no orçamento ou regulamenta uma profissão, o `CHAT_MODEL_FORTE` decide
+está entre os 3 primeiros, ou a ementa tem um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações), o `CHAT_MODEL_FORTE` decide
 entre os 15 temas, com a descrição de cada um e critérios explícitos. Método gravado: `llm_confirmacao`.
+
+São **duas opiniões, em formatos diferentes**: uma responde só o número; a outra descreve a matéria antes de escolher. Se discordam, o
+`CHAT_MODEL_ARBITRO` decide. Motivo, medido em 15/12/2026 nos 150 casos (90 deles escolhidos por serem instáveis), contra a resposta do
+`gpt-4.1`: só o número marcava 13 críticas a mais e perdia 12; com a matéria, 3 a mais e 16 perdidas; as duas com árbitro, 5 a mais e 8 perdidas.
 
 **Mesma matéria, mesmo tema (grupo).** Proposições quase idênticas (cosseno ≥ 0,95) ou que sustam o **mesmo ato** (ex.: 17 PDLs contra a
 mesma portaria) formam um grupo, e o grupo inteiro fica com o tema da maioria; no empate, com o crítico. Quem muda é gravado como `llm_gemea`.
@@ -1403,20 +1436,28 @@ Se nem a segunda resposta for uma das opções, fica o tema mais
 parecido e o caso é gravado como `desempate_invalido`. O método usado fica em `tema_metodo`, para auditar quantas foram decididas por cada caminho.
 '''),
 ("code", '''
+from concurrent.futures import ThreadPoolExecutor
+
 MARGEM_AMBIGUA = 0.03
 CRITERIOS = """Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
 não o meio usado nem um termo que aparece de passagem.
 Critérios:
 - Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
   ou orçamento e dívida públicos. Abertura de crédito extraordinário, suplementar ou especial é orçamento: fica aqui, seja qual for o
-  ministério que recebe o dinheiro. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
-- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições, piso),
-  seja qual for a área da profissão. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
-- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
-  uso acessório de meio digital não basta."""
+  ministério que recebe o dinheiro. Regra fiscal e gestão fiscal (LC 200, Lei de Responsabilidade Fiscal, metas e limites de despesa)
+  também ficam aqui. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições)
+  e piso salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor são Administração Pública e Política.
+- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra que permite, limita ou
+  proíbe o uso de inteligência artificial, em qualquer setor; telecomunicações (menos outorga de rádio e TV) ficam aqui. Uso acessório de meio digital não basta: venda, aposta, investimento,
+  correio, censo, sigilo bancário, acesso à informação e gasto com publicidade ficam no tema da matéria, mesmo que a norma cite
+  plataforma ou sistema.
+- Homenagens e Datas Comemorativas: homenagem, título, denominação ou criação de dia, semana ou mês, seja qual for o assunto da data;
+  norma que regula uma atividade não fica aqui."""
 
 
-SINAL_CRITICO = re.compile(r"cr[ée]dito (extraordin[áa]rio|suplementar|especial)\\b|regulament\\w+ (d?o exerc[íi]cio )?(d?as? )?profiss", re.I)
+SINAL_CRITICO = re.compile(r"cr[ée]dito (extraordin[áa]rio|suplementar|especial)\\b|regulament\\w+ (d?o exerc[íi]cio )?(d?as? )?profiss"
+                           r"|\\bpiso (salarial|nacional|do plant)|telecomunica|regime fiscal|gest[ãa]o fiscal|responsabilidade fiscal|Complementar n\\S*\\s*(101|200),", re.I)
 
 
 def disputa_critica(ordem_temas, criticos):
@@ -1438,15 +1479,42 @@ criticos = temas["critico"].to_numpy()
 tokens_in = tokens_out = 0
 
 
-def confirmar_tema(pos):
-    """Modelo mais forte escolhe entre os 15 temas, com a descrição de cada um e os critérios. None se a resposta for inválida."""
+SO_NUMERO = (5, "Responda APENAS com o número do tema.")
+COM_MATERIA = (90, "Responda em duas linhas:\\nMATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras\\nTEMA: só o número do tema")
+
+
+def confirmar_tema(pos, modelo, formato):
+    """Uma opinião sobre o tema, entre os 15, com a descrição de cada um e os critérios. Devolve a resposta inteira, para o custo."""
+    limite, instrucao = formato
     lista = "\\n".join(f"{n}. {t.nome}: {t.descricao}" for n, t in enumerate(temas.itertuples(), 1))
-    resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0, max_tokens=5, messages=[
+    return cliente.chat.completions.create(model=modelo, temperature=0, max_tokens=limite, messages=[
         {"role": "system", "content": f"{CRITERIOS}\\n\\nTemas:\\n{lista}"},
-        {"role": "user", "content": f"Ementa: {novas.at[pos, 'ementa']}\\nPalavras-chave: {novas.at[pos, 'keywords'][:400]}\\n\\n"
-                                    "Responda APENAS com o número do tema."}])
-    registrar_custo("confirmacao_tema", CHAT_MODEL_FORTE, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
-    return interpretar_desempate(resp.choices[0].message.content or "", list(nomes))
+        {"role": "user", "content": f"Ementa: {novas.at[pos, 'ementa']}\\nPalavras-chave: {novas.at[pos, 'keywords'][:400]}\\n\\n{instrucao}"}])
+
+
+def tema_respondido(texto):
+    """O que vem depois de "TEMA:", ou a resposta toda quando o formato é só o número."""
+    achado = re.search(r"TEMA:\\s*(.+)", texto or "")
+    return achado[1] if achado else texto or ""
+
+
+def opinioes(pedidos):
+    """Até 6 chamadas ao mesmo tempo. O custo de todas as que voltaram é registrado antes de qualquer erro interromper."""
+    with ThreadPoolExecutor(6) as pool:
+        futuros = [pool.submit(confirmar_tema, *p) for p in pedidos]
+    for (_, modelo, _), f in zip(pedidos, futuros):
+        if f.exception() is None:
+            registrar_custo("confirmacao_tema", modelo, 1, f.result().usage.prompt_tokens, f.result().usage.completion_tokens)
+    return [interpretar_desempate(tema_respondido(f.result().choices[0].message.content), list(nomes)) for f in futuros]   # falha interrompe aqui
+
+
+def confirmar_bloco(bloco):
+    """{posição: tema ou None}. Duas opiniões do modelo forte, em formatos diferentes; se discordam, o árbitro decide."""
+    a = opinioes([(pos, CHAT_MODEL_FORTE, SO_NUMERO) for pos in bloco])
+    b = opinioes([(pos, CHAT_MODEL_FORTE, COM_MATERIA) for pos in bloco])
+    duvida = [pos for pos, x, y in zip(bloco, a, b) if x != y]
+    arbitro = dict(zip(duvida, opinioes([(pos, CHAT_MODEL_ARBITRO, COM_MATERIA) for pos in duvida])))
+    return {pos: arbitro.get(pos) or x or y for pos, x, y in zip(bloco, a, b)}, len(duvida)
 
 
 def aplicar(pos, escolha, metodo):
@@ -1459,13 +1527,15 @@ def aplicar(pos, escolha, metodo):
 if len(novas):
     em_disputa = [pos for pos in range(len(novas))
                   if disputa_critica(ordem[pos], criticos) or SINAL_CRITICO.search(novas.at[pos, "ementa"])]
-    confirmadas = set()
-    for pos in em_disputa:
-        escolha = confirmar_tema(pos)
-        if escolha:                       # resposta inválida: segue para a regra comum (embedding ou desempate)
-            aplicar(pos, escolha, "llm_confirmacao")
-            confirmadas.add(pos)
-    print(len(em_disputa), "com tema crítico entre os 3 mais próximos;", len(confirmadas), "decididas pelo modelo mais forte")
+    confirmadas, arbitradas = set(), 0
+    for i in range(0, len(em_disputa), 6):
+        escolhas, duvidas = confirmar_bloco(em_disputa[i:i + 6])
+        arbitradas += duvidas
+        for pos, escolha in escolhas.items():
+            if escolha:                   # resposta inválida: segue para a regra comum (embedding ou desempate)
+                aplicar(pos, escolha, "llm_confirmacao")
+                confirmadas.add(pos)
+    print(len(em_disputa), "com tema crítico em disputa;", len(confirmadas), "confirmadas pelo LLM;", arbitradas, "foram ao árbitro")
     for pos in np.where(novas["margem"].to_numpy() < MARGEM_AMBIGUA)[0]:
         if pos in confirmadas:
             continue
@@ -1634,6 +1704,7 @@ benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do 
 de uma regra."
 Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
 ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
+Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo.
 Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
 Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
@@ -1648,7 +1719,7 @@ Palavras-chave da Câmara: {keywords}"""
 PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
 nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
-ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); se afirmar a direção de um efeito
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si; a ementa fala de criança ADOTADA e o resumo fala de crianças); se afirmar a direção de um efeito
 que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir incentivos", sem dizer de quê, e o resumo diz que os
 incentivos acabam; a ementa "dispõe sobre a acessibilidade de aplicativos" e o resumo diz que "obriga os aplicativos"); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
@@ -1669,7 +1740,7 @@ def fonte_de(r):
             f"Regime: {r.regime or 'não informado'}\\nEmenta: {r.ementa}\\nPalavras-chave da Câmara: {r.keywords or 'não informadas'}")
 
 
-RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 3"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
+RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 4"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
 
 
 def verificar(fonte, resumo):
@@ -1724,7 +1795,7 @@ def efeito_em_aberto(ementa):
     """Ementa que manda excluir ou incluir benefício fiscal sem dizer DE QUÊ: pode ser acabar com ele ou protegê-lo de um corte.
     Só a instrução no prompt não bastou (o modelo escolhia um lado), então esses casos têm uma regra fixa."""
     m = re.search(r"para (?:excluir|incluir|retirar|suprimir)\\b([^.;]*(?:incentivo|benefício|isenç|subsídio)[^.;]*)", ementa or "", re.I)
-    return bool(m) and not re.search(r"\\bd[aeo]s?\\s+(?:reduç|limite|incidência|base|rol|lista|regra|meta|corte|vedaç|cálculo)", m[1], re.I)
+    return bool(m) and bool(re.search(r"fisca|tribut|impost|ICMS|IPI|IBS|CBS", m[1])) and not re.search(r"\\bd[aeo]s?\\s+(?:reduç|limite|incidência|base|rol|lista|regra|meta|corte|vedaç|cálculo)", m[1], re.I)
 
 
 AVISO_ABERTO = ("\\n\\nATENÇÃO: esta ementa deixa o efeito em aberto. Na linha \\"O que muda\\", diga que a proposta altera a lei quanto ao assunto "

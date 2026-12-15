@@ -18,14 +18,17 @@ import argparse
 import os
 import re
 import sys
+import time
 import traceback
 from datetime import timedelta
 from pathlib import Path
 
 import nbformat
+import psycopg
 from dotenv import load_dotenv
 from nbclient import NotebookClient
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
 
 from recuperacao import Carga, proxima_janela
 
@@ -55,17 +58,34 @@ def senha_publicada() -> str | None:
     return m.group(1) if m else None
 
 
-def aplicar_schema(eng) -> None:
-    """Cria/atualiza o schema ANTES de registrar a execução: assim até a 1ª execução fica em pipeline_execucoes."""
-    with eng.begin() as con:
-        driver = con.connection.driver_connection
-        for arq in sorted(SQL_DIR.glob("0*.sql")):
-            driver.execute(arq.read_text(encoding="utf-8"))
-        # Qualquer usuário Postgres pode trocar a própria senha. Quem usasse a senha pública para isso trancaria os
-        # avaliadores: a cada execução ela volta a ser a do README. (senha_publicada só aceita letras, números, _ e -)
-        senha = senha_publicada()
-        if senha and con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
-            driver.execute(f"alter role leitor password '{senha}'")
+def aplicar_schema(eng, tentativas: int = 3) -> None:
+    """Cria/atualiza o schema ANTES de registrar a execução: assim até a 1ª execução fica em pipeline_execucoes.
+
+    `alter table` e `drop view` precisam da tabela livre. Quem usa a senha pública do `leitor` poderia segurá-la com uma
+    transação aberta: por isso as sessões dele são encerradas antes e a espera por tabela ocupada é de no máximo 15 s."""
+    for tentativa in range(1, tentativas + 1):
+        try:
+            with eng.begin() as con:
+                _aplicar_sql(con)
+            return
+        except (OperationalError, psycopg.OperationalError) as exc:   # tabela ocupada (lock_timeout) ou conexão caída: nada foi aplicado
+            if tentativa == tentativas:
+                raise
+            print(f"schema: tentativa {tentativa}/{tentativas} não conseguiu a tabela livre ({type(exc).__name__}); tentando de novo")
+            time.sleep(5 * tentativa)
+
+
+def _aplicar_sql(con) -> None:
+    driver = con.connection.driver_connection
+    con.execute(text("select pg_terminate_backend(pid) from pg_stat_activity where usename = 'leitor' and xact_start is not null"))
+    con.execute(text("set local lock_timeout = '15s'"))
+    for arq in sorted(SQL_DIR.glob("0*.sql")):
+        driver.execute(arq.read_text(encoding="utf-8"))
+    # Qualquer usuário Postgres pode trocar a própria senha. Quem usasse a senha pública para isso trancaria os
+    # avaliadores: a cada execução ela volta a ser a do README. (senha_publicada só aceita letras, números, _ e -)
+    senha = senha_publicada()
+    if senha and con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
+        driver.execute(f"alter role leitor password '{senha}'")
 
 
 AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo AGENDADO do n8n (teste = 'n8nteste-')

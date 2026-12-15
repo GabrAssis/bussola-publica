@@ -9,6 +9,8 @@ Só LÊ o banco. Usa um modelo mais forte (gpt-4.1) como juiz independente:
 Como a amostra é estratificada (o mesmo número por faixa, e quase empates são raros na base), a taxa simples super-
 representa os casos difíceis. Por isso o número da BASE é ponderado pelo tamanho real de cada estrato (pós-estratificação),
 e cada taxa vem com intervalo de confiança de 95% (Wilson), para deixar claro quanto a amostra pequena pesa.
+Para os temas CRÍTICOS medimos o que importa a quem recebe o alerta: precisão (dos alertas, quantos são mesmo críticos) e
+cobertura (das críticas, quantas foram marcadas), sempre segundo o juiz, que escolhe o tema sem ver a resposta.
 O resultado vai para docs/avaliacao_ia.md. É uma avaliação automática (LLM como juiz), não substitui uma rodada humana;
 serve para dizer ONDE a classificação erra mais e se a margem é um bom sinal de dúvida.
 """
@@ -20,6 +22,7 @@ import random
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -120,17 +123,38 @@ peso_base = (tamanho / tamanho.sum()).to_dict()
 taxas = cls.groupby("estrato")[["igual", "aceitavel"]].mean()
 cobertos = sum(peso_base.get(e, 0) for e in taxas.index)
 ponderada = {col: sum(peso_base.get(e, 0) * v for e, v in taxas[col].items()) / cobertos for col in ("igual", "aceitavel")}
+
+
+def intervalo(conta, col, rodadas=20000):
+    """IC de 95% de um número ponderado: sorteia a taxa de cada estrato (Beta, a priori de Jeffreys) e aplica `conta`."""
+    rng = np.random.default_rng(42)
+    sorteio = {e: rng.beta(g[col].sum() + 0.5, len(g) - g[col].sum() + 0.5, rodadas) for e, g in cls.groupby("estrato")}
+    baixo, alto = np.percentile(conta(sorteio), [2.5, 97.5])
+    return f"{100 * baixo:.0f}% a {100 * alto:.0f}%"
+
+
+media_base = lambda t: sum(peso_base[e] * t[e] for e in t) / sum(peso_base[e] for e in t)
+# Temas críticos: o juiz diz se a proposição é crítica; o estrato diz se o pipeline a marcou como crítica (e[1])
+criticos = set(temas.loc[temas["critico"], "nome"])
+cls["juiz_critico"] = cls["juiz"].isin(criticos)
+taxa_crit = cls.groupby("estrato")["juiz_critico"].mean().to_dict()
+certas = lambda t: sum(peso_base[e] * t[e] for e in t if e[1])
+precisao = lambda t: certas(t) / sum(peso_base[e] for e in t if e[1])
+cobertura = lambda t: certas(t) / sum(peso_base[e] * t[e] for e in t)
+perdidas = cls[~cls["critico"] & cls["juiz_critico"]]
+falsas = cls[cls["critico"] & ~cls["juiz_critico"]]
 part_empate = props["faixa"].astype(str).str.startswith("quase").mean()
 
 md = [f"# Avaliação da camada de IA\n",
-      f"Gerado por `scripts/avaliar_ia.py` em {datetime.now():%d/%m/%Y %H:%M}. Juiz: `{JUIZ}` (mais forte que o `gpt-4o-mini` e o `gpt-4.1-mini` do pipeline), "
+      f"Gerado por `scripts/avaliar_ia.py` em {datetime.now():%d/%m/%Y %H:%M}. Juiz: `{JUIZ}` (fora do pipeline, que usa `gpt-4o-mini`, `gpt-4.1-mini` e, como árbitro, `gpt-4o`), "
       f"temperatura 0. Custo da avaliação: US$ {custo:.4f} ({tokens[0]} tokens de entrada, {tokens[1]} de saída).\n",
       "**Como ler:** é uma avaliação automática (LLM como juiz), feita sobre uma amostra estratificada. Ela não substitui uma "
       "rodada humana, mas mostra onde a classificação erra mais e se a margem é um bom sinal de dúvida. *Concordância* = o juiz, "
       "sem ver a resposta, escolheu o mesmo tema. *Aceitável* = o juiz considera o tema atribuído correto, mesmo que outro também sirva; se ele próprio escolheu o mesmo tema, conta como aceitável.\n",
       f"## Classificação de tema ({len(cls)} proposições)\n",
       f"- **Estimativa para a base inteira** ({len(props)} proposições classificadas, ponderada pelo tamanho real de cada faixa): "
-      f"concordância **{pct(ponderada['igual'])}** · tema aceitável **{pct(ponderada['aceitavel'])}**. "
+      f"concordância **{pct(ponderada['igual'])}** (IC 95%: {intervalo(media_base, 'igual')}) · "
+      f"tema aceitável **{pct(ponderada['aceitavel'])}** (IC 95%: {intervalo(media_base, 'aceitavel')}). "
       f"A amostra tem o mesmo número por faixa (quase empates são {pct(part_empate)} da base e um terço da amostra); "
       "a estimativa corrige esse desenho.\n",
       f"- Taxa simples na amostra: concordância {pct(cls['igual'].mean())} (IC 95%: {ic(cls['igual'])}) · "
@@ -144,6 +168,17 @@ md += [f"| {'sim' if k else 'não'} | {int(x.amostra)} | {pct(x.concordancia)} |
 div = cls[~cls["aceitavel"]]
 md += ["", f"### Casos em que o juiz não aceitou o tema ({len(div)})", "", "| Proposição | Faixa | Tema atribuído | Tema do juiz |", "|---|---|---|---|"]
 md += [f"| {r.identificacao} | {r.faixa} | {r.atribuido} | {r.juiz} |" for r in div.itertuples()] or ["| — | | | |"]
+md += ["", "## Temas críticos: alertas a mais e alertas perdidos", "",
+       "Crítico = Tributário e Fiscal, Trabalho e Emprego ou Tecnologia e Inovação. O juiz escolhe o tema sem ver a resposta do pipeline; "
+       "a conta é ponderada pelo tamanho de cada faixa na base.", "",
+       "| Pergunta | Estimativa | IC 95% |", "|---|---:|---:|",
+       f"| **Precisão:** das marcadas como críticas, quantas o juiz também põe num tema crítico | **{pct(precisao(taxa_crit))}** | {intervalo(precisao, 'juiz_critico')} |",
+       f"| **Cobertura:** das que o juiz põe num tema crítico, quantas foram marcadas | **{pct(cobertura(taxa_crit))}** | {intervalo(cobertura, 'juiz_critico')} |", "",
+       f"Na amostra: {len(falsas)} de {int(cls['critico'].sum())} marcadas o juiz não considera críticas, e {len(perdidas)} de "
+       f"{int((~cls['critico']).sum())} não marcadas ele considera. A segunda conta pesa mais na base, porque a maioria das proposições não é crítica.", "",
+       "| Proposição | Tema atribuído | Tema do juiz | Efeito |", "|---|---|---|---|"]
+md += [f"| {r.identificacao} | {r.atribuido} | {r.juiz} | alerta que não sairia |" for r in perdidas.itertuples()]
+md += [f"| {r.identificacao} | {r.atribuido} | {r.juiz} | alerta a mais |" for r in falsas.itertuples()]
 md += ["", f"## Fidelidade dos resumos publicados ({len(resumos)} de {len(publicados)})", "",
        f"Amostra aleatória simples dos resumos que estão no ar: população = {len(publicados)} resumos aprovados pela checagem do pipeline e "
        "escritos para a ementa, a situação e o regime atuais (o mesmo critério das views públicas). O juiz aqui é outro modelo e mais "
@@ -155,7 +190,7 @@ inv = resumos[~resumos["fiel"]] if len(resumos) else resumos
 if len(inv):
     md += ["| Proposição | O que o juiz apontou |", "|---|---|"] + [f"| {r.identificacao} | {" ".join(r.veredito.split()).replace('|', '/')[:220]} |" for r in inv.itertuples()]
 md += ["", "## Como isso entra na operação",
-       "- Quando há tema crítico entre os 3 mais próximos, o `gpt-4.1-mini` decide entre os 15 temas. Nos demais, a margem é o sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
+       "- Quando há tema crítico entre os 3 mais próximos, o `gpt-4.1-mini` dá duas opiniões entre os 15 temas e o `gpt-4o` decide quando discordam. Nos demais, a margem é o sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
        "ficam listados no dashboard para conferência por amostragem. O juiz oscila mesmo com temperatura 0: em três rodadas de 14/12/2026 sobre a mesma amostra, a concordância por faixa variou até 12 pontos, então diferenças entre a faixa média e a dos quase empates não são conclusivas.",
        "- Os resumos só são publicados depois de duas travas: formato (3 linhas: o que muda · quem é afetado · status) e fidelidade "
        "(um segundo LLM confere com a ementa). Este juiz, mais rígido, mede o que ainda escapa.",
@@ -166,4 +201,5 @@ md += ["", "## Como isso entra na operação",
 (RAIZ / "docs" / "avaliacao_ia.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 print(json.dumps({"classificacao": len(cls), "concordancia": round(cls["igual"].mean(), 3), "aceitavel": round(cls["aceitavel"].mean(), 3),
                   "concordancia_base": round(ponderada["igual"], 3), "aceitavel_base": round(ponderada["aceitavel"], 3),
+                  "precisao_critico": round(precisao(taxa_crit), 3), "cobertura_critico": round(cobertura(taxa_crit), 3),
                   "resumos": len(resumos), "fieis": round(resumos["fiel"].mean(), 3) if len(resumos) else None, "custo_usd": round(custo, 4)}))

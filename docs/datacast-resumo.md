@@ -28,7 +28,7 @@ Resumo do DataCast oficial do Projeto Integrador (Fase 1, "Radar Legislativo"), 
    Essa é uma convenção de sinal da API, e não um erro no dado. Normalizamos o sinal, guardamos o original da API e ficamos com duas regras: documento de valor 0 é inválido; documento de valor negativo é **estorno** (passagem cancelada) e entra como estorno, descontando do total.
    *Moral: validação sem investigação apagaria a base inteira.*
 2. **93% das proposições não são normas novas** (pareceres, substitutivos, requerimentos, emendas). Filtrar 5 tipos normativos (PL, PLP, PEC, MPV e PDL) reduz o custo de IA e o ruído para o cliente.
-3. **Votação simbólica não tem votos nominais.** A API responde 404, e tratamos isso como "sem dados", não como falha.
+3. **Votação simbólica não tem votos nominais.** A API responde 404 ou lista vazia, e tratamos isso como "sem dados". Se a descrição traz o placar e faltam votos, aí conta como falha.
 4. **Partido na data do voto.** O áudio diz que a troca de partido se resolve na dimensão.
    Para análise de votação, porém, o correto é o partido **no momento do voto**, que gravamos no fato `votos`. A dimensão guarda o partido atual.
 5. **Margem de classificação.** Além do tema, guardamos a distância para o 2º colocado. Margem baixa indica caso ambíguo: o LLM desempata, e os de tema crítico ficam listados para conferência por amostragem.

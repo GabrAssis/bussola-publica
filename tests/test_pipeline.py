@@ -87,6 +87,17 @@ class Main(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertEqual(banco.gravado[-1][1]["s"], "erro")
 
+    def test_tabela_ocupada_tenta_de_novo_e_nao_espera_para_sempre(self):                    # 4ª rodada: a senha pública podia travar a carga
+        ocupada = pipeline.psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
+        for efeito, vezes, passa in (([ocupada, None], 2, True), ([ocupada] * 3, 3, False)):
+            with mock.patch.object(pipeline, "_aplicar_sql", side_effect=efeito) as aplicar, mock.patch("time.sleep"), mock.patch("builtins.print"):
+                if passa:
+                    pipeline.aplicar_schema(Banco())
+                else:
+                    with self.assertRaises(pipeline.psycopg.errors.LockNotAvailable):
+                        pipeline.aplicar_schema(Banco())
+                self.assertEqual(aplicar.call_count, vezes)
+
 
 if __name__ == "__main__":
     unittest.main()

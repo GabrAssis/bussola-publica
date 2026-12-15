@@ -134,8 +134,8 @@ O usuário `leitor` **só tem permissão de SELECT** nas tabelas do modelo e nas
 A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 3 conexões ao mesmo tempo.
 Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
 tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Ele também pode trocar a própria senha; por isso o pipeline regrava a senha publicada acima a cada execução, e os fluxos do n8n não usam este usuário. Nada disso altera os dados do projeto; o limite de
-3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s) seguram abuso, mas **não garantem
-disponibilidade**: alguém com a senha ainda pode ocupar as 3 conexões com consultas pesadas. A senha é tratada como pública e
+3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s e encerra transação aberta há mais de 1 min) seguram abuso. O pipeline também encerra transações abertas do `leitor` antes de mexer nas tabelas e espera no máximo 15 s por elas, com 3 tentativas, para ninguém prender a carga diária. Ainda assim, esses limites **não garantem
+disponibilidade do acesso de leitura**: alguém com a senha ainda pode ocupar as 3 conexões com consultas pesadas. A senha é tratada como pública e
 pode ser trocada a qualquer momento (`ALTER ROLE leitor PASSWORD '...'` e atualização deste README). É um risco aceito para uma base de dados públicos.
 As permissões e os limites dele estão em [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). Para recriá-lo num banco novo, rode antes, uma vez, como dono: `create role leitor login password '...'`. A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
 
@@ -159,7 +159,7 @@ select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA cus
 | votações do Plenário | **333** | **586** | | despesas com valor do documento = 0 | rejeitadas |
 | votos nominais | **15.878** | **17.172** | | despesas com sinal invertido pela API | normalizadas |
 | despesas da cota parlamentar | **8.977** (R$ 15,2 mi) | **42.029** (R$ 61,2 mi, desde agosto) | | estornos de passagem (valor negativo) | **812** guardados como estorno |
-| deputados · partidos · autorias | | 649 · 21 · 1.945 | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
+| deputados · partidos · autorias | | 649 · 21 · 1.945 | | votações simbólicas (sem lista em `/votos`) | tratadas como "sem dados" |
 
 O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
 
@@ -246,7 +246,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | Decisão | Por quê |
 |---|---|
 | **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~93% das proposições não eram normas novas: pareceres, substitutivos, requerimentos, emendas (551 normativas de 7.813 entre 16/11 e 15/12/2026). O filtro corta ruído e custo de IA |
-| **Votações só do Plenário** | É onde se decide. Das 333 votações em 30 dias, só 35 (11%) foram nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
+| **Votações só do Plenário** | É onde se decide. Das 333 votações em 30 dias, só 35 (11%) foram nominais; as simbólicas respondem **404 ou lista vazia** em `/votos`, e isso é "sem dados", não erro. O placar na descrição ("Total: 490") separa as duas coisas: se ele existe e vieram menos votos, conta como falha |
 | **Bruto salvo antes do tratamento, etapa por etapa** | Cada etapa da extração grava os registros sem transformação (páginas consolidadas, sem os envelopes de paginação) assim que termina, em arquivo (`data/raw/<data>/`, que vira artefato do Actions mesmo se a execução falhar) e na tabela **`raw_api`** do Supabase (camada bruta permanente). Se der erro no meio, as etapas concluídas são preservadas e só a que estava em andamento é refeita: `pipeline.py --retomar` continua de onde parou e `--pular-extracao` refaz o tratamento sem chamar a API |
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
 | **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro. Na carga de 3 meses apareceram poucos lançamentos legítimos que dividem essa combinação; por isso o id final é a chave base mais um hash do conteúdo do lançamento (todos os campos publicados), que não depende de nenhum outro lançamento. As duplicatas foram apagadas e os 30 dias recarregados |
@@ -284,6 +284,7 @@ benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do 
 de uma regra."
 Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
 ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
+Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo.
 Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
 Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
@@ -293,24 +294,32 @@ Situação atual: {situacao} | Regime: {regime} | Ementa: {ementa}
 Palavras-chave da Câmara: {keywords}
 ```
 
-**Confirmação de tema crítico**, com `gpt-4.1-mini`, `temperature=0` e `max_tokens=5`, sempre que um tema crítico está entre os 3 mais próximos, ou a ementa abre crédito no orçamento ou regulamenta uma profissão:
+**Confirmação de tema crítico**: duas opiniões do `gpt-4.1-mini` (`temperature=0`), uma só com o número (`max_tokens=5`) e outra que descreve a matéria antes (`max_tokens=90`). Se discordam, o `gpt-4o` decide, com o segundo formato. Roda sempre que um tema crítico está entre os 3 mais próximos, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações):
 ```text
 [system] Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
 não o meio usado nem um termo que aparece de passagem.
 Critérios:
 - Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
   ou orçamento e dívida públicos. Abertura de crédito extraordinário, suplementar ou especial é orçamento: fica aqui, seja qual for o
-  ministério que recebe o dinheiro. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
-- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições, piso),
-  seja qual for a área da profissão. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
-- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
-  uso acessório de meio digital não basta.
+  ministério que recebe o dinheiro. Regra fiscal e gestão fiscal (LC 200, Lei de Responsabilidade Fiscal, metas e limites de despesa)
+  também ficam aqui. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições)
+  e piso salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor são Administração Pública e Política.
+- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra que permite, limita ou
+  proíbe o uso de inteligência artificial, em qualquer setor; telecomunicações (menos outorga de rádio e TV) ficam aqui. Uso acessório de meio digital não basta: venda, aposta, investimento,
+  correio, censo, sigilo bancário, acesso à informação e gasto com publicidade ficam no tema da matéria, mesmo que a norma cite
+  plataforma ou sistema.
+- Homenagens e Datas Comemorativas: homenagem, título, denominação ou criação de dia, semana ou mês, seja qual for o assunto da data;
+  norma que regula uma atividade não fica aqui.
 
 Temas: {os 15, numerados, com a descrição}
 
 [user] Ementa: {ementa}
 Palavras-chave: {keywords}
-Responda APENAS com o número do tema.
+1ª opinião: Responda APENAS com o número do tema.
+2ª opinião: Responda em duas linhas:
+MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
+TEMA: só o número do tema
 ```
 
 Depois, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, que fica com o tema da maioria; no empate, com o crítico.
@@ -337,7 +346,7 @@ Responda APENAS com o número.
 Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
 nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
-ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); se afirmar a direção de um efeito
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si; a ementa fala de criança ADOTADA e o resumo fala de crianças); se afirmar a direção de um efeito
 que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir incentivos", sem dizer de quê, e o resumo diz que os
 incentivos acabam; a ementa "dispõe sobre a acessibilidade de aplicativos" e o resumo diz que "obriga os aplicativos"); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
@@ -404,11 +413,11 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **Custo da IA:** cada chamada paga vai primeiro para `execucoes/<id>/ia_chamadas.jsonl` (artefato do Actions) e depois para `ia_custos`. Se o banco falhar depois da chamada, o gasto continua no arquivo e pode ser conferido no painel da OpenAI.
 - **Chave das despesas:** o id é deputado + código do documento + parcela + um hash do conteúdo do próprio lançamento; surgir ou sumir outro lançamento com a mesma chave base não altera o id. Se a própria Câmara corrigir um lançamento que colide, ele ganha id novo: num mês completo a substituição transacional remove a versão antiga; num mês incompleto as duas convivem até a próxima carga completa daquele mês.
 - **Recuperação de cargas:** cada carga completa fecha os dias da janela dela, menos o último (visto só até a hora da carga); carga parcial reabre os dela. A próxima carga automática começa no primeiro dia aberto. Pendência acima de 90 dias é buscada em blocos de 90, alternados com a janela recente, para uma falha antiga não bloquear os dados de hoje.
-- **Votos:** numa votação que voltou com a lista completa, voto retirado ou corrigido na origem também sai do banco. Se a lista voltar vazia, os votos existentes são mantidos: a API responde 404 tanto para votação simbólica quanto numa falha passageira.
+- **Votos:** numa votação que voltou com a lista completa, voto retirado ou corrigido na origem também sai do banco. Se a lista voltar vazia, os votos existentes são mantidos. Se a descrição da votação traz placar e vieram menos votos que o total, a chamada conta como falha e a carga fica parcial. O mesmo vale para proposição sem nenhum autor.
 - **API que responde "vazio" ou com lista velha:** acontece com sucesso (HTTP 200) e fica presa ao **endereço exato** da consulta. Por isso uma lista menor que o esperado é pedida de novo em outras duas URLs, e fica a maior (`get_paginado`, notebook 02). Se ainda assim o mês vier vazio ou com menos da metade do que já existe, nada é apagado; com mais de 5 casos, a carga fica parcial. A história desse incidente está em [`docs/qa.md`](docs/qa.md).
 - **Rejeições de qualidade:** linha com campo obrigatório vazio, data impossível ou deputado desconhecido não entra, aparece em `dq_rejeicoes` com até 20 ids e conta em `rejeitadas_revisar` na execução. Não reabre a janela, porque buscar de novo traria o mesmo dado inválido.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução fica como artefato do Actions por 14 dias, menos o bruto das despesas (grande; está em `raw_api`).
-- **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); a amostra ainda é pequena e cresce com a operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
+- **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); ainda **não há amostra** (a única carga pelo relógio, a 42, não trouxe proposição nova), e ela se forma com os dias de operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions cobre a **carga**, com três horários (6h30, 9h07 e 10h30; com a carga do dia completa, não fazem nada). O GitHub não garante esses horários: pode atrasar ou descartar o disparo. Se nenhum rodar, a próxima carga automática busca o período que faltou; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
 - **Status da operação (15/12/2026, 11h):** os dois fluxos estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h). A primeira carga pelo relógio foi a 42, às 6h01 de 15/12/2026: terminou com sucesso em 3 minutos, mas **parcial**, por respostas vazias da API. A causa foi corrigida no mesmo dia. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar ainda não saiu pelo relógio: o primeiro é o de 21/12. Todas as execuções até a 41 são testes ou cargas manuais. O botão de teste do n8n gera id `n8nteste-…`, que não conta como carga automática. A tabela `pipeline_execucoes` mostra a origem de cada uma, e os incidentes estão em [`docs/qa.md`](docs/qa.md).
 - **Falhas pontuais da API:** acima de 5% numa etapa a execução para com erro. Abaixo disso a carga segue como **parcial** (`falhas_api` no registro da execução e o detalhe em `dq_rejeicoes`), e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.

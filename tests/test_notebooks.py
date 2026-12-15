@@ -111,6 +111,36 @@ class Notebooks(unittest.TestCase):
         self.assertTrue(f("Altera a Lei nº 224, para excluir determinados incentivos e benefícios fiscais destinados ao esporte"))
         self.assertFalse(f("Altera a Lei nº 224, para excluir determinados incentivos fiscais das reduções lineares previstas"))
         self.assertFalse(f("Altera a Lei nº 87, para excluir da incidência do ICMS a energia elétrica"))
+        self.assertFalse(f("Altera a Lei nº 12.587, para incluir como diretriz o incentivo à gratuidade tarifária"))            # 4ª rodada
+        self.assertFalse(f("Altera o Código Penal, para excluir do texto legal a causa de isenção de pena para furtos"))
+
+    def test_votacao_nominal_sem_todos_os_votos_e_falha(self):                                                       # 4ª rodada
+        nb = "02_extracao.ipynb"
+        f = funcao(nb, "votos_esperados")
+        self.assertEqual([f("Mantido o texto. Sim: 342; Não: 145; Abstenção: 3; Total: 490."), f("Aprovado. Sim: 3; Não: 1."),
+                          f("Aprovado o Requerimento."), f(None)], [490, 1, 0, 0])
+        listas = {"nominal": [1] * 491, "cortada": [1] * 100, "vazia": [], "simbolica": []}
+        busca = funcao(nb, "votos_de", API_BASE="", ESPERADOS={"nominal": 490, "cortada": 490, "vazia": 490, "simbolica": 0},
+                       get_todas_paginas=lambda url, ausente_ok=False: listas[url.split("/")[2]])
+        self.assertEqual((len(busca("nominal")), busca("simbolica")), (491, []))
+        for i in ("cortada", "vazia"):
+            with self.assertRaises(RuntimeError):
+                busca(i)
+
+    def test_proposicao_sem_autor_e_falha(self):                                                                     # 4ª rodada
+        with self.assertRaises(RuntimeError):
+            funcao("02_extracao.ipynb", "autores_de", API_BASE="", get_todas_paginas=lambda url: [])(1)
+        self.assertEqual(funcao("02_extracao.ipynb", "autores_de", API_BASE="", get_todas_paginas=lambda url: [7])(1), [7])
+
+    def test_sinal_de_tema_critico_leva_ao_modelo_forte(self):                                                       # 4ª rodada
+        sinal = {}
+        nb = json.loads((NOTEBOOKS / "04_camada_ia.ipynb").read_text(encoding="utf-8"))
+        fonte = next("".join(c["source"]) for c in nb["cells"] if "SINAL_CRITICO = " in "".join(c["source"]))
+        exec("import re\n" + fonte[fonte.index("SINAL_CRITICO = "):fonte.index("def disputa_critica")], sinal)
+        for ementa in ("Institui o Piso Nacional do Plantão Médico", "Altera a Lei Geral de Telecomunicações",
+                       "Altera a Lei Complementar nº 200, de 30 de agosto de 2023", "Altera a Lei Complementar nº?200, de 2023"):
+            self.assertTrue(sinal["SINAL_CRITICO"].search(ementa), ementa)
+        self.assertIsNone(sinal["SINAL_CRITICO"].search("Institui o Dia Nacional do Médico"))
 
     def test_mesmo_ato_sustado(self):
         f = funcao("04_camada_ia.ipynb", "ato_sustado")
@@ -153,14 +183,15 @@ class Notebooks(unittest.TestCase):
         ordem = np.array([[0, 1, 2, 3, 4], [2, 3, 0, 1, 4], [3, 4, 0, 2, 1], [1, 0, 2, 3, 4]])
         novas = pd.DataFrame({"ementa": list("abcd"), "keywords": [""] * 4, "margem": [.2, .01, .2, .2], "metodo": ["embedding"] * 4,
                               "id_tema": [10, 30, 40, 20], "similaridade": [.5] * 4})
-        ia = IAFalsa(lambda modelo, texto: ("2" if "Ementa: a" in texto else "não sei") if modelo == "forte" else
+        ia = IAFalsa(lambda modelo, texto: "MATÉRIA: jornada\nTEMA: 2" if modelo == "arbitro" else
+                     (("MATÉRIA: jornada\nTEMA: 1" if "MATÉRIA" in texto else "2") if "Ementa: a" in texto else "não sei") if modelo == "forte" else
                      ("NENHUMA" if "Opções" in texto else "5. Esporte"))
         ns = {"np": np, "pd": pd, "re": re, "temas": temas, "novas": novas, "ordem": ordem, "similaridade": np.full((4, 5), .4), "cliente": ia,
-              "CHAT_MODEL": "leve", "CHAT_MODEL_FORTE": "forte", "registrar_custo": lambda *a: None, "print": lambda *a: None}
+              "CHAT_MODEL": "leve", "CHAT_MODEL_FORTE": "forte", "CHAT_MODEL_ARBITRO": "arbitro", "registrar_custo": lambda *a: None, "print": lambda *a: None}
         exec(next(c for c in celulas if "def confirmar_tema" in c), ns)
         self.assertEqual(list(novas["id_tema"]), [20, 50, 40, 20])
         self.assertEqual(list(novas["metodo"]), ["llm_confirmacao", "llm_desempate", "embedding", "embedding"])
-        self.assertEqual(ia.chamadas, ["forte", "forte", "leve", "leve"])
+        self.assertEqual(ia.chamadas, ["forte"] * 4 + ["arbitro", "leve", "leve"])
 
     def test_disputa_critica_olha_os_tres_primeiros(self):
         f, criticos = funcao("04_camada_ia.ipynb", "disputa_critica"), [False, True, False, False, False]
