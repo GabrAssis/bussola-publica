@@ -79,6 +79,15 @@ def main() -> int:
         os.environ["DIAS"] = str(a.dias)
     if a.amostra:
         os.environ["AMOSTRA"] = str(a.amostra)
+    if a.pular_extracao:
+        # reprocessa o último bruto salvo: TODOS os notebooks usam a janela dele (a registrada é a que foi lida)
+        import json
+        pastas = [p for p in (ROOT / "data" / "raw").glob("*_*") if (p / "_janela.json").exists()]
+        if not pastas:
+            ap.error("--pular-extracao: não há JSON bruto em data/raw")
+        janela = json.loads((max(pastas, key=lambda p: p.stat().st_mtime) / "_janela.json").read_text())
+        os.environ["DATA_FIM"], os.environ["DIAS"] = janela["fim"], str(janela["dias"])
+        print(f"--pular-extracao: janela do bruto {janela['inicio']} a {janela['fim']}")
 
     eng = engine()
     aplicar_schema(eng)
@@ -99,8 +108,10 @@ def main() -> int:
         # Lacuna: se a última carga automática bem-sucedida terminou há mais dias que a janela pedida (n8n e cron fora do ar),
         # esta execução automática amplia a janela até cobrir o buraco (no máximo 90 dias). Nada fica sem extrair.
         if a.origem in ("n8n", "agendado"):
+            # carga COMPLETA: sucesso e nenhuma chamada da API falhou. Uma carga parcial (falhas abaixo de 5%) não conta,
+            # então a próxima automática busca de novo a janela dela e recupera o que faltou.
             ultimo_fim = con.execute(text("""select max(janela_fim) from pipeline_execucoes
-                where status = 'sucesso' and """ + AUTOMATICA)).scalar()
+                where status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0 and """ + AUTOMATICA)).scalar()
             if ultimo_fim:
                 hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date")).scalar()
                 necessarios = min(90, (hoje - ultimo_fim).days + 1)

@@ -213,6 +213,8 @@ alter table proposicao_embeddings add column if not exists hash_entrada text;
 update proposicao_embeddings e set hash_entrada = md5(p.ementa || ' ' || coalesce(p.keywords, ''))
 from proposicoes p where p.id_proposicao = e.id_proposicao and e.hash_entrada is null;
 alter table proposicoes add column if not exists resumo_hash text;
+-- o resumo só é publicado depois da checagem de fidelidade (2º chamado do LLM compara resumo e fonte)
+alter table proposicoes add column if not exists resumo_verificado boolean not null default false;
 update proposicoes set resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
 where resumo_executivo is not null and resumo_hash is null;
 

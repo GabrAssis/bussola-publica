@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "a57e78a6-1261-476e-a648-92887a3b071c",
+      "id": "8a684dc7-ccf9-49e3-9c31-550b64f5985b",
       "name": "Segunda 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -30,7 +30,7 @@
         "query": "select identificacao, tema, critico, round(relevancia) as relevancia,\n       coalesce(resumo_executivo, ementa) as texto, situacao, link\nfrom vw_top5_email;",
         "options": {}
       },
-      "id": "0e0153e2-2091-467c-b807-525d3b6e5a64",
+      "id": "677b7932-f640-4ff8-ac80-068dc04b9219",
       "name": "Top 5 da semana",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -49,10 +49,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select t.nome as tema, count(*) as qtd\nfrom proposicoes p join temas t using (id_tema)\nwhere p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6   -- 7 datas civis: hoje e os 6 dias anteriores\ngroup by 1 order by 2 desc;",
+        "query": "select t.nome as tema, count(*) as qtd\nfrom proposicoes p join temas t using (id_tema)\nwhere p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1   -- 7 datas civis: hoje e os 6 dias anteriores\ngroup by 1 order by 2 desc;",
         "options": {}
       },
-      "id": "17547aa4-2421-4828-b341-8d56a05e30df",
+      "id": "8bf628e8-4236-42ef-aecf-8e2b3a2a28f5",
       "name": "Volume por tema",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -73,7 +73,7 @@
       "parameters": {
         "jsCode": "// Junta o top 5 com o volume por tema da semana num e-mail executivo\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\n// semana sem proposições: as consultas devolvem um item vazio (alwaysOutputData) e o e-mail diz isso, em vez de não sair\nconst top = $('Top 5 da semana').all().map(i => i.json).filter(r => r.identificacao);\nconst kpi = $('Volume por tema').all().map(i => i.json).filter(r => r.tema);\nconst total = kpi.reduce((s, r) => s + Number(r.qtd), 0);\nconst cards = top.length ? top.map((r, i) => `\n  <tr><td style=\"padding:14px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold\">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n  </td></tr>`).join('') : '<tr><td style=\"padding:14px\">Nenhuma proposição normativa nos últimos 7 dias.</td></tr>';\nconst barras = kpi.map(r => `<tr><td style=\"font-size:13px;padding:2px 8px 2px 0\">${esc(r.tema)}</td>\n  <td><div style=\"background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / Math.max(1, kpi[0].qtd))}px\"></div></td>\n  <td style=\"font-size:13px;padding-left:6px\">${r.qtd}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Radar semanal</h2>\n  <p style=\"color:#718096;margin-top:4px\">${total} proposições normativas entraram na Câmara nos últimos 7 dias. ${top.length ? 'Estas são as mais relevantes.' : ''}</p>\n  <table style=\"width:100%;border-collapse:collapse\">${cards}</table>\n  <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];"
       },
-      "id": "8b1200d5-b5c6-4ab3-85e7-ef0e1ac711d0",
+      "id": "252e0e10-f0ee-4d6c-a1ca-1e33cc2541e7",
       "name": "Monta e-mail semanal",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -92,7 +92,7 @@
           "appendAttribution": false
         }
       },
-      "id": "0cbb277d-b903-42a6-9ea8-75c7eaa94bc4",
+      "id": "656240ea-dd54-4181-8de6-801dfe415024",
       "name": "Envia radar semanal",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

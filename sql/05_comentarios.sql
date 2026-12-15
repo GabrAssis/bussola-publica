@@ -157,6 +157,7 @@ comment on column pipeline_execucoes.disparo is 'Id enviado por quem disparou (o
 comment on column pipeline_execucoes.origem is 'n8n (disparo diário), agendado (cron de segurança do Actions) ou manual.';
 comment on column proposicoes.id_execucao_criacao is 'Execução que trouxe a proposição pela primeira vez (base do indicador de velocidade). O upsert não altera.';
 comment on column proposicoes.resumo_hash is 'md5(ementa, situação, regime, tema) quando o resumo foi escrito. Se mudar, o resumo é refeito.';
+comment on column proposicoes.resumo_verificado is 'true quando o resumo passou na checagem de fidelidade (2º chamado do LLM compara resumo e fonte). Só resumo verificado é publicado.';
 comment on column proposicao_embeddings.hash_entrada is 'md5(ementa + keywords) usada no vetor. Se a ementa mudar na origem, o embedding e o tema são refeitos.';
 comment on table alertas is 'OPERAÇÃO · Fila de alertas de tema crítico: cada proposição entra em UM lote (PK), ligado à execução que a encontrou. O n8n envia os lotes ainda não enviados.';
 comment on column alertas.id_proposicao is 'PK e FK para proposicoes: garante um alerta por proposição.';

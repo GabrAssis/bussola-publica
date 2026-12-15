@@ -1391,6 +1391,8 @@ Situação atual: {situacao} | Regime: {regime}
 Ementa: {ementa}</pre>
         <h3>Avaliação da qualidade</h3>
         <p>Um LLM mais forte (<code>gpt-4.1-mini</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico. Em 14/12/2026: <b>tema aceitável em 97%</b> das 36 proposições (concordância exata de 69%: 100% na margem alta, 50% nos quase empates, o que confirma a margem como sinal de dúvida) e <b>90% dos 20 resumos</b> sem afirmação fora da ementa. É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
+        <h3>Travas antes de publicar um resumo</h3>
+        <p>(1) <b>Formato:</b> exatamente 3 linhas com os rótulos, nesta ordem. (2) <b>Fidelidade:</b> um segundo chamado (temperatura 0) compara o resumo com a fonte e barra o que afirma algo que a ementa não diz. Barrado não é gravado: o painel e os e-mails mostram a ementa e a proposição volta na próxima execução. Os resumos publicados antes dessa trava passaram por ela uma vez.</p>
         <h3>Controle de custo</h3>
         <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, o total registrado era <b>US$ 0,039</b> em 14/12/2026 (o valor atualizado aparece no dashboard). A execução diária custa frações de centavo.</p>
       </section>
@@ -1404,6 +1406,8 @@ Ementa: {ementa}</pre>
         </table>
         <p>Credenciais do n8n: Postgres com o usuário <code>n8n_bussola</code> no fluxo diário (lê o necessário e só escreve <code>alertas.enviado_em</code>) e <code>leitor</code> no radar semanal (só consulta), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
         <p><b>Evidência:</b> execução manual dos dois workflows em 14/12/2026. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta; o semanal enviou o radar.</p>
+        <p><b>Status da operação:</b> o cron do Actions (06:30) está ativo; a primeira execução agendada é a de 15/12/2026. Os fluxos do n8n ficam no repositório como exportados (<code>"active": false</code>) e precisam ser importados e ativados pelo dono da conta. Até lá, todas as execuções registradas são testes, e o indicador "Saúde da automação" mostra "aguardando" em vez de contar testes.</p>
+        <p><b>Falha pontual da API:</b> acima de 5% numa etapa, a execução para com erro. Abaixo disso, a carga segue como <b>parcial</b> (<code>falhas_api</code>) e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.</p>
         <div class="shots">
           <div class="shot" data-zoom="img/n8n-workflow.png" data-leg="Workflow diário executado no n8n" tabindex="0" role="button" aria-label="Ampliar: Workflow diário executado no n8n"><img src="img/n8n-workflow.png" alt="Workflow diário executado no n8n" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
           <div class="shot" data-zoom="img/n8n-radar-semanal.png" data-leg="Workflow semanal executado no n8n" tabindex="0" role="button" aria-label="Ampliar: Workflow semanal executado no n8n"><img src="img/n8n-radar-semanal.png" alt="Workflow semanal executado no n8n" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
@@ -1731,7 +1735,7 @@ function render(){
 
   // execuções
   tabela($("#tblExec"), [{t:"#", num:1, f:x => x.id}, {t:"Início", f:x => new Date(x.iniciado_em).toLocaleString("pt-BR")},
-    {t:"Status", f:x => x.status === "sucesso" ? '<span class="status ok">sucesso</span>' : x.status === "erro" ? '<span class="status err">erro</span>' : x.status === "rodando" && Date.now() - new Date(x.iniciado_em) > 2 * 3600e3 ? '<span class="status err">interrompida</span>' : esc(x.status)},
+    {t:"Status", f:x => x.status === "sucesso" ? (+x.falhas_api ? `<span class="status ok" title="${fmt(x.falhas_api)} chamadas da API falharam; a próxima execução automática busca de novo">sucesso parcial</span>` : '<span class="status ok">sucesso</span>') : x.status === "erro" ? '<span class="status err">erro</span>' : x.status === "rodando" && Date.now() - new Date(x.iniciado_em) > 2 * 3600e3 ? '<span class="status err">interrompida</span>' : esc(x.status)},
     {t:"Duração", num:1, f:x => x.segundos ? x.segundos + " s" : "—"}, {t:"Proposições", num:1, f:x => x.proposicoes ?? "—"},
     {t:"Origem", f:x => ({n8n:"n8n · 06h", agendado:"cron de segurança", manual:"teste manual"})[x.origem] || "—"}], V.dash_execucoes.slice(0, 8));
 

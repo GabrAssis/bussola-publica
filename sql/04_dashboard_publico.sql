@@ -36,7 +36,7 @@ from dash_janelas j;
 
 create view dash_temas as
 select j.periodo, t.nome as tema, t.critico, count(*) as qtd,
-       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6)::int) as qtd_7d,
+       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)::int) as qtd_7d,
        round(avg(p.tema_similaridade), 3) as similaridade_media,
        sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
 from dash_janelas j
@@ -56,7 +56,7 @@ select periodo, identificacao, sigla_tipo, data, tema, critico, relevancia, resu
 from (
   select j.periodo, p.identificacao, p.sigla_tipo, p.data_apresentacao::date as data, t.nome as tema, t.critico,
          round(p.relevancia) as relevancia,
-         case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema) then p.resumo_executivo end as resumo_executivo,   -- resumo desatualizado não aparece
+         case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema) and p.resumo_verificado then p.resumo_executivo end as resumo_executivo,   -- resumo desatualizado não aparece
          p.ementa, p.situacao, p.regime,
          'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link,
          row_number() over (partition by j.periodo order by p.relevancia desc nulls last, p.data_apresentacao desc) as posicao
@@ -100,7 +100,8 @@ select id, iniciado_em, finalizado_em, status,
        extract(epoch from finalizado_em - iniciado_em)::int as segundos,
        (linhas ->> 'proposicoes')::int as proposicoes,
        -- automática = cron ou id gerado pelo n8n; testes disparados à mão pelo mesmo caminho contam como manual
-       case when (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) then origem else 'manual' end as origem
+       case when (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) then origem else 'manual' end as origem,
+       coalesce((linhas ->> 'falhas_api')::int, 0) as falhas_api   -- > 0: sucesso parcial, refeito pela próxima automática
 from pipeline_execucoes order by id desc limit 15;
 
 create or replace view dash_custos as
@@ -213,18 +214,18 @@ create view dash_indicadores as
 select
   j.periodo,
   -- velocidade (dor: "o alerta chega pelo jornal de segunda"): horas da apresentação na Câmara até a entrada no banco.
-  -- População: proposições cuja 1ª carga (id_execucao_criacao) foi uma execução no formato diário (janela de até 3 dias,
-  -- ou disparada pelo n8n/cron). Cargas históricas de 30/90 dias ficam fora: nelas a "demora" é só a idade do dado.
+  -- População: proposições cuja 1ª carga (id_execucao_criacao) foi uma execução de janela curta (até 4 datas civis:
+  -- o formato diário). Cargas históricas e automáticas ampliadas por lacuna ficam fora: nelas a "demora" é a idade do dado.
   (select round(percentile_cont(0.5) within group (order by
           extract(epoch from p.criado_em - (p.data_apresentacao at time zone 'America/Sao_Paulo')) / 3600)::numeric, 1)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde
-      and (e.origem in ('n8n', 'agendado') or e.janela_fim - e.janela_inicio <= 3)
+      and e.janela_fim - e.janela_inicio <= 3
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_mediana_h,
   (select count(*)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde
-      and (e.origem in ('n8n', 'agendado') or e.janela_fim - e.janela_inicio <= 3)
+      and e.janela_fim - e.janela_inicio <= 3
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_amostra,
   -- escala (dor: "cada cliente novo exige mais horas de analista"): ESTIMATIVA com a premissa de 6 min de leitura
   -- por proposição; não é tempo medido

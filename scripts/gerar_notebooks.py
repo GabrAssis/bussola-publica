@@ -289,7 +289,7 @@ def get_todas_paginas(url, ausente_ok=False):
   2. **tabela `raw_api`** no Supabase (camada bruta permanente: o artefato do Actions some em 14 dias, o banco não).
 - Se a extração cair no meio, **nada do que já foi baixado se perde**. `python pipeline.py --retomar` reaproveita as etapas
   já salvas no dia e só chama a API para o que falta. `--pular-extracao` refaz o tratamento sem chamar a API.
-- `etapa(nome, buscar)` aplica essa regra: com `RETOMAR` e o arquivo já existente, lê do disco; senão, busca e salva.
+- `etapa(nome, buscar)` aplica essa regra: com `RETOMAR` e o arquivo já existente, lê do disco e **regrava em `raw_api`** (a queda pode ter sido justamente nessa gravação); senão, busca e salva.
 - `em_paralelo` faz até **6 chamadas simultâneas** (detalhe de 500 proposições em segundos, não minutos) sem sobrecarregar a API pública.
   Se **uma** chamada falhar, registramos e seguimos: uma proposição com problema não derruba a ingestão inteira.
 '''),
@@ -310,9 +310,13 @@ def salvar(nome, dados):
     PASTA.mkdir(parents=True, exist_ok=True)
     (PASTA / f"{nome}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
     log.info(f"Salvo {nome}.json ({len(dados)} registros)")
-    # 2) camada bruta permanente no banco. É condição de sucesso: o artefato do Actions some em 14 dias.
-    #    Tenta 3 vezes; se não gravar, a execução termina com erro (o n8n avisa) e o arquivo local já está salvo
-    #    para `--retomar`.
+    gravar_bruto(nome, dados)
+
+
+def gravar_bruto(nome, dados):
+    """2) Camada bruta permanente no banco. É condição de sucesso: o artefato do Actions some em 14 dias.
+    Tenta 3 vezes; se não gravar, a execução termina com erro (o n8n avisa) e o arquivo local já está salvo
+    para `--retomar`, que chama esta função de novo (upsert: gravar duas vezes não duplica)."""
     if ENG is None:
         return
     for tentativa in range(1, 4):
@@ -356,6 +360,7 @@ def etapa(nome, buscar):
     com_falha = any(f.get("etapa") == nome and f["falhas"] for f in FALHAS.values())
     if RETOMAR and not com_falha and (salvo := ler_salvo(nome)) is not None:
         log.info(f"Retomada: {nome}.json reaproveitado ({len(salvo)} registros), sem chamar a API")
+        gravar_bruto(nome, salvo)        # a tentativa anterior pode ter caído justamente ao gravar no banco
         return salvo
     if com_falha:
         log.info(f"Retomada: {nome} teve falhas na tentativa anterior; buscando de novo")
@@ -459,6 +464,8 @@ etapa("despesas", buscar_despesas)
 Uma chamada que falha mesmo depois das novas tentativas **não pode sumir em silêncio**: o resultado ficaria incompleto
 e a execução apareceria como "sucesso". Por isso as falhas vão para `_falhas.json` e para `dq_rejeicoes` (pelo notebook 03 ou, se a extração for interrompida, aqui mesmo)
 e, se passarem de **5% das chamadas de qualquer etapa**, a extração para com erro e a execução fica registrada como `erro`.
+Abaixo de 5% a carga segue, mas a execução grava `falhas_api` e **não conta como carga completa**: a próxima execução
+automática amplia a janela desde a última carga completa e busca de novo tudo o que falhou (no máximo 90 dias).
 '''),
 ("code", '''
 salvar("_falhas", FALHAS)
@@ -509,7 +516,9 @@ from sqlalchemy.dialects.postgresql import insert
 PASTA = RAW_DIR / f"{INICIO.isoformat()}_{FIM.isoformat()}"     # a mesma pasta (e janela) que o notebook 02 gravou
 if not PASTA.exists():                                   # se não extraiu esta janela, usa a última extração feita
     PASTA = max((p for p in RAW_DIR.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)
-DATA_MAX = pd.Timestamp(json.loads((PASTA / "_janela.json").read_text())["fim"]) + pd.Timedelta(days=1)
+JANELA_BRUTA = json.loads((PASTA / "_janela.json").read_text())
+INICIO, FIM = date.fromisoformat(JANELA_BRUTA["inicio"]), date.fromisoformat(JANELA_BRUTA["fim"])   # a janela registrada é a do bruto lido
+DATA_MAX = pd.Timestamp(FIM) + pd.Timedelta(days=1)      # limite aberto: vale até 23:59:59 do último dia
 DATA_MIN = pd.Timestamp("1988-10-05")                    # Constituição de 1988: nada legítimo antes disso
 
 
@@ -554,7 +563,7 @@ def deduplicar(tabela, df, chave):
 
 def datas_validas(tabela, df, coluna):
     """Datas não podem ser anteriores a 1988 nem posteriores ao fim da janela."""
-    fora = df[coluna].notna() & ((df[coluna] < DATA_MIN) | (df[coluna] > DATA_MAX))
+    fora = df[coluna].notna() & ((df[coluna] < DATA_MIN) | (df[coluna] >= DATA_MAX))
     return rejeitar(tabela, f"{coluna} fora do intervalo", fora, df)
 
 
@@ -741,10 +750,9 @@ cod = como_inteiro(despesas["codDocumento"])
 documento = cod.where(cod != "0", "num:" + como_inteiro(despesas["numDocumento"]))
 chave = (como_inteiro(despesas["id_deputado"]) + "|" + documento + "|" + como_inteiro(despesas["parcela"])
          + np.where(despesas["tipo_lancamento"] == "estorno", "|estorno", ""))
-# lançamentos legítimos com a mesma chave: numera em ordem estável (o 1º mantém a chave sem sufixo)
+# lançamentos legítimos com a mesma chave base: diferenciados pelo CONTEÚDO (abaixo), não pela posição
 centavos = (despesas["valor_documento"].abs() * 100).round().astype("int64").astype(str).str.zfill(12)
-# desempate por TODOS os campos que a origem publica (lote, ressarcimento, data, CNPJ, URL, valores): só lançamentos
-# idênticos em tudo dependem da ordem de chegada, e esses são indistinguíveis (trocar o sufixo entre eles não muda nada)
+# o conteúdo usa TODOS os campos que a origem publica (competência, lote, ressarcimento, data, CNPJ, URL, valores)
 ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) + "|" + despesas["tipo_despesa"]
          + "|" + despesas["nome_fornecedor"].fillna("") + "|" + centavos
          + "|" + como_inteiro(despesas["codLote"]) + "|" + como_inteiro(despesas["numRessarcimento"])
@@ -752,8 +760,12 @@ ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) 
          + "|" + despesas["url_documento"].astype("string").fillna("")
          + "|" + (despesas["valor_liquido_api"].abs() * 100).round().astype("int64").astype(str)
          + "|" + despesas["valor_glosa"].fillna(0).astype(str))
-posicao = ordem.groupby(chave).rank(method="first").astype(int)
-chave = chave.where(posicao == 1, chave + "|" + posicao.astype(str))
+# Só quem colide na chave base ganha sufixo, e o sufixo é um hash do conteúdo: incluir, retirar ou corrigir OUTRO
+# lançamento não muda o id deste. Só cópias idênticas em tudo (indistinguíveis entre si) são numeradas.
+colide = chave.duplicated(keep=False)
+conteudo = ordem.map(lambda s: hashlib.md5(s.encode()).hexdigest()[:12])
+copia = ordem.groupby(chave + "|" + conteudo).cumcount()
+chave = chave.where(~colide, chave + "|" + conteudo + np.where(copia > 0, "|" + copia.astype(str), ""))
 despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
 despesas = deduplicar("despesas", despesas, ["id_despesa"])
 despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
@@ -823,6 +835,7 @@ def upsert(tabela, df, lote=1000, con=None):
 
 
 CARGA = {}
+CARGA["falhas_api"] = sum(int(f["falhas"]) for f in (ler("_falhas") or {}).values())   # > 0: carga parcial, refeita pela próxima automática
 CARGA["partidos"] = upsert("partidos", partidos)
 CARGA["deputados"] = upsert("deputados", deputados)
 sem = proposicoes["id_proposicao"].isin(SEM_DETALHE)
@@ -1183,6 +1196,10 @@ O resumo cita a situação e o regime. Por isso guardamos `resumo_hash` = md5(em
 ele foi escrito: se a proposição avançar (ex.: entrou em urgência), o hash muda e o resumo é refeito, para o "Status" não ficar velho.
 **Prompt** (versionado aqui e no README): papel de analista de RelGov, formato fixo de 3 linhas
 (*o que muda · quem é afetado · status*), proibição de inventar fatos, `temperature=0.2` para respostas estáveis e `max_tokens` para limitar custo.
+
+**Duas travas antes de publicar:** (1) formato: exatamente 3 linhas com os rótulos, nesta ordem; (2) **fidelidade**: um segundo
+chamado (temperatura 0) compara o resumo com a fonte e barra o que afirma algo que a ementa não diz. Barrado não é gravado:
+views e e-mails mostram a ementa, e a proposição volta na próxima execução. Só resumo com `resumo_verificado` aparece.
 '''),
 ("code", '''
 PROMPT_SISTEMA = ("Você é analista sênior de relações governamentais da consultoria Bússola Pública. "
@@ -1198,13 +1215,59 @@ Proposição: {identificacao}
 Tema (classificado por IA): {tema}
 Situação atual: {situacao} | Regime: {regime}
 Ementa: {ementa}"""
+
+# Checagem de fidelidade ANTES de publicar: um segundo chamado (temperatura 0) compara o resumo com a fonte.
+PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
+Responda FIEL se toda afirmação do resumo está na fonte (ou é "não informado").
+Se o resumo afirmar algo que a fonte não diz (setor, efeito, prazo, valor, órgão), responda INVENTA: <o trecho>.
+Responda numa linha só.
+
+FONTE
+{fonte}
+
+RESUMO
+{resumo}"""
+
+
+def fonte_de(r):
+    return (f"Proposição: {r.identificacao}\\nTema: {r.tema}\\nSituação atual: {r.situacao or 'não informada'} | "
+            f"Regime: {r.regime or 'não informado'}\\nEmenta: {r.ementa}")
+
+
+def verificar(fonte, resumo):
+    """Devolve (fiel, veredito). O custo entra em ia_custos como 'verificacao_resumo'."""
+    resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0, max_tokens=60,
+                                           messages=[{"role": "user", "content": PROMPT_VERIFICA.format(fonte=fonte, resumo=resumo)}])
+    registrar_custo("verificacao_resumo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+    veredito = (resp.choices[0].message.content or "").strip()
+    return veredito.upper().startswith("FIEL"), veredito
+'''),
+("code", '''
+# Resumos publicados antes da checagem existir passam por ela uma vez. Reprovado: sai do ar (views e e-mails mostram
+# a ementa) e é refeito logo abaixo, já com a checagem.
+pendentes = pd.read_sql(text("""
+    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.resumo_executivo
+    from proposicoes p join temas t using (id_tema)
+    where p.resumo_executivo is not null and not p.resumo_verificado"""), eng)
+reprovados = 0
+for r in pendentes.itertuples():
+    fiel, veredito = verificar(fonte_de(r), r.resumo_executivo)
+    with eng.begin() as con:
+        if fiel:
+            con.execute(text("update proposicoes set resumo_verificado = true where id_proposicao = :i"), {"i": int(r.id_proposicao)})
+        else:
+            reprovados += 1
+            log.info(f"{r.identificacao}: resumo antigo reprovado ({veredito[:120]}); será refeito")
+            con.execute(text("update proposicoes set resumo_executivo = null, resumo_hash = null where id_proposicao = :i"),
+                        {"i": int(r.id_proposicao)})
+print(f"checagem dos resumos já publicados: {len(pendentes)} conferidos, {reprovados} reprovados (refeitos abaixo)")
 '''),
 ("code", '''
 alvo = pd.read_sql(text("""
     with semana as (          -- posição no ranking calculada SÓ entre as proposições dos últimos 7 dias
         select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
         from proposicoes
-        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6)
+        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)
     select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
@@ -1214,8 +1277,16 @@ alvo = pd.read_sql(text("""
 print(len(alvo), "proposições vão receber resumo")
 
 import re
-FORMATO = re.compile(r"^O que muda:.+\\nQuem é afetado:.+\\nStatus:.+$", re.S)   # as 3 linhas, nesta ordem
-invalidos = 0
+ROTULOS = ("O que muda:", "Quem é afetado:", "Status:")
+
+
+def formato_ok(resumo):
+    """Exatamente 3 linhas, cada uma com o seu rótulo (nesta ordem) e algum texto depois dele."""
+    linhas = resumo.split("\\n")
+    return len(linhas) == 3 and all(l.startswith(r) and l[len(r):].strip() for l, r in zip(linhas, ROTULOS))
+
+
+invalidos = infieis = 0
 tokens_in = tokens_out = 0
 for r in alvo.itertuples():
     mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
@@ -1226,21 +1297,31 @@ for r in alvo.itertuples():
     tokens_in += resp.usage.prompt_tokens
     tokens_out += resp.usage.completion_tokens
     resumo = "\\n".join(l.strip() for l in resp.choices[0].message.content.strip().splitlines() if l.strip())
-    if not FORMATO.match(resumo):              # fora do formato: não publica (paga o custo, fica para a próxima execução)
+    if not formato_ok(resumo):                 # fora do formato: não publica (paga o custo, fica para a próxima execução)
         invalidos += 1
         registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
         continue
+    fiel, veredito = verificar(fonte_de(r), resumo)
+    if not fiel:                                # afirmou algo que a fonte não diz: não publica (vai a ementa)
+        infieis += 1
+        log.info(f"{r.identificacao}: resumo barrado na checagem de fidelidade ({veredito[:120]})")
+        registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+        continue
     with eng.begin() as con:                    # grava um a um, junto com o custo: se cair no meio, nada se perde
-        con.execute(text("""update proposicoes set resumo_executivo = :r,
+        con.execute(text("""update proposicoes set resumo_executivo = :r, resumo_verificado = true,
                               resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
                     {"r": resumo, "i": int(r.id_proposicao)})
         registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens, con=con)
-print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato (não publicados)")
-if invalidos and EXEC_ID:
+print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato · "
+      f"{infieis} barrados na checagem de fidelidade (não publicados)")
+if EXEC_ID:
     with eng.begin() as con:
-        con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, 'proposicoes', 'resumo da IA fora do formato de 3 linhas', :q)"),
-                    {"e": EXEC_ID, "q": invalidos})
+        for regra, qtd in [("resumo da IA fora do formato de 3 linhas", invalidos),
+                           ("resumo da IA com afirmação fora da fonte (checagem de fidelidade)", infieis + reprovados)]:
+            if qtd:
+                con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, 'proposicoes', :r, :q)"),
+                            {"e": EXEC_ID, "r": regra, "q": qtd})
 '''),
 ("md", '''
 ## 6b. Lote de alertas desta execução
@@ -1260,6 +1341,7 @@ if EXEC_ID:
               -- 7 dias; numa execução automática que cobriu uma lacuna, desde o início da janela (nada fica sem alerta)
               and p.data_apresentacao >= least((now() at time zone 'America/Sao_Paulo')::date - 6,
                                                case when :auto then cast(:inicio as date) end)
+              and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1
             on conflict (id_proposicao) do nothing"""),
             {"e": EXEC_ID, "auto": os.getenv("ORIGEM") in ("n8n", "agendado"), "inicio": INICIO}).rowcount
     print(novos, "proposições críticas entraram no lote de alerta desta execução")

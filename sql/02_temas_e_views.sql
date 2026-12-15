@@ -36,12 +36,12 @@ create or replace view vw_proposicoes_semana with (security_invoker = true) as
 select p.identificacao, p.data_apresentacao::date as data, t.nome as tema, t.critico,
        p.tema_similaridade, p.relevancia, p.ementa,
        -- resumo só se ainda vale: se situação, regime, ementa ou tema mudaram depois dele, sai nulo até ser refeito
-       case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema) then p.resumo_executivo end as resumo_executivo,
+       case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema) and p.resumo_verificado then p.resumo_executivo end as resumo_executivo,
        p.situacao, p.regime,
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from proposicoes p
 left join temas t on t.id_tema = p.id_tema
-where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6   -- 7 datas civis: hoje e os 6 dias anteriores, no horário de Brasília (coluna sem fuso)
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1   -- 7 datas civis: hoje e os 6 dias anteriores, no horário de Brasília (coluna sem fuso)
 order by p.relevancia desc nulls last;
 
 -- Indicador: quantas proposições por tema entram por semana
