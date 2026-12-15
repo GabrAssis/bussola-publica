@@ -90,11 +90,11 @@ const html = `<div style="CSS">
   <p style="font-size:12px;color:#a0aec0">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;
 const assunto = itens.length ? `🚨 ${itens.length} proposição(ões) em tema crítico` : '⚠️ Carga parcial, sem proposição crítica nova';
 return [{ json: { assunto: `${assunto} — ${new Date().toLocaleDateString('pt-BR')}`, html,
-                  ids: itens.map(r => String(r.id_proposicao)).join(',') } }];""".replace("CSS", CSS)
+                  ids: itens.map(r => String(r.id_proposicao)).join(' ') } }];   // separador espaço: o n8n quebra parâmetros de consulta na vírgula""".replace("CSS", CSS)
 
 SQL_MARCA = """-- E-mail enviado: marca como entregues exatamente as proposições que foram nele
 update alertas set enviado_em = now()
-where enviado_em is null and id_proposicao = any(string_to_array($1, ',')::bigint[])
+where enviado_em is null and id_proposicao = any(string_to_array(nullif($1, ''), ' ')::bigint[])
 returning id_proposicao;"""
 
 JS_FALHA_DISPARO = r"""// O GitHub recusou o disparo (token, permissão, indisponibilidade)
