@@ -66,7 +66,9 @@ with eng.connect() as c:
                                 where p.tema_margem is not null"""), c)
     # só resumos PUBLICADOS (aprovados na checagem de fidelidade): é o que chega ao leitor
     publicados = pd.read_sql(text("""select p.identificacao, p.ementa, p.situacao, p.regime, p.resumo_executivo
-                                     from proposicoes p where p.resumo_executivo is not null and p.resumo_verificado"""), c)
+                                     from proposicoes p where p.resumo_executivo is not null and p.resumo_verificado
+                                       -- mesmo predicado da view pública: resumo escrito para a ementa/situação/regime/tema ATUAIS
+                                       and p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)"""), c)
 
 props["faixa"] = pd.cut(props["margem"], [-1, 0.03, 0.08, 9], labels=["quase empate (< 0,03, LLM decide)", "margem média (0,03 a 0,08)", "margem alta (≥ 0,08)"])
 random.seed(42)
@@ -93,8 +95,18 @@ for r in com_resumo.sample(min(len(com_resumo), a.resumos), random_state=42).ite
     veredito = perguntar(f"Fonte: ementa = {r.ementa} | situação = {r.situacao or 'não informada'} | regime = {r.regime or 'não informado'}\n\n"
                          f"Resumo:\n{r.resumo_executivo}\n\nO resumo afirma algo que NÃO está apoiado na fonte? "
                          "Responda FIEL se tudo tem apoio, ou INVENTA: <trecho sem apoio>.")
-    res.append({"identificacao": r.identificacao, "fiel": veredito.upper().startswith("FIEL"), "veredito": veredito})
+    res.append({"identificacao": r.identificacao, "fiel": veredito.upper().startswith("FIEL"), "veredito": veredito,
+                "ementa": r.ementa, "situacao": r.situacao, "regime": r.regime, "resumo": r.resumo_executivo})
 resumos = pd.DataFrame(res)
+# Planilha para a revisão HUMANA: mesma amostra, veredito do juiz ao lado e colunas vazias para quem revisar.
+# Critério sugerido: "erro" = afirma fato concreto (número, órgão, efeito, público) que não está na ementa/situação/regime;
+# inferência razoável de quem é afetado e "não informado" NÃO são erro.
+if len(resumos):
+    planilha = resumos.assign(juiz=resumos["fiel"].map({True: "FIEL", False: "INVENTA"}),
+                              veredito_juiz=resumos["veredito"].map(lambda v: " ".join(v.split())),
+                              revisao_humana="", observacao="")
+    planilha[["identificacao", "ementa", "situacao", "regime", "resumo", "juiz", "veredito_juiz", "revisao_humana", "observacao"]] \
+        .to_csv(RAIZ / "docs" / "revisao_resumos.csv", index=False, encoding="utf-8-sig")
 
 custo = (tokens[0] * PRECO[0] + tokens[1] * PRECO[1]) / 1e6
 por_faixa = cls.groupby("faixa").agg(amostra=("igual", "size"), concordancia=("igual", "mean"), aceitavel=("aceitavel", "mean"))
@@ -133,8 +145,10 @@ div = cls[~cls["aceitavel"]]
 md += ["", f"### Casos em que o juiz não aceitou o tema ({len(div)})", "", "| Proposição | Faixa | Tema atribuído | Tema do juiz |", "|---|---|---|---|"]
 md += [f"| {r.identificacao} | {r.faixa} | {r.atribuido} | {r.juiz} |" for r in div.itertuples()] or ["| — | | | |"]
 md += ["", f"## Fidelidade dos resumos publicados ({len(resumos)} de {len(publicados)})", "",
-       "Amostra aleatória simples dos resumos que estão no ar (já aprovados pela checagem do pipeline). O juiz aqui é outro modelo e "
-       "mais rígido: aponta qualquer detalhe que não esteja literalmente na fonte.", "",
+       f"Amostra aleatória simples dos resumos que estão no ar: população = {len(publicados)} resumos aprovados pela checagem do pipeline e "
+       "escritos para a ementa, a situação e o regime atuais (o mesmo critério das views públicas). O juiz aqui é outro modelo e mais "
+       "rígido: aponta qualquer detalhe que não esteja literalmente na fonte. **É a estimativa de um juiz automático, não uma taxa de "
+       "erro confirmada por pessoas**; a revisão humana dos casos apontados é o passo seguinte.", "",
        f"- Resumos sem afirmação fora da fonte: **{pct(resumos['fiel'].mean()) if len(resumos) else '—'}**"
        + (f" (IC 95%: {ic(resumos['fiel'])})" if len(resumos) else ""), ""]
 inv = resumos[~resumos["fiel"]] if len(resumos) else resumos
@@ -146,6 +160,9 @@ md += ["", "## Como isso entra na operação",
        "se a faixa média (sem desempate) ficar abaixo deles, é sinal para ampliar o limite do desempate.",
        "- Os resumos só são publicados depois de duas travas: formato (3 linhas: o que muda · quem é afetado · status) e fidelidade "
        "(um segundo LLM confere com a ementa). Este juiz, mais rígido, mede o que ainda escapa.",
+       "- Revisão humana: a mesma amostra está em [`docs/revisao_resumos.csv`](revisao_resumos.csv), com o veredito do juiz ao lado e as "
+       "colunas `revisao_humana` (FIEL/ERRO) e `observacao` vazias. Critério: é erro afirmar fato concreto que não está na fonte; "
+       "inferir o público afetado ou dizer \"não informado\" não é erro.",
        "- Rodar de novo: `python scripts/avaliar_ia.py` (só lê o banco; o custo aparece no topo deste arquivo)."]
 (RAIZ / "docs" / "avaliacao_ia.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 print(json.dumps({"classificacao": len(cls), "concordancia": round(cls["igual"].mean(), 3), "aceitavel": round(cls["aceitavel"].mean(), 3),

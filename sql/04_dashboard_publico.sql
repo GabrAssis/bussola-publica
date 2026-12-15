@@ -251,11 +251,14 @@ select
   -- conta só as execuções automáticas: cron de segurança ou disparo com o id que o n8n gera (n8n-...).
   -- Testes manuais, inclusive os disparados à mão pelo caminho do Actions, ficam fora
   (select count(*) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
-  (select round(100.0 * avg((status = 'sucesso')::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
+  -- sucesso = carga COMPLETA (nenhuma chamada da API falhou); carga parcial (sucesso com falhas_api > 0) é contada à parte
+  (select round(100.0 * avg((status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0)::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
   (select round(avg(extract(epoch from finalizado_em - iniciado_em))) from pipeline_execucoes
     where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo') and status = 'sucesso') as duracao_media_s,
   (select round(extract(epoch from now() - max(finalizado_em)) / 3600, 1) from pipeline_execucoes where status = 'sucesso') as horas_desde_ultima_carga,
-  (select count(*) from pipeline_execucoes where not (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes_manuais
+  (select count(*) from pipeline_execucoes where not (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes_manuais,
+  (select count(*) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')
+     and status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) > 0) as execucoes_parciais
 from dash_janelas j;
 
 -- Camada 1: fecha tudo para anon/authenticated (tabelas, views vw_* e objetos criados no futuro)

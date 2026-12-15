@@ -735,7 +735,11 @@ Na carga de 90 dias apareceu o outro lado: **passagens canceladas** voltam como 
   (telefonia funcional, sem nota), o documento é o `numDocumento`. Cada parte vira texto de inteiro **só se for um inteiro**:
   o `codDocumento` às vezes é um GUID, e um GUID como `12E45` seria lido como número em notação científica.
 - Poucos lançamentos legítimos dividem a mesma chave (passagem + taxa no mesmo bilhete; uma conta rateada entre dois tipos).
-  Nesses grupos, numeramos em ordem estável (mês, tipo, fornecedor, valor em centavos). Fora deles, o id não muda.
+  Por isso **todo** lançamento leva, além da chave base, um hash de 12 caracteres do **próprio conteúdo** (competência, tipo,
+  fornecedor, valores, lote, ressarcimento, data, CNPJ, URL, glosa). O id não depende de nenhum outro lançamento: surgir ou
+  sumir uma colisão não muda nada. Só cópias idênticas em tudo (indistinguíveis) recebem sufixo numérico entre si.
+  *Limite:* se a Câmara corrigir o próprio lançamento, ele ganha id novo; num mês completo a substituição transacional remove
+  a versão antiga, num mês incompleto as duas convivem até a próxima carga completa daquele mês.
   *Achado da auditoria:* a primeira versão montava a chave com o valor e convertia colunas cujo tipo muda de um lote
   para outro (`1` em uma carga, `1.0` em outra). O mesmo documento ganhava ids diferentes e 1.074 despesas foram gravadas duas vezes.
 '''),

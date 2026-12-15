@@ -121,6 +121,7 @@ def main() -> int:
                 return 0
         # Recuperação automática (só nas execuções automáticas; um teste manual respeita o --dias pedido):
         #  - cobertura = fim da última carga COMPLETA de qualquer origem (um teste manual completo também cobre o período);
+        #  - dia sem nenhuma carga completa entre a mais antiga e a mais recente (lacuna na união das janelas) volta a ser buscado;
         #  - o trecho de uma carga PARCIAL que nenhuma carga completa posterior cobriu (união das janelas) volta a ser buscado;
         #  - a janela começa no ponto mais antigo pendente. Se passar de 90 dias, processa os 90 mais antigos primeiro e as
         #    execuções seguintes continuam de onde esta parou (janelas sucessivas, nada fica para trás).
@@ -132,6 +133,15 @@ def main() -> int:
                                         + " and janela_inicio is not null and janela_fim is not null")).all()
             cobertura = max((c.janela_fim for c in completas), default=None)
             pendentes = [cobertura] if cobertura else []
+            # Lacuna ENTRE cargas completas (ex.: parada longa e depois um teste manual curto, que empurra o fim máximo
+            # para hoje): percorre a união de TODAS as janelas completas, desde a mais antiga, e o 1º dia não coberto
+            # volta a ser buscado. Sem lacuna, a cobertura contínua vai até `cobertura` e nada muda.
+            d = None
+            for ci, cf in sorted((c.janela_inicio, c.janela_fim) for c in completas):
+                if d is not None and ci > d:
+                    pendentes.append(d)
+                    break
+                d = cf + timedelta(days=1) if d is None else max(d, cf + timedelta(days=1))
             for p in parciais:
                 # 1ª data da janela parcial que NENHUMA carga completa posterior cobriu. Usa a UNIÃO das janelas completas
                 # (não exige uma única janela que contenha a parcial inteira): duas cargas de 90 dias seguidas fecham uma

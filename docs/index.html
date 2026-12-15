@@ -2016,7 +2016,7 @@ function indicadoresDe(V, todos){
      dor:"Cada cliente novo exigia mais horas de analista."},
     {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% foram quase empates entre dois temas, já decididos pelo LLM`,
      dor:"Posso confiar na classificação sem ler tudo de novo?"},
-    {rot:"Saúde da automação", info:"i_saude", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "de sucesso" : "aguardando 06h",
+    {rot:"Saúde da automação", info:"i_saude", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "completas" : "aguardando 06h",
      d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
      dor:"Não veio alerta porque não houve nada ou porque quebrou?"},
   ];
@@ -2115,7 +2115,7 @@ function renderDashExtra(V){
 
   // saúde
   const I = (V.dash_indicadores || [])[0] || {};
-  $("#saude").innerHTML = [[fmt(I.execucoes), +I.execucoes === 1 ? "execução automática" : "execuções automáticas"], [+I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", "com sucesso"],
+  $("#saude").innerHTML = [[fmt(I.execucoes), +I.execucoes === 1 ? "execução automática" : "execuções automáticas"], [+I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", "completas"], [fmt(+I.execucoes_parciais || 0), +I.execucoes_parciais === 1 ? "parcial (API falhou em parte)" : "parciais (API falhou em parte)"],
     [I.duracao_media_s ? fmt(I.duracao_media_s / 60, 1) + " min" : "—", "duração média"], [fmt(I.horas_desde_ultima_carga, 1) + " h", "desde a última carga"]]
     .map(([v, t]) => `<div><b>${v}</b><span>${t}</span></div>`).join("");
 }
@@ -2149,7 +2149,7 @@ function manchetes(V){
   const desp = V.dash_despesas || [], totD = desp.reduce((s, d) => s + +d.total, 0), maior = [...desp].sort((a, b) => b.total - a.total)[0] || {};
   set(5, `A cota parlamentar somou <b>${brl(totD)}</b> no período. O maior gasto é com <b>${esc((maior.tipo_despesa || "—").toLowerCase())}</b>.`,
       "Valores líquidos: passagens canceladas entram como estorno e já estão descontadas.");
-  set(6, (+I.execucoes ? `<b>${fmt(I.pct_sucesso, 1)}%</b> das execuções automáticas terminaram bem` : `A primeira execução automática roda às 06h`)
+  set(6, (+I.execucoes ? `<b>${fmt(I.pct_sucesso, 1)}%</b> das execuções automáticas terminaram completas` + (+I.execucoes_parciais ? ` (${fmt(I.execucoes_parciais)} parcial${+I.execucoes_parciais > 1 ? "is" : ""})` : "") : `A primeira execução automática roda às 06h`)
         + `, e <b>${fmt(100 - I.pct_desempate_llm, 1)}%</b> dos temas saíram direto dos embeddings.`,
       `O LLM só entra nos quase empates (${fmt(I.pct_desempate_llm, 1)}% dos casos) e decide sozinho; nada fica parado esperando alguém. Os de tema crítico com menor margem ficam listados para conferência por amostragem. Testes manuais não entram na conta da saúde.`);
 }
@@ -2289,7 +2289,7 @@ const INFO = {
   i_coesao:{g:"Indicadores", t:"Coesão partidária", c:"Em cada votação nominal, vemos qual foi o voto da maioria do partido (Sim ou Não) e contamos quantos deputados votaram igual. A média é ponderada pelo número de votos. Partidos com menos de 100 votos ficam fora.", f:"dash_coesao"},
   i_escala:{g:"Indicadores", t:"Escala (estimativa)", c:"Estimativa, não medição: proposições classificadas pela IA × 6 minutos de leitura que um analista gastaria, divididos por 60. O custo de IA por proposição vem dos tokens reais.", f:"dash_indicadores.horas_poupadas"},
   i_classificacao:{g:"Indicadores", t:"Classificação da IA", c:"Percentual de proposições cujo tema saiu direto da comparação por embeddings (similaridade de cosseno entre a ementa e a descrição de cada tema). Quando os dois temas mais próximos ficam a menos de 0,03 um do outro, um LLM escolhe entre os 3 mais próximos e a classificação segue, sem depender de ninguém. Os de tema crítico com menor margem aparecem no dashboard só para conferência por amostragem.", f:"dash_indicadores.pct_desempate_llm"},
-  i_saude:{g:"Indicadores", t:"Saúde da automação", c:"Percentual das execuções automáticas do período (n8n às 6h e cron de segurança do GitHub Actions) que terminaram com sucesso. Testes manuais não entram na conta.", f:"dash_indicadores.pct_sucesso"},
+  i_saude:{g:"Indicadores", t:"Saúde da automação", c:"Percentual das execuções automáticas do período (n8n às 6h e cron de segurança do GitHub Actions) que terminaram completas: sucesso sem nenhuma chamada da API com falha. Carga parcial (sucesso com falhas da API, refeita pelo cron e pela recuperação) aparece à parte e não conta como sucesso. Testes manuais não entram na conta.", f:"dash_indicadores.pct_sucesso, execucoes_parciais"},
   // KPIs do resumo executivo
   k_proposicoes:{g:"Resumo executivo", t:"Proposições normativas", c:"Proposições apresentadas no período dos 5 tipos que podem virar norma: PEC, MPV, PLP, PL e PDL.", f:"dash_resumo.proposicoes"},
   k_criticas:{g:"Resumo executivo", t:"Em temas críticos", c:"Proposições do período classificadas em Tributário, Tecnologia ou Trabalho, os temas que mais afetam os clientes.", f:"dash_resumo.criticas"},
