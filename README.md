@@ -10,6 +10,7 @@ Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenA
 Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados reais), dashboard lendo o banco (carga diária agendada para as 6h) com recorte de **30 dias e 3 meses** e indicadores que apoiam a tomada de decisão, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
 
 > **Para quem vai avaliar, os atalhos:**
+> **[como avaliar e replicar, passo a passo](docs/como-replicar.md)** ·
 > [apresentação executiva em 6 slides](https://gabrassis.github.io/bussola-publica/slides.html) ·
 > [relatório](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
 > [dashboard](https://gabrassis.github.io/bussola-publica/#dashboard) ·
@@ -65,7 +66,7 @@ flowchart LR
 
 | Etapa | O que faz | Onde |
 |---|---|---|
-| 1 · Exploração | Volumes por tipo, formato das respostas, campos usados × ignorados | [`notebooks/01_exploracao_api.ipynb`](notebooks/01_exploracao_api.ipynb) |
+| 1 · Exploração | Volumes por tipo, formato das respostas, hipóteses e o que os dados responderam, campos usados × ignorados | [`notebooks/01_exploracao_api.ipynb`](notebooks/01_exploracao_api.ipynb) |
 | 2 · Extração | `requests`, paginação seguindo `links.next` num `while`, retry com backoff, 404 tratado, JSON bruto salvo **antes** do transform | [`notebooks/02_extracao.ipynb`](notebooks/02_extracao.ipynb) |
 | 3 · Transformação e carga | `pd.json_normalize`, validações (obrigatórios, datas, valores, duplicados), upsert idempotente no Postgres | [`notebooks/03_transformacao_carga.ipynb`](notebooks/03_transformacao_carga.ipynb) |
 | 4 · IA | Tema por embeddings + similaridade de cosseno, LLM nos temas críticos e nos quase empates, score de relevância, resumo executivo, custo medido | [`notebooks/04_camada_ia.ipynb`](notebooks/04_camada_ia.ipynb) |
@@ -101,6 +102,10 @@ A identidade visual (marca própria em [`docs/img/marca/`](docs/img/marca/), cor
 ![Proposições críticas por semana](docs/img/dashboard.png)
 
 ![Modelo das tabelas no portal](docs/img/banco-modelo.png)
+
+**O banco com dados.** Consulta de 15/12/2026 com o usuário público de leitura: volume e período de cada fato e, embaixo, o tema e o resumo gravados pela IA (a imagem mostra a saída do `psql`, sem edição dos valores):
+
+![Consulta ao banco com o usuário de leitura](docs/img/banco-consulta.png)
 
 ### 🔎 Como acessar o banco (somente leitura)
 
@@ -151,7 +156,7 @@ select * from vw_partido_votacoes order by votos_registrados desc;
 select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
 ```
 
-**Fotografia do banco em 15/12/2026, às 18h06 (execução 59)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
+**Fotografia do banco em 15/12/2026, às 18h06 (execução 59)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026 (a primeira votação é de 13/10, porque a API não registra votação no Plenário entre 15/09 e 12/10), e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
 
 | Tabela | Últimos 30 dias | Banco inteiro (desde 15/09) | | Qualidade de dados | |
 |---|---:|---:|---|---|---:|
@@ -375,6 +380,8 @@ RESUMO
 
 ## 7. Como rodar
 
+> **Guia completo, com o resultado esperado em cada etapa:** [`docs/como-replicar.md`](docs/como-replicar.md). Vai de avaliar sem instalar nada até ter banco, automação e portal próprios. Abaixo, o resumo.
+
 ```bash
 git clone https://github.com/GabrAssis/bussola-publica.git && cd bussola-publica
 python -m venv .venv                                   # Python 3.12
@@ -406,7 +413,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 | `python scripts/gerar_n8n.py n8n` | Os 2 JSON de workflow do n8n, com credenciais e e-mail de exemplo |
 | `python scripts/exportar_portal.py` | Os dados do portal (`docs/data/`): cópia das views do dashboard e dicionário do banco |
 
-**Testes:** `python -m unittest discover -s tests` (sem banco, API nem chaves). Cobrem a recuperação de cargas ([`recuperacao.py`](recuperacao.py)), inclusive 300 históricos aleatórios, as regras de execução do `pipeline.py`, a paginação do notebook 02, o id das despesas, a proteção contra resposta vazia, a máscara de CPF e a escolha das votações a reconciliar, a listagem incompleta (03) e as regras de quando e como o LLM decide o tema (04). O que cada arquivo garante, as auditorias e os incidentes estão em [`docs/qa.md`](docs/qa.md). Rodam no GitHub a cada push ([`testes.yml`](.github/workflows/testes.yml)). Não cobrem o restante da transformação, a gravação no banco nem as chamadas de IA.
+**Testes:** `python -m unittest discover -s tests` (60 testes, sem API nem chaves). Um deles cria o projeto num **PostgreSQL vazio** e confere esquema, gravação, carga repetida sem duplicar e views: roda no GitHub, e na sua máquina só com um banco local de teste ([como](docs/como-replicar.md#b-rodar-os-testes)). Os outros cobrem a recuperação de cargas ([`recuperacao.py`](recuperacao.py)), inclusive 300 históricos aleatórios, as regras de execução do `pipeline.py`, a paginação do notebook 02, o id das despesas, a proteção contra resposta vazia, a máscara de CPF e a escolha das votações a reconciliar, a listagem incompleta (03) e as regras de quando e como o LLM decide o tema (04). O que cada arquivo garante, as auditorias e os incidentes estão em [`docs/qa.md`](docs/qa.md). Rodam no GitHub a cada push ([`testes.yml`](.github/workflows/testes.yml)). Não cobrem a qualidade das respostas da IA, que é medida à parte.
 
 ## 8. Limitações conhecidas
 

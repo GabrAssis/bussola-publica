@@ -4,7 +4,7 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 
 ## 1. Testes automáticos
 
-`python -m unittest discover -s tests`, sem banco, API nem chaves. Rodam no GitHub a cada push ([`testes.yml`](../.github/workflows/testes.yml)) e leem o código dos notebooks versionados, não uma cópia.
+`python -m unittest discover -s tests`: 60 testes, sem API nem chaves. Rodam no GitHub a cada push ([`testes.yml`](../.github/workflows/testes.yml)) e usam o código dos notebooks versionados, não uma cópia. Como rodar: [`como-replicar.md`](como-replicar.md#b-rodar-os-testes).
 
 | Arquivo | O que garante |
 |---|---|
@@ -12,9 +12,12 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 | [`test_pipeline.py`](../tests/test_pipeline.py) | Quando a carga roda ou não, origem de cada execução e uso do cron de segurança; tabela ocupada não prende a carga; conexão que cai tenta mais uma vez |
 | [`test_paginacao.py`](../tests/test_paginacao.py) | Todas as páginas são lidas; resposta vazia ou velha da API é conferida em outra URL |
 | [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, votação e autoria incompletas contam como falha, regras do tema por LLM, do grupo de matérias iguais e da linha Status dos resumos |
+| [`test_banco.py`](../tests/test_banco.py) | Num **PostgreSQL vazio**: o esquema nasce (e pode ser reaplicado), o notebook 03 grava, repetir a carga não duplica, correção na origem chega ao banco, resposta vazia não apaga nada, e todas as views respondem. Sobe no GitHub a cada push; na máquina, só com um banco local de teste |
 | [`test_n8n.py`](../tests/test_n8n.py) | Ligações dos fluxos, novas tentativas, aviso de erro, semana do radar e nenhum segredo nos JSON |
 
-**Não cobrem:** a gravação no banco, o restante da transformação e a qualidade das respostas da IA, que é medida à parte (item 3).
+**Não cobrem:** o comportamento real da API da Câmara e a qualidade das respostas da IA, que é medida à parte (item 3). Nos testes, o dado bruto é inventado.
+
+**Ensaio de replicação (15/12/2026):** um clone limpo do repositório, ligado a um PostgreSQL vazio, rodou `python pipeline.py --dias 7 --amostra 10` com a API e a OpenAI de verdade: sucesso em 10min48, 0 falhas, 819 proposições, 28.199 despesas e US$ 0,03 de IA. A repetição sobre o mesmo bruto não duplicou nenhuma linha. O banco era local: o ensaio não incluiu criar um projeto novo no Supabase nem no n8n. Passo a passo em [`como-replicar.md`](como-replicar.md).
 
 ## 2. Qualidade dos dados
 

@@ -196,7 +196,20 @@ for d in todos["dados"]:
 pd.json_normalize(desp["dados"])[["tipoDespesa", "dataDocumento", "valorDocumento", "valorLiquido", "nomeFornecedor"]]
 '''),
 ("md", '''
-## 5. Conclusões da exploração → decisões de modelagem
+## 5. Hipóteses e o que os dados responderam
+
+A 1 e a 3 se respondem com as chamadas acima. As outras pedem a base carregada: os números são do banco em 15/12/2026, com 1.276 proposições e 586 votações desde 15/09.
+
+| Hipótese | O que os dados mostram | O que isso mudou no projeto |
+|---|---|---|
+| 1. A maior parte do volume é ruído para o cliente | **Confirmada.** Só 551 de 7.813 proposições (7%) são normas novas | Filtro de 5 tipos normativos |
+| 2. Toda votação traz o voto de cada deputado | **Derrubada.** Só 38 das 586 votações (6%) têm lista de votos; as outras são simbólicas | Lista vazia é "sem dados", não erro. A coesão partidária usa só as 38 |
+| 3. O valor da despesa vem positivo | **Derrubada.** Cerca de 98% vêm negativos | Valor normalizado na carga, com o original guardado |
+| 4. Projeto importante entra fora do horário de trabalho ("sexta à noite") | **Confirmada em parte.** 33 das 193 proposições de tema crítico (17%) entraram depois das 18h, mas só 6 numa sexta. O pico de quinta à noite é quase todo de outorga de rádio e TV | Carga e alerta todo dia, e não só no relatório semanal |
+| 5. Os temas que o cliente paga para acompanhar são minoria | **Confirmada.** 193 de 1.276 (15%) são de tema crítico | Alerta só para eles; resumo para eles e para as 20 mais relevantes da semana |
+'''),
+("md", '''
+## 6. Conclusões da exploração → decisões de modelagem
 
 | Endpoint | Uso | Campos que **uso** | Campos que **ignoro** (e por quê) |
 |---|---|---|---|

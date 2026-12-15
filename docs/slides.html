@@ -29,12 +29,12 @@ h1 b,h2 b{font-weight:700;background:linear-gradient(90deg,var(--azul),var(--ver
 .fluxo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 26px}
 .fluxo span{border:1px solid var(--linha);border-radius:999px;padding:8px 16px;font-size:15px;background:rgba(255,255,255,.05)}
 .fluxo i{color:var(--amarelo);font-style:normal}
-.prints{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.prints{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .prints figure{border:1px solid var(--linha);border-radius:18px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
 .prints button{all:unset;cursor:zoom-in;display:block}.prints button:focus-visible{outline:3px solid var(--amarelo);outline-offset:-3px}
 dialog{margin:auto;border:0;border-radius:14px;padding:0;max-width:96vw;max-height:94vh;overflow:auto;background:#fff}dialog::backdrop{background:rgba(4,10,22,.82)}dialog img{display:block;max-width:none;width:min(94vw,1500px)}
 .prints img{width:100%;height:min(38vh,340px);object-fit:contain;object-position:center;display:block}
-.prints figure:nth-child(2) img{background:#1c1c1c}.prints figure:nth-child(3) img{object-fit:cover;object-position:top}
+.prints figure:nth-child(1) img{object-fit:cover;object-position:left 62%;background:#0b1424}.prints figure:nth-child(3) img{background:#1c1c1c}.prints figure:nth-child(4) img{object-fit:cover;object-position:top}
 .prints figcaption{background:var(--noite-2);color:var(--texto-2);font-size:13px;padding:9px 12px}
 ul.passos{list-style:none;display:grid;gap:14px;max-width:900px}
 ul.passos li{border-left:3px solid var(--amarelo);padding:4px 0 4px 16px;color:var(--texto-2)}
@@ -88,11 +88,12 @@ a{color:var(--azul)}
     <div class="rot">04 / 06 · Demonstração</div>
     <h2>Funcionando, <b>com dado real.</b></h2>
     <div class="prints">
+      <figure><button type="button" aria-label="Ampliar: Consulta ao banco"><img src="img/banco-consulta.png" alt="Consulta ao banco com o usuário de leitura: volume das tabelas, tema e resumo gravados pela IA"></button><figcaption>Banco: tema e resumo da IA</figcaption></figure>
       <figure><button type="button" aria-label="Ampliar: Dashboard lendo o banco"><img src="img/dashboard.png" alt="Dashboard lendo o banco"></button><figcaption>Dashboard: críticas por semana</figcaption></figure>
       <figure><button type="button" aria-label="Ampliar: Workflow do n8n executado"><img src="img/n8n-workflow-slide.png" alt="Workflow do n8n executado, em dois trechos"></button><figcaption>n8n: pipeline diário executado</figcaption></figure>
       <figure><button type="button" aria-label="Ampliar: E-mail do radar semanal"><img src="img/email-radar.png" alt="E-mail do radar semanal"></button><figcaption>Modelo do e-mail do radar semanal</figcaption></figure>
     </div>
-    <p class="lead">Clique numa imagem para ampliar. Ao vivo: <a href="index.html#dashboard">dashboard</a> · <a href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">repositório</a> · banco com acesso de leitura no README.</p>
+    <p class="lead">Clique numa imagem para ampliar. Ao vivo: <a href="index.html#dashboard">dashboard</a> · <a href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">repositório</a> · <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/como-replicar.md" target="_blank" rel="noopener">como avaliar e replicar</a>, com o acesso de leitura ao banco.</p>
   </section>
 
   <section class="slide" aria-label="Slide 5 de 6: resultados">

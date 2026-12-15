@@ -1517,6 +1517,7 @@ Palavras-chave da Câmara: {keywords}</pre>
 
       <section id="d-rodar">
         <h2>Como rodar</h2>
+        <p><b>Guia completo, com o resultado esperado em cada etapa:</b> <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/como-replicar.md" target="_blank" rel="noopener">como avaliar e replicar o projeto</a>. Vai de avaliar sem instalar nada até ter banco, automação e portal próprios. Abaixo, o resumo.</p>
 <pre>git clone https://github.com/GabrAssis/bussola-publica.git && cd bussola-publica
 python -m venv .venv && .venv\Scripts\activate          # Linux/Mac: source .venv/bin/activate
 pip install -r requirements.txt -c requirements.lock
@@ -1559,15 +1560,16 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
         <h2>Qualidade e auditorias (QA)</h2>
         <p>Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa disso. A versão completa está em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/qa.md" target="_blank" rel="noopener">docs/qa.md</a>.</p>
         <h3>Testes automáticos</h3>
-        <p>Rodam no GitHub a cada push, sem banco nem chaves, e leem o código dos notebooks versionados, não uma cópia.</p>
+        <p>São 60 testes. Rodam no GitHub a cada push, sem API nem chaves, e usam o código dos notebooks versionados, não uma cópia.</p>
         <table><tr><th>O que é testado</th><th>O que garante</th></tr>
           <tr><td>Recuperação de cargas</td><td>Nenhum dia fica para trás depois de parada, falha ou carga parcial, inclusive em 300 históricos aleatórios.</td></tr>
           <tr><td>Execução do pipeline</td><td>Teste manual nunca conta como carga automática, e a carga de reserva só roda se precisar.</td></tr>
           <tr><td>Paginação da API</td><td>Todas as páginas são lidas; resposta vazia ou velha é conferida em outra URL.</td></tr>
           <tr><td>Transformação e IA</td><td>Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, votação e autoria incompletas contam como falha, e regras de quando o LLM decide o tema.</td></tr>
+          <tr><td>Gravação no banco</td><td>Num PostgreSQL vazio, o projeto cria as tabelas e grava; repetir a carga não duplica, e resposta vazia não apaga nada.</td></tr>
           <tr><td>Fluxos do n8n</td><td>Ligações válidas, novas tentativas, aviso de erro e nenhum segredo nos arquivos.</td></tr>
         </table>
-        <p>Não cobrem a gravação no banco nem a qualidade das respostas da IA, que é medida à parte em <a href="#d-ia">Camada de IA</a>.</p>
+        <p>Não cobrem o comportamento real da API da Câmara nem a qualidade das respostas da IA, que é medida à parte em <a href="#d-ia">Camada de IA</a>.</p>
         <h3>Auditorias</h3>
         <p>O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, automação, comunicação e segurança, só com leitura. <b>Foram feitas por agentes de IA (Codex e Claude) e validadas pelo autor do projeto, que acompanhou as rodadas e aprovou as correções.</b> O que acharam de mais importante:</p>
         <table><tr><th>Achado</th><th>Correção</th></tr>
