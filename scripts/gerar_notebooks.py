@@ -268,9 +268,24 @@ def get_json(url, params=None, ausente_ok=False):
 ## 2. Paginação: `get_paginado`
 A API devolve no máximo 100 itens por página. O `while` segue o link `rel="next"` até ele não existir mais.
 O link `next` já traz todos os parâmetros, por isso zeramos `params` depois da primeira página.
+
+**Lista vazia só vale depois de confirmada.** Em 15/12/2026, às 6h, a API respondeu 200 com lista vazia para 20 deputados que tinham despesas.
+A resposta errada fica presa ao **endereço exato** da consulta: repetir a mesma URL devolvia vazio de novo, e pedir `itens=99` trazia os dados.
+Por isso uma lista vazia é conferida com outros dois tamanhos de página (outra URL, mesmos dados) antes de ser aceita.
 '''),
 ("code", '''
 def get_paginado(path, params=None, itens=100):
+    """Lista completa, com a resposta vazia confirmada por outras duas URLs (itens=99 e itens=98)."""
+    for tamanho in (itens, itens - 1, itens - 2):
+        registros = listar_paginas(path, params, tamanho)
+        if registros:
+            if tamanho != itens:
+                log.warning(f"{path} {params or ''}: veio vazio com itens={itens} e com {len(registros)} registros com itens={tamanho}")
+            return registros
+    return []
+
+
+def listar_paginas(path, params, itens):
     url = f"{API_BASE}{path}"
     params = {**(params or {}), "itens": itens}
     registros, vistas = [], set()

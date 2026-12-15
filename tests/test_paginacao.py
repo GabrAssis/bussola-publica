@@ -1,18 +1,20 @@
 """Paginação do notebook 02: testa o código que está no notebook versionado, com uma API falsa."""
 import ast
 import json
+import logging
 import unittest
 from pathlib import Path
 
 NOTEBOOK = Path(__file__).resolve().parent.parent / "notebooks" / "02_extracao.ipynb"
 
 
-def carregar(paginas):
-    """Extrai get_paginado e get_todas_paginas do notebook; get_json passa a ler de `paginas`."""
+def carregar(paginas=None, get_json=None):
+    """Extrai get_paginado e get_todas_paginas do notebook; get_json passa a ler de `paginas` (ou é o informado)."""
     celulas = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
     codigo = next("".join(c["source"]) for c in celulas if c["cell_type"] == "code" and "def get_paginado" in "".join(c["source"]))
-    funcoes = [n for n in ast.parse(codigo).body if isinstance(n, ast.FunctionDef) and n.name in ("get_paginado", "get_todas_paginas")]
-    ns = {"API_BASE": "", "get_json": lambda url, params=None, ausente_ok=False: paginas[url]}
+    funcoes = [n for n in ast.parse(codigo).body if isinstance(n, ast.FunctionDef) and n.name in ("get_paginado", "listar_paginas", "get_todas_paginas")]
+    ns = {"API_BASE": "", "log": logging.getLogger("teste"),
+          "get_json": get_json or (lambda url, params=None, ausente_ok=False: paginas[url])}
     exec(compile(ast.Module(funcoes, []), str(NOTEBOOK), "exec"), ns)
     return ns["get_paginado"], ns["get_todas_paginas"]
 
@@ -30,6 +32,27 @@ class Paginacao(unittest.TestCase):
         for buscar in carregar({"/a": pagina([1], "/b"), "/b": pagina([2], "/b")}):
             with self.assertRaisesRegex(RuntimeError, "ciclo"):
                 buscar("/a")
+
+    def test_vazio_preso_na_url_e_recuperado(self):                     # carga das 6h de 15/12/2026
+        pedidos = []
+
+        def api(url, params=None, ausente_ok=False):
+            pedidos.append(params["itens"])
+            return pagina([] if params["itens"] == 100 else [1, 2])
+        buscar, _ = carregar(get_json=api)
+        with self.assertLogs("teste", "WARNING"):
+            self.assertEqual(buscar("/a", {"mes": 11}), [1, 2])
+        self.assertEqual(pedidos, [100, 99])
+
+    def test_vazio_de_verdade_e_confirmado_tres_vezes(self):
+        pedidos = []
+
+        def api(url, params=None, ausente_ok=False):
+            pedidos.append(params["itens"])
+            return pagina([])
+        buscar, _ = carregar(get_json=api)
+        self.assertEqual(buscar("/a"), [])
+        self.assertEqual(pedidos, [100, 99, 98])
 
 
 if __name__ == "__main__":
