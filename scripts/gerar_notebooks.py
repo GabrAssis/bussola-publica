@@ -1049,6 +1049,7 @@ if suspeitas:
     log.warning(f"despesas: {len(suspeitas)} deputado×mês vieram vazios ou muito menores que o banco; nada foi apagado neles")
 if len(suspeitas) > 5:                  # caso isolado pode ser remoção real; vários juntos são falha da API: a carga fica parcial
     CARGA["falhas_api"] += len(suspeitas)
+    integras = []                       # API instável: nem as respostas "quase iguais" são confiáveis, então hoje nada é apagado
     REJEICOES.append({"tabela": "extracao", "regra": "API devolveu despesas vazias ou muito menores que o banco (mantido o que havia)",
                       "qtd": len(suspeitas), "exemplos": ", ".join(f"{d}:{a}-{m:02d}" for d, a, m in suspeitas[:20])})
 with eng.begin() as con:
