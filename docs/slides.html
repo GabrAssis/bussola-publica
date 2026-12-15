@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bússola Pública · apresentação executiva (6 slides)</title>
+<link rel="icon" href="img/marca/simbolo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--noite:#0a1830;--noite-2:#0f2244;--linha:rgba(255,255,255,.14);--texto:#e8eef8;--texto-2:#9fb2cf;--azul:#6fa6ff;--verde:#2fd06a;--amarelo:#ffd200}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--noite);color:var(--texto);font:400 18px/1.55 Inter,system-ui,sans-serif;overflow:hidden}
+.deck{height:100%;position:relative}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:7vh 8vw 11vh;opacity:0;visibility:hidden;transform:translateX(24px);transition:opacity .45s,transform .45s,visibility .45s}
+.slide.on{opacity:1;visibility:visible;transform:none}
+.rot{font:500 12px "JetBrains Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--texto-2);margin-bottom:22px}
+h1,h2{font-family:Manrope,sans-serif;font-weight:300;letter-spacing:-.035em;line-height:1.08}
+h1{font-size:clamp(40px,6vw,84px)}h2{font-size:clamp(32px,4.2vw,58px);margin-bottom:26px}
+h1 b,h2 b{font-weight:700;background:linear-gradient(90deg,var(--azul),var(--verde));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{max-width:780px;color:var(--texto-2);font-size:clamp(17px,1.6vw,21px);margin-top:20px}
+.lead b{color:var(--texto)}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:10px}
+.card{border:1px solid var(--linha);border-radius:22px;padding:22px 24px;background:rgba(255,255,255,.04);backdrop-filter:blur(8px)}
+.card .n{font:300 clamp(36px,4vw,54px)/1 Manrope,sans-serif;letter-spacing:-.04em}
+.card .t{color:var(--texto-2);font-size:15px;margin-top:8px}
+.card h3{font:600 18px Manrope,sans-serif;margin-bottom:6px}.card p{color:var(--texto-2);font-size:15px}
+.fluxo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 26px}
+.fluxo span{border:1px solid var(--linha);border-radius:999px;padding:8px 16px;font-size:15px;background:rgba(255,255,255,.05)}
+.fluxo i{color:var(--amarelo);font-style:normal}
+.prints{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.prints figure{border:1px solid var(--linha);border-radius:18px;overflow:hidden;background:#fff}
+.prints img{width:100%;height:min(34vh,300px);object-fit:cover;object-position:top;display:block}
+.prints figcaption{background:var(--noite-2);color:var(--texto-2);font-size:13px;padding:9px 12px}
+ul.passos{list-style:none;display:grid;gap:14px;max-width:900px}
+ul.passos li{border-left:3px solid var(--amarelo);padding:4px 0 4px 16px;color:var(--texto-2)}
+ul.passos li b{color:var(--texto)}
+.rodape{position:fixed;left:8vw;right:8vw;bottom:4vh;display:flex;align-items:center;justify-content:space-between;gap:16px;font:500 12px "JetBrains Mono",monospace;color:var(--texto-2);letter-spacing:.12em}
+.barra{flex:1;height:2px;background:var(--linha);border-radius:2px;overflow:hidden}.barra i{display:block;height:100%;background:var(--amarelo);transition:width .45s}
+.nav button{background:none;border:1px solid var(--linha);color:var(--texto);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:16px}
+.nav button:hover{background:rgba(255,255,255,.1)}
+a{color:var(--azul)}
+@media (max-width:820px){.grade,.prints{grid-template-columns:1fr}.prints img{height:22vh}.slide{overflow:auto;justify-content:flex-start;padding-top:6vh}html,body{overflow:auto}}
+@media print{html,body{overflow:visible;height:auto}.slide{position:relative;opacity:1;visibility:visible;transform:none;min-height:100vh;page-break-after:always}.rodape{display:none}}
+</style>
+</head>
+<body>
+<main class="deck" id="deck">
+
+  <section class="slide on" aria-label="Slide 1 de 6: o problema">
+    <div class="rot">01 / 06 · O problema</div>
+    <h1>513 deputados decidem.<br><b>Quem está lendo?</b></h1>
+    <p class="lead">A Bússola Pública vende inteligência legislativa por <b>R$ 15 mil por mês, por cliente</b>. Hoje são <b>dois analistas</b> lendo o site da Câmara e montando planilhas. O projeto da sexta à noite chega ao cliente pelo jornal de segunda.</p>
+    <div class="grade" style="margin-top:34px">
+      <div class="card"><div class="n">7.561</div><div class="t">proposições apresentadas em 30 dias (todos os tipos)</div></div>
+      <div class="card"><div class="n">513</div><div class="t">deputados votando pautas que afetam empresas</div></div>
+      <div class="card"><div class="n">2</div><div class="t">analistas e planilhas pessoais. Não escala.</div></div>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="Slide 2 de 6: a solução">
+    <div class="rot">02 / 06 · A solução</div>
+    <h2>Um pipeline que lê a Câmara <b>todo dia às 6h.</b></h2>
+    <div class="fluxo"><span>API de Dados Abertos</span><i>→</i><span>Extração em Python</span><i>→</i><span>JSON bruto</span><i>→</i><span>Pandas + validações</span><i>→</i><span>Postgres (Supabase)</span><i>→</i><span>IA</span><i>→</i><span>n8n: alerta e radar</span></div>
+    <div class="grade">
+      <div class="card"><h3>Dado confiável</h3><p>Paginação até o fim, novas tentativas, limite de 5% de falhas e cada rejeição contada em <code>dq_rejeicoes</code>.</p></div>
+      <div class="card"><h3>Modelo de verdade</h3><p>Fatos de proposições, votações, votos e despesas; dimensões de deputados, partidos e temas; carga idempotente.</p></div>
+      <div class="card"><h3>Automação</h3><p>O n8n dispara o GitHub Actions às 6h, acompanha aquela execução e envia o alerta. Cron de segurança às 6h30.</p></div>
+    </div>
+  </section>
+
+  <section class="slide" aria-label="Slide 3 de 6: IA onde muda a decisão">
+    <div class="rot">03 / 06 · IA onde muda a decisão</div>
+    <h2>Tema, resumo e custo <b>em cada proposição.</b></h2>
+    <div class="grade">
+      <div class="card"><div class="n">68%</div><div class="t">dos temas saem direto dos embeddings (similaridade de cosseno com 15 temas oficiais)</div></div>
+      <div class="card"><div class="n">3 linhas</div><div class="t">de resumo executivo por LLM: o que muda, quem é afetado e o status</div></div>
+      <div class="card"><div class="n">US$ 0,04</div><div class="t">de IA em todas as cargas, medido pelos tokens reais em <code>ia_custos</code></div></div>
+    </div>
+    <p class="lead">Nos quase empates entre dois temas, um LLM escolhe entre os 3 mais próximos, sem poder inventar tema. Testei com 10 proposições antes de liberar para todas.</p>
+  </section>
+
+  <section class="slide" aria-label="Slide 4 de 6: demonstração">
+    <div class="rot">04 / 06 · Demonstração</div>
+    <h2>Funcionando, <b>com dado real.</b></h2>
+    <div class="prints">
+      <figure><img src="img/dashboard.png" alt="Dashboard lendo o banco"><figcaption>Dashboard lendo o banco</figcaption></figure>
+      <figure><img src="img/n8n-workflow.png" alt="Workflow do n8n executado"><figcaption>n8n: pipeline diário executado</figcaption></figure>
+      <figure><img src="img/email-radar.png" alt="E-mail do radar semanal"><figcaption>E-mail do radar semanal recebido</figcaption></figure>
+    </div>
+    <p class="lead">Ao vivo: <a href="index.html#dashboard">dashboard</a> · <a href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">repositório</a> · banco com acesso de leitura no README.</p>
+  </section>
+
+  <section class="slide" aria-label="Slide 5 de 6: resultados">
+    <div class="rot">05 / 06 · Resultados</div>
+    <h2>O que a consultoria <b>passa a saber.</b></h2>
+    <div class="grade">
+      <div class="card"><div class="n">550</div><div class="t">proposições normativas em 30 dias, já classificadas por tema</div></div>
+      <div class="card"><div class="n">69</div><div class="t">em temas críticos (Tributário, Tecnologia e Trabalho), com resumo</div></div>
+      <div class="card"><div class="n">90 dias</div><div class="t">de histórico no Postgres: votações, 15,8 mil votos e a cota parlamentar</div></div>
+    </div>
+    <p class="lead">Indicadores que apoiam a decisão: o que entrou, o que exige ação, com quem conversar, como o Plenário vota e se a automação é confiável. Cada número tem a explicação do cálculo no portal.</p>
+  </section>
+
+  <section class="slide" aria-label="Slide 6 de 6: próximos passos">
+    <div class="rot">06 / 06 · Próximos passos</div>
+    <h2>Mesma arquitetura, <b>novas fontes.</b></h2>
+    <ul class="passos">
+      <li><b>Senado e Diário Oficial:</b> acompanhar a norma até virar lei.</li>
+      <li><b>Perfil por cliente:</b> cada cliente escolhe seus temas críticos e recebe alerta personalizado.</li>
+      <li><b>Busca semântica:</b> "proposições parecidas com esta", com os vetores já guardados no pgvector.</li>
+      <li><b>Dado privado:</b> contratos, PDFs e e-mails internos. Muda a fonte; o ETL com classificação semântica continua igual.</li>
+    </ul>
+  </section>
+
+</main>
+<div class="rodape"><span id="pos">01 / 06</span><div class="barra"><i id="prog" style="width:16.6%"></i></div>
+  <div class="nav"><button id="ant" aria-label="Slide anterior">←</button> <button id="prox" aria-label="Próximo slide">→</button></div></div>
+<script>
+const slides = [...document.querySelectorAll(".slide")];
+let atual = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+function ir(i){
+  atual = Math.max(0, Math.min(slides.length - 1, i));
+  slides.forEach((s, k) => s.classList.toggle("on", k === atual));
+  document.getElementById("pos").textContent = String(atual + 1).padStart(2, "0") + " / " + String(slides.length).padStart(2, "0");
+  document.getElementById("prog").style.width = (100 * (atual + 1) / slides.length) + "%";
+  history.replaceState(null, "", "#" + (atual + 1));
+}
+document.getElementById("ant").onclick = () => ir(atual - 1);
+document.getElementById("prox").onclick = () => ir(atual + 1);
+addEventListener("keydown", e => {
+  if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); ir(atual + 1); }
+  if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); ir(atual - 1); }
+  if (e.key === "Home") ir(0); if (e.key === "End") ir(slides.length - 1);
+});
+ir(atual);
+</script>
+</body>
+</html>

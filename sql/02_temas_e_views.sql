@@ -20,6 +20,11 @@ on conflict (nome) do update set descricao = excluded.descricao, critico = exclu
     -- descrição mudou → o embedding antigo do tema não vale mais: zera, e o notebook 04 gera de novo e reclassifica tudo
     embedding = case when temas.descricao is distinct from excluded.descricao then null else temas.embedding end;
 
+-- Proposições classificadas antes de existir a coluna tema_taxonomia: a última reclassificação completa foi feita
+-- com a taxonomia atual, então recebem a versão atual (só linhas legadas, com a coluna vazia).
+update proposicoes set tema_taxonomia = (select md5(string_agg(nome || ':' || descricao || ':' || critico::text, '|' order by id_tema)) from temas)
+where id_tema is not null and tema_taxonomia is null;
+
 -- ───────────── Views de negócio (o "relatório de R$ 15 mil", agora uma query) ─────────────
 
 -- Proposições da semana, já com tema e resumo da IA, ordenadas por relevância
@@ -32,7 +37,7 @@ select p.identificacao, p.data_apresentacao::date as data, t.nome as tema, t.cri
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from proposicoes p
 left join temas t on t.id_tema = p.id_tema
-where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7   -- 7 datas civis completas + hoje, no horário de Brasília (coluna sem fuso)
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6   -- 7 datas civis: hoje e os 6 dias anteriores, no horário de Brasília (coluna sem fuso)
 order by p.relevancia desc nulls last;
 
 -- Indicador: quantas proposições por tema entram por semana

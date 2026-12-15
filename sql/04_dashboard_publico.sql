@@ -36,7 +36,7 @@ from dash_janelas j;
 
 create view dash_temas as
 select j.periodo, t.nome as tema, t.critico, count(*) as qtd,
-       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7)::int) as qtd_7d,
+       sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6)::int) as qtd_7d,
        round(avg(p.tema_similaridade), 3) as similaridade_media,
        sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
 from dash_janelas j

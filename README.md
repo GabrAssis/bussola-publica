@@ -1,6 +1,6 @@
 # 🧭 Bússola Pública: inteligência legislativa automatizada
 
-> Um pipeline que lê a Câmara dos Deputados todo dia às 6h, classifica cada proposição por tema com IA,
+> Um pipeline agendado para ler a Câmara dos Deputados todo dia às 6h, classifica cada proposição por tema com IA,
 > resume o que importa em linguagem de executivo e manda para o cliente. Hoje esse trabalho é feito por dois analistas lendo o site.
 
 **Projeto Integrador · Fase 1 · Pós em Engenharia de Dados e IA (Xperiun)**
@@ -10,7 +10,8 @@ Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenA
 Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados reais), dashboard lendo o banco (carga diária às 6h) com recorte de **30 dias e 3 meses** e indicadores que apoiam a tomada de decisão, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
 
 > **Para quem vai avaliar, os atalhos:**
-> [apresentação executiva](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
+> [apresentação executiva em 6 slides](https://gabrassis.github.io/bussola-publica/slides.html) ·
+> [relatório](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
 > [dashboard](https://gabrassis.github.io/bussola-publica/#dashboard) ·
 > [como acessar o banco (somente leitura)](#-como-acessar-o-banco-somente-leitura) ·
 > [workflows do n8n](n8n/) e [prints da execução](#automação-rodando-n8n-14122026) ·
@@ -250,7 +251,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Desempate híbrido por LLM** | O teste com 10 proposições mostrou acordos internacionais caindo em "Trabalho" com margem de 0,003. Quando a margem fica abaixo de 0,03, o LLM escolhe entre os **3 temas mais próximos**, sem poder inventar tema |
 | **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. O ranking do top 20 é calculado **só dentro dos últimos 7 dias**. Resumir homenagem a município seria "teatro de IA" |
 | **Taxonomia versionada e reclassificação** | Mudou a descrição de um tema em `sql/02`? O embedding daquele tema é zerado, gerado de novo e **todas** as proposições são reclassificadas, reaproveitando os vetores do pgvector (sem novo custo de embedding). Também dá para forçar com `pipeline.py --reclassificar` |
-| **Alerta uma vez só, sem perder nenhum** (achado da auditoria externa) | A 1ª versão filtrava "entrou nas últimas 20 h" com limite de 15, o que podia perder ou repetir alerta. Agora o pipeline põe cada proposição crítica na fila **`alertas`**, cuja chave é a proposição (entra em **um** lote só, ligado à execução). O n8n envia, sem limite, tudo o que tem `enviado_em` nulo e, depois do e-mail, marca `enviado_em` só nas proposições que foram nele. O estado da entrega fica **no banco** (não no n8n): reimportar o workflow ou perder o estado não perde nem repete alerta, e um dia com e-mail falho é recuperado no seguinte. Para isso o fluxo diário usa o usuário `n8n_bussola`, que lê o necessário e só pode escrever a coluna `alertas.enviado_em` |
+| **Alerta sem perder nenhum (entrega pelo menos uma vez)** (achado da auditoria externa) | A 1ª versão filtrava "entrou nas últimas 20 h" com limite de 15, o que podia perder ou repetir alerta. Agora o pipeline põe cada proposição crítica na fila **`alertas`**, cuja chave é a proposição (entra em **um** lote só, ligado à execução). O n8n envia, sem limite, tudo o que tem `enviado_em` nulo e, depois do e-mail, marca `enviado_em` só nas proposições que foram nele. O estado da entrega fica **no banco** (não no n8n): reimportar o workflow ou perder o estado não perde nem repete alerta, e um dia com e-mail falho é recuperado no seguinte. Para isso o fluxo diário usa o usuário `n8n_bussola`, que lê o necessário e só pode escrever a coluna `alertas.enviado_em`. A garantia é **pelo menos uma vez**: se o Gmail aceitar o e-mail e a marcação falhar logo depois, os mesmos itens saem de novo no dia seguinte (repetir é preferível a perder). O workflow roda uma vez por dia, sem execuções concorrentes |
 | **O n8n acompanha a execução que ele disparou** (achado da auditoria externa) | O n8n gera um id por disparo e manda no `workflow_dispatch`; o pipeline grava esse id em `pipeline_execucoes.disparo`. O n8n consulta o status **daquela** execução a cada 3 minutos, por até 45 minutos (o limite do job). Disparo recusado pelo GitHub, erro ou falta de resposta caem no e-mail de aviso |
 | **Falha da API não some** | Chamadas que falham mesmo após novas tentativas vão para `dq_rejeicoes`. Acima de 5% em qualquer etapa, a execução para com status `erro` e o n8n manda o e-mail de falha |
 | **Relevância por regra transparente** | Tipo (PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10) + urgência (+20) + tema crítico (+25) + similaridade com o tema × 15 (na prática, 5 a 10 pontos). O cliente entende por que algo está no topo |
@@ -329,6 +330,8 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **Custo da IA:** cada chamada paga vai primeiro para `execucoes/<id>/ia_chamadas.jsonl` (artefato do Actions) e depois para `ia_custos`. Se o banco falhar depois da chamada, o gasto continua no arquivo e pode ser conferido no painel da OpenAI.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução completa fica como artefato do Actions por 14 dias.
 - **Indicador de velocidade:** mede só proposições que entraram por cargas no formato diário (janela de 3 dias); a amostra ainda é pequena e cresce com a operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
+- **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions (6h30) garante a **carga**; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
+- **Status da operação:** o agendamento das 6h está configurado no n8n e no Actions; as execuções registradas até 14/12/2026 são testes (manuais e disparos pelo caminho do Actions). A tabela `pipeline_execucoes` mostra a origem de cada uma.
 - **Dependências:** as diretas estão fixadas em `requirements.txt` e todas as transitivas em `requirements.lock` (usado como *constraints* no Actions: `pip install -r requirements.txt -c requirements.lock`).
 - O histórico do Git tem commits próximos no tempo: o projeto foi construído em sessões concentradas. Os commits não foram reescritos depois.
 - O diagrama da arquitetura está em **Excalidraw** ([`docs/arquitetura.excalidraw`](docs/arquitetura.excalidraw): abra em excalidraw.com, menu *Abrir*) e também em **Mermaid**, que renderiza no próprio GitHub.

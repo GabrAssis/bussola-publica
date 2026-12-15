@@ -227,5 +227,10 @@ create index if not exists ix_alertas_exec on alertas (id_execucao);
 -- Entrega registrada NO BANCO (não no n8n): o n8n marca enviado_em só nas proposições que foram no e-mail.
 -- Assim, nada se perde se o n8n for reimportado ou perder o estado, e o que já foi enviado não se repete.
 alter table alertas add column if not exists enviado_em timestamptz;
+
+-- Versão da taxonomia que classificou cada proposição (md5 de nome, descrição e criticidade de todos os temas).
+-- Se a taxonomia muda, a diferença fica no banco até TODAS serem reclassificadas: uma execução que cai no meio
+-- da reclassificação não a perde (antes ela era só uma variável em memória).
+alter table proposicoes add column if not exists tema_taxonomia text;
 create index if not exists ix_alertas_pendentes on alertas (id_execucao) where enviado_em is null;
 alter table alertas enable row level security;

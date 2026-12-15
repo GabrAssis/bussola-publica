@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "cab273d1-36de-4b6c-804b-5b92de3402e3",
+      "id": "31a5e537-59d0-444f-b454-3db8e2bdf0c4",
       "name": "Segunda 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -30,7 +30,7 @@
         "query": "select identificacao, tema, critico, round(relevancia) as relevancia,\n       coalesce(resumo_executivo, ementa) as texto, situacao, link\nfrom vw_top5_email;",
         "options": {}
       },
-      "id": "d6d5a39e-b086-4a73-9ef8-ab5a7c80b4a8",
+      "id": "3e06bd63-ff8f-48ab-9df2-d44526f5b12c",
       "name": "Top 5 da semana",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -48,10 +48,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select t.nome as tema, count(*) as qtd\nfrom proposicoes p join temas t using (id_tema)\nwhere p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7   -- 7 datas civis completas + hoje\ngroup by 1 order by 2 desc;",
+        "query": "select t.nome as tema, count(*) as qtd\nfrom proposicoes p join temas t using (id_tema)\nwhere p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6   -- 7 datas civis: hoje e os 6 dias anteriores\ngroup by 1 order by 2 desc;",
         "options": {}
       },
-      "id": "38c03450-9abd-4d78-84d9-9afaaefc0f29",
+      "id": "89ebf070-482e-4192-8265-4ce126a7b71c",
       "name": "Volume por tema",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -71,7 +71,7 @@
       "parameters": {
         "jsCode": "// Junta o top 5 com o volume por tema da semana num e-mail executivo\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\nconst top = $('Top 5 da semana').all().map(i => i.json);\nconst kpi = $('Volume por tema').all().map(i => i.json);\nconst total = kpi.reduce((s, r) => s + Number(r.qtd), 0);\nconst cards = top.map((r, i) => `\n  <tr><td style=\"padding:14px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold\">#${i + 1} · ${esc(r.tema.toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n  </td></tr>`).join('');\nconst barras = kpi.map(r => `<tr><td style=\"font-size:13px;padding:2px 8px 2px 0\">${esc(r.tema)}</td>\n  <td><div style=\"background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / kpi[0].qtd)}px\"></div></td>\n  <td style=\"font-size:13px;padding-left:6px\">${r.qtd}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Radar semanal</h2>\n  <p style=\"color:#718096;margin-top:4px\">${total} proposições normativas entraram na Câmara nos últimos 7 dias. Estas são as 5 mais relevantes.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${cards}</table>\n  <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];"
       },
-      "id": "f4ee6303-98a7-44f5-ba3a-e33e07b74363",
+      "id": "07edde23-7741-4e92-b783-f2db136975b6",
       "name": "Monta e-mail semanal",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -90,7 +90,7 @@
           "appendAttribution": false
         }
       },
-      "id": "daee80c5-84c4-4b8b-a7d9-c149d775a8be",
+      "id": "926a8705-d0f0-4c3a-8852-c9b1d076674d",
       "name": "Envia radar semanal",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

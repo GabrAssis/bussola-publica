@@ -169,7 +169,7 @@ SQL_TOP5 = """select identificacao, tema, critico, round(relevancia) as relevanc
 from vw_top5_email;"""
 SQL_KPI = """select t.nome as tema, count(*) as qtd
 from proposicoes p join temas t using (id_tema)
-where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7   -- 7 datas civis completas + hoje
+where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6   -- 7 datas civis: hoje e os 6 dias anteriores
 group by 1 order by 2 desc;"""
 JS_SEMANAL = r"""// Junta o top 5 com o volume por tema da semana num e-mail executivo
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML

@@ -451,7 +451,7 @@ etapa("despesas", buscar_despesas)
 ("md", '''
 ## Falhas da API: registradas e com limite
 Uma chamada que falha mesmo depois das novas tentativas **não pode sumir em silêncio**: o resultado ficaria incompleto
-e a execução apareceria como "sucesso". Por isso as falhas vão para `_falhas.json` (o notebook 03 as grava em `dq_rejeicoes`)
+e a execução apareceria como "sucesso". Por isso as falhas vão para `_falhas.json` e para `dq_rejeicoes` (pelo notebook 03 ou, se a extração for interrompida, aqui mesmo)
 e, se passarem de **5% das chamadas de qualquer etapa**, a extração para com erro e a execução fica registrada como `erro`.
 '''),
 ("code", '''
@@ -459,6 +459,13 @@ salvar("_falhas", FALHAS)
 LIMITE_FALHAS = 0.05
 graves = {etapa: f for etapa, f in FALHAS.items() if f["total"] and f["falhas"] / f["total"] > LIMITE_FALHAS}
 if graves:
+    # o notebook 03 não vai rodar: as falhas vão para dq_rejeicoes AQUI, antes de interromper
+    if ENG is not None:
+        with ENG.begin() as con:
+            for nome_etapa, f in FALHAS.items():
+                if f["falhas"]:
+                    con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, 'extracao', :r, :q)"),
+                                {"e": EXEC_ID, "r": f"falha na API: {nome_etapa} (extração interrompida)", "q": f["falhas"]})
     raise RuntimeError(f"Extração incompleta: mais de 5% de falhas em {list(graves)}. A carga foi interrompida.")
 print("Falhas por etapa:", {etapa: f["falhas"] for etapa, f in FALHAS.items()})
 '''),
@@ -695,7 +702,8 @@ Na carga de 90 dias apareceu o outro lado: **passagens canceladas** voltam como 
 '''),
 ("code", '''
 despesas = normalizar(ler("despesas"), ["idDeputado", "tipoDespesa", "dataDocumento", "valorDocumento", "valorLiquido",
-    "valorGlosa", "nomeFornecedor", "cnpjCpfFornecedor", "urlDocumento", "codDocumento", "numDocumento", "parcela", "ano", "mes"]).rename(columns={
+    "valorGlosa", "nomeFornecedor", "cnpjCpfFornecedor", "urlDocumento", "codDocumento", "numDocumento", "parcela", "ano", "mes",
+    "codLote", "numRessarcimento"]).rename(columns={
     "idDeputado": "id_deputado", "tipoDespesa": "tipo_despesa", "dataDocumento": "data_documento",
     "valorDocumento": "valor_documento", "valorLiquido": "valor_liquido", "valorGlosa": "valor_glosa",
     "nomeFornecedor": "nome_fornecedor", "cnpjCpfFornecedor": "cnpj_cpf_fornecedor", "urlDocumento": "url_documento"})
@@ -729,8 +737,15 @@ chave = (como_inteiro(despesas["id_deputado"]) + "|" + documento + "|" + como_in
          + np.where(despesas["tipo_lancamento"] == "estorno", "|estorno", ""))
 # lançamentos legítimos com a mesma chave: numera em ordem estável (o 1º mantém a chave sem sufixo)
 centavos = (despesas["valor_documento"].abs() * 100).round().astype("int64").astype(str).str.zfill(12)
+# desempate por TODOS os campos que a origem publica (lote, ressarcimento, data, CNPJ, URL, valores): só lançamentos
+# idênticos em tudo dependem da ordem de chegada, e esses são indistinguíveis (trocar o sufixo entre eles não muda nada)
 ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) + "|" + despesas["tipo_despesa"]
-         + "|" + despesas["nome_fornecedor"].fillna("") + "|" + centavos)
+         + "|" + despesas["nome_fornecedor"].fillna("") + "|" + centavos
+         + "|" + como_inteiro(despesas["codLote"]) + "|" + como_inteiro(despesas["numRessarcimento"])
+         + "|" + despesas["data_documento"].astype(str) + "|" + despesas["cnpj_cpf_fornecedor"].astype("string").fillna("")
+         + "|" + despesas["url_documento"].astype("string").fillna("")
+         + "|" + (despesas["valor_liquido_api"].abs() * 100).round().astype("int64").astype(str)
+         + "|" + despesas["valor_glosa"].fillna(0).astype(str))
 posicao = ordem.groupby(chave).rank(method="first").astype(int)
 chave = chave.where(posicao == 1, chave + "|" + posicao.astype(str))
 despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
@@ -808,7 +823,19 @@ sem = proposicoes["id_proposicao"].isin(SEM_DETALHE)
 CARGA["proposicoes"] = (upsert("proposicoes", proposicoes[~sem])
                         + upsert("proposicoes", proposicoes[sem].drop(columns=COLUNAS_DETALHE)))   # sem detalhe: não sobrescreve com nulo
 CARGA["proposicoes_sem_detalhe"] = int(sem.sum())
-for nome, df in [("proposicao_autores", autores), ("votacoes", votacoes), ("votos", votos)]:
+# Autorias: para cada proposição cuja consulta de autores veio COMPLETA e sem linha barrada, o que está no banco e não
+# veio mais (autor retirado, ordem ou nome corrigidos) sai. Consulta que falhou não aparece aqui: a autoria antiga fica.
+recebidos = {int(k): len(v) for k, v in (ler("proposicoes_autores") or {}).items()}
+finais = autores.groupby("id_proposicao").size().to_dict()
+reconciliar = [k for k, n in recebidos.items() if finais.get(k, 0) == n and k in set(proposicoes["id_proposicao"])]
+with eng.begin() as con:
+    removidas_aut = 0
+    if reconciliar:
+        removidas_aut = con.execute(text("""delete from proposicao_autores where id_proposicao = any(cast(:ids as bigint[]))"""),
+                                    {"ids": reconciliar}).rowcount
+    CARGA["proposicao_autores"] = upsert("proposicao_autores", autores, con=con)
+CARGA["autorias_reconciliadas"] = len(reconciliar)
+for nome, df in [("votacoes", votacoes), ("votos", votos)]:
     CARGA[nome] = upsert(nome, df)
 
 # proposições que entraram AGORA (criado_em depois do início desta execução) ganham o id desta execução.
@@ -984,6 +1011,14 @@ if not faltando.empty:
         RECLASSIFICAR = True
         print("Taxonomia alterada → todas as proposições serão reclassificadas")
 
+TAXONOMIA = pd.read_sql(text("select (select md5(string_agg(nome || ':' || descricao || ':' || critico::text, '|' order by id_tema)) from temas) as v"), eng)["v"][0]
+desatualizadas = pd.read_sql(text("""select count(*) as n from proposicoes p join proposicao_embeddings e using (id_proposicao)
+                                     where p.id_tema is not null and p.tema_taxonomia is distinct from :tx"""),
+                             eng, params={"tx": TAXONOMIA})["n"][0]
+if desatualizadas:          # reclassificação pendente (taxonomia mudou, inclusive numa execução que caiu no meio)
+    RECLASSIFICAR = True
+    print(desatualizadas, "proposições foram classificadas com outra versão da taxonomia → reclassificação")
+
 temas = pd.read_sql("select id_tema, nome, critico, embedding::text as emb from temas order by id_tema", eng)
 M = np.stack(temas["emb"].map(lambda s: np.array(json.loads(s), dtype=np.float32)))    # matriz 15 × 1536
 temas[["id_tema", "nome", "critico"]]
@@ -1103,9 +1138,9 @@ if len(novas):
                                   modelo = excluded.modelo, hash_entrada = excluded.hash_entrada, gerado_em = now()"""),
                             {"i": int(r.id_proposicao), "m": EMBEDDING_MODEL, "v": vetor_sql(v)})
             con.execute(text("""update proposicoes set id_tema = :t, tema_similaridade = :s, tema_margem = :mg,
-                                tema_metodo = :me where id_proposicao = :i"""),
+                                tema_metodo = :me, tema_taxonomia = :tx where id_proposicao = :i"""),
                         {"t": int(r.id_tema), "s": round(float(r.similaridade), 4), "mg": round(float(r.margem), 4),
-                         "me": r.metodo, "i": int(r.id_proposicao)})
+                         "me": r.metodo, "tx": TAXONOMIA, "i": int(r.id_proposicao)})
 
     amostra = novas.merge(temas[["id_tema", "nome"]], on="id_tema")
     display(amostra[["ementa", "nome", "similaridade", "margem", "metodo"]].head(10))
@@ -1159,7 +1194,7 @@ alvo = pd.read_sql(text("""
     with semana as (          -- posição no ranking calculada SÓ entre as proposições dos últimos 7 dias
         select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
         from proposicoes
-        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7)
+        where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6)
     select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
@@ -1200,7 +1235,7 @@ if EXEC_ID:
             select p.id_proposicao, :e
             from proposicoes p join temas t using (id_tema)
             where t.critico
-              and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7
+              and p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6
             on conflict (id_proposicao) do nothing"""), {"e": EXEC_ID}).rowcount
     print(novos, "proposições críticas entraram no lote de alerta desta execução")
 '''),
