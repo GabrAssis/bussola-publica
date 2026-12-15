@@ -47,7 +47,7 @@ create view dash_temas as
 select j.periodo, t.nome as tema, t.critico, count(*) as qtd,
        sum((p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)::int) as qtd_7d,
        round(avg(p.tema_similaridade), 3) as similaridade_media,
-       sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
+       sum((p.tema_metodo like 'llm%')::int) as desempate_llm
 from dash_janelas j
 join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join temas t using (id_tema)
@@ -72,6 +72,7 @@ from (
   from dash_janelas j
   join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
   join temas t using (id_tema)
+  where coalesce(p.situacao, '') !~* '^(transformad|arquivad|retirad|prejudic|vetad|tramita[^ ]* finalizada)'   -- encerrada ou já norma não exige ação
 ) r
 where posicao <= 30;
 
@@ -246,7 +247,7 @@ select
   (select round(sum(custo_usd), 4) from ia_custos) as custo_ia_total_usd,
   (select round(sum(custo_usd) / nullif((select count(*) from proposicoes where id_tema is not null), 0), 6) from ia_custos) as custo_por_proposicao_usd,
   -- classificação da IA (dor: "posso confiar na classificação?")
-  (select round(100.0 * avg((p.tema_metodo = 'llm_desempate')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as pct_desempate_llm,
+  (select round(100.0 * avg((p.tema_metodo like 'llm%')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as pct_desempate_llm,
   (select round(avg(p.tema_margem), 3) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as margem_media,
   (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.tema_margem < 0.03) as margem_baixa,
   -- saúde da automação (dor: "não chegou alerta porque não houve nada ou porque quebrou?")

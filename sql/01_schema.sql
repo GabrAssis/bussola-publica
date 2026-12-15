@@ -54,7 +54,7 @@ create table if not exists proposicoes (
     id_tema           integer references temas (id_tema),
     tema_similaridade numeric(5,4),
     tema_margem       numeric(5,4),     -- distância para o 2º tema: baixa = classificação ambígua
-    tema_metodo       text,             -- 'embedding', 'llm_desempate' ou 'desempate_invalido'
+    tema_metodo       text,             -- 'embedding', 'llm_confirmacao', 'llm_desempate' ou 'desempate_invalido'
     resumo_executivo  text,
     relevancia        numeric(6,2),
     atualizado_em     timestamptz not null default now()
@@ -190,12 +190,15 @@ alter table proposicoes add column if not exists tema_metodo text;
 alter table dq_rejeicoes add column if not exists exemplos text;
 alter table votacoes add column if not exists id_proposicao_votada bigint;      -- sem FK: a maioria é de anos anteriores, fora do escopo
 alter table proposicoes add column if not exists situacao_api text;
+alter table proposicoes add column if not exists resumo_modelo text;
 alter table proposicoes add column if not exists saida_camara_em date;
 alter table proposicoes add column if not exists saida_camara_destino text;
 update proposicoes set situacao_api = situacao where situacao_api is null and situacao is not null and saida_camara_em is null;
 update votacoes set id_proposicao_votada = substring(id_votacao from '^(\d+)-')::bigint where id_proposicao_votada is null and id_votacao ~ '^\d+-';
 -- CPF de fornecedor pessoa física: mascarado (o leitor tem senha pública)
 update despesas set cnpj_cpf_fornecedor = '***' || substr(cnpj_cpf_fornecedor, 4, 6) || '**' where cnpj_cpf_fornecedor ~ '^\d{11}$';
+update despesas set nome_fornecedor = regexp_replace(nome_fornecedor, '(^|[^0-9])[0-9]{3}([0-9]{6})[0-9]{2}([^0-9]|$)', '\1***\2**\3')
+where nome_fornecedor ~ '(^|[^0-9])[0-9]{11}([^0-9]|$)';
 -- bruto: a janela entra na chave, para a carga diária não substituir o bruto de uma carga longa do mesmo dia
 do $$
 begin

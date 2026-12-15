@@ -47,7 +47,7 @@ comment on column proposicoes.keywords is 'Palavras-chave da indexação oficial
 comment on column proposicoes.id_tema is 'IA · Tema atribuído (FK para temas): maior similaridade de cosseno, ou escolha do LLM no desempate.';
 comment on column proposicoes.tema_similaridade is 'IA · Similaridade de cosseno entre a ementa e o tema escolhido (0 a 1).';
 comment on column proposicoes.tema_margem is 'IA · Diferença de similaridade entre o 1º e o 2º tema. Abaixo de 0,03 = ambígua.';
-comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding, llm_desempate (margem < 0,03) ou desempate_invalido (o LLM não escolheu uma das opções em 2 tentativas; fica o tema mais parecido).';
+comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding; llm_confirmacao (havia tema crítico entre os 3 mais próximos: um modelo mais forte decide entre os 15); llm_desempate (quase empate, margem < 0,03); ou desempate_invalido (o LLM não escolheu uma das opções em 2 tentativas; fica o tema mais parecido).';
 comment on column proposicoes.resumo_executivo is 'IA · Resumo em 3 linhas (o que muda · quem é afetado · status), só para tema crítico e top da semana.';
 comment on column proposicoes.relevancia is 'Score 0–100: peso do tipo + urgência (+20) + tema crítico (+25) + confiança da IA (até +15).';
 comment on column proposicoes.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';
@@ -162,6 +162,7 @@ comment on column pipeline_execucoes.disparo is 'Id enviado por quem disparou (o
 comment on column pipeline_execucoes.origem is 'n8n (disparo diário), agendado (cron de segurança do Actions) ou manual.';
 comment on column proposicoes.id_execucao_criacao is 'Execução que trouxe a proposição pela primeira vez (base do indicador de velocidade). O upsert não altera.';
 comment on column proposicoes.resumo_hash is 'md5(ementa, situação, regime, tema) quando o resumo foi escrito. Se mudar, o resumo é refeito.';
+comment on column proposicoes.resumo_modelo is 'Modelo que escreveu o resumo. Se o modelo mudar, o resumo é refeito.';
 comment on column proposicoes.resumo_verificado is 'true quando o resumo passou na checagem de fidelidade (2º chamado do LLM compara resumo e fonte). Só resumo verificado é publicado.';
 comment on column proposicao_embeddings.hash_entrada is 'md5(ementa + keywords) usada no vetor. Se a ementa mudar na origem, o embedding e o tema são refeitos.';
 comment on table alertas is 'OPERAÇÃO · Fila de alertas de tema crítico: cada proposição entra em UM lote (PK), ligado à execução que a encontrou. O n8n envia os lotes ainda não enviados.';
@@ -196,7 +197,7 @@ begin
       ('segundos', 'Duração em segundos.'), ('falhas_api', 'Consultas à API que falharam ou vieram vazias sem explicação (acima de 0: carga parcial).'),
       ('latencia_mediana_h', 'Mediana de horas entre a apresentação e a entrada no banco, só em cargas automáticas.'), ('latencia_amostra', 'Proposições na conta da latência.'),
       ('triadas', 'Proposições classificadas no período.'), ('minutos_por_leitura', 'Premissa: minutos de leitura por proposição.'), ('horas_poupadas', 'Estimativa: triadas × minutos por leitura.'),
-      ('pct_desempate_llm', 'Percentual de temas decididos no desempate por LLM.'), ('desempate_llm', 'Temas decididos no desempate por LLM.'),
+      ('pct_desempate_llm', 'Percentual de temas decididos por LLM (confirmação de tema crítico ou desempate).'), ('desempate_llm', 'Temas decididos por LLM.'),
       ('margem', 'Diferença de similaridade entre os dois temas mais próximos.'), ('margem_media', 'Margem média no período.'), ('margem_baixa', 'Proposições com margem abaixo de 0,03.'),
       ('metodo', 'Como o tema foi decidido (ver proposicoes.tema_metodo).'), ('similaridade_media', 'Similaridade média com o tema.'),
       ('execucoes', 'Execuções automáticas concluídas.'), ('pct_sucesso', 'Percentual de execuções automáticas completas.'), ('execucoes_parciais', 'Execuções automáticas com falha em parte da API.'),

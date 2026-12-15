@@ -41,7 +41,7 @@ ul.passos li b{color:var(--texto)}
 .nav button{background:none;border:1px solid var(--linha);color:var(--texto);width:38px;height:38px;border-radius:50%;cursor:pointer;font-size:16px}
 .nav button:hover{background:rgba(255,255,255,.1)}
 a{color:var(--azul)}
-@media (max-width:820px){.grade,.prints{grid-template-columns:1fr}.prints img{height:22vh}.slide{overflow:auto;justify-content:flex-start;padding-top:6vh;padding-bottom:14vh}html,body{overflow:auto}}
+@media (max-width:820px){.grade,.prints{grid-template-columns:1fr}.prints img{height:22vh}.slide{overflow:auto;justify-content:flex-start;padding-top:6vh;padding-bottom:120px}.rodape{left:0;right:0;bottom:0;padding:14px 6vw;background:var(--noite);border-top:1px solid var(--linha);z-index:5}html,body{overflow:auto}}
 @media print{html,body{overflow:visible;height:auto}.slide{position:relative;opacity:1;visibility:visible;transform:none;min-height:100vh;page-break-after:always}.rodape{display:none}}
 </style>
 </head>
@@ -87,7 +87,7 @@ a{color:var(--azul)}
     <div class="prints">
       <figure><img src="img/dashboard.png" alt="Dashboard lendo o banco"><figcaption>Dashboard: críticas por semana</figcaption></figure>
       <figure><img src="img/n8n-workflow.png" alt="Workflow do n8n executado"><figcaption>n8n: pipeline diário executado</figcaption></figure>
-      <figure><img src="img/email-radar.png" alt="E-mail do radar semanal"><figcaption>E-mail do radar semanal</figcaption></figure>
+      <figure><img src="img/email-radar.png" alt="E-mail do radar semanal"><figcaption>Modelo do e-mail do radar semanal</figcaption></figure>
     </div>
     <p class="lead">Ao vivo: <a href="index.html#dashboard">dashboard</a> · <a href="https://github.com/GabrAssis/bussola-publica" target="_blank" rel="noopener">repositório</a> · banco com acesso de leitura no README.</p>
   </section>
@@ -130,6 +130,7 @@ function ir(i){
 document.getElementById("ant").onclick = () => ir(atual - 1);
 document.getElementById("prox").onclick = () => ir(atual + 1);
 addEventListener("keydown", e => {
+  if (e.target.closest("a,button") && [" ", "Enter"].includes(e.key)) return;      // no link ou botão em foco, a tecla é dele
   if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); ir(atual + 1); }
   if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); ir(atual - 1); }
   if (e.key === "Home") ir(0); if (e.key === "End") ir(slides.length - 1);

@@ -63,5 +63,6 @@ jobs:
           name: execucao-${{ github.run_id }}
           path: |
             data/raw/
+            !data/raw/**/despesas.json
             execucoes/
           retention-days: 14

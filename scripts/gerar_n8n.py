@@ -85,7 +85,7 @@ SQL_ALERTA = """select a.id_proposicao, p.identificacao, t.nome as tema, round(p
 from alertas a
 join proposicoes p using (id_proposicao)
 join temas t using (id_tema)
-where a.enviado_em is null and a.id_execucao <= $1   -- tudo o que ainda não foi entregue, até a execução de hoje
+where a.enviado_em is null and t.critico and a.id_execucao <= $1   -- tudo o que ainda não foi entregue, até a execução de hoje
 order by p.relevancia desc;"""
 
 JS_ALERTA = r"""// Monta o HTML do alerta com TODAS as proposições críticas dos lotes pendentes

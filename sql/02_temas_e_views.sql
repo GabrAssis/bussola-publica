@@ -70,4 +70,6 @@ left join (select id_deputado, sum(valor_liquido) gasto from despesas group by 1
 
 -- Top 5 da semana para o e-mail do n8n
 create or replace view vw_top5_email with (security_invoker = true) as
-select * from vw_proposicoes_semana order by relevancia desc nulls last, data desc, link limit 5;
+select * from vw_proposicoes_semana
+where coalesce(situacao, '') !~* '^(transformad|arquivad|retirad|prejudic|vetad|tramita[^ ]* finalizada)'   -- o radar mostra o que ainda dá para acompanhar
+order by relevancia desc nulls last, data desc, link limit 5;

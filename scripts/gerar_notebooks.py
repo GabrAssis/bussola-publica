@@ -72,6 +72,7 @@ ID_LEGISLATURA = 57                    # legislatura atual (2023–2027)
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-4o-mini")
+CHAT_MODEL_FORTE = os.getenv("CHAT_MODEL_FORTE", "gpt-4.1-mini")   # onde o erro custa caro: tema crítico e resumo publicado
 AMOSTRA = int(os.getenv("AMOSTRA")) if os.getenv("AMOSTRA") else None
 RECLASSIFICAR = os.getenv("RECLASSIFICAR") == "1"   # refaz o tema de todas as proposições (sem novo custo de embedding)
 RETOMAR = os.getenv("RETOMAR") == "1"               # extração: reaproveita as etapas já salvas hoje e busca só o que falta
@@ -256,7 +257,8 @@ def get_json(url, params=None, ausente_ok=False):
                 raise ErroTemporario(f"HTTP {resp.status_code}")     # temporário → tenta de novo
             resp.raise_for_status()                                  # outros 4xx → erro definitivo
             return resp.json()
-        except (requests.Timeout, requests.ConnectionError, ErroTemporario) as exc:
+        except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError,
+                requests.exceptions.JSONDecodeError, ErroTemporario) as exc:      # corpo cortado ou 200 sem JSON também são passageiros
             espera = 2 ** tentativa
             log.warning(f"Tentativa {tentativa}/{MAX_TENTATIVAS} falhou em {url} ({exc}). Esperando {espera}s")
             time.sleep(espera)
@@ -456,8 +458,16 @@ def buscar_proposicoes():
 proposicoes = etapa("proposicoes", buscar_proposicoes)
 
 ids = sorted({p["id"] for p in proposicoes})
-etapa("proposicoes_detalhe", lambda: list(
-    em_paralelo(lambda i: get_json(f"{API_BASE}/proposicoes/{i}")["dados"], ids, "detalhe das proposições").values()))
+
+
+def detalhe(i):
+    dados = get_json(f"{API_BASE}/proposicoes/{i}").get("dados")
+    if not isinstance(dados, dict) or not dados.get("id"):          # 200 sem conteúdo: falha da API, não "proposição sem detalhe"
+        raise RuntimeError("detalhe veio vazio")
+    return dados
+
+
+etapa("proposicoes_detalhe", lambda: list(em_paralelo(detalhe, ids, "detalhe das proposições").values()))
 etapa("proposicoes_autores", lambda: {str(k): v for k, v in
     em_paralelo(lambda i: get_todas_paginas(f"{API_BASE}/proposicoes/{i}/autores"), ids, "autores").items()})
 '''),
@@ -719,6 +729,10 @@ proposicoes["situacao_api"] = proposicoes["situacao"]      # `situacao` é ajust
 
 proposicoes = obrigatorios("proposicoes", proposicoes, ["id_proposicao", "sigla_tipo", "numero", "ano", "ementa", "data_apresentacao"])
 proposicoes = datas_validas("proposicoes", proposicoes, "data_apresentacao")
+# a base da Câmara tem cadastro de teste (ex.: PL 1/2026, "Teste de Comissão"): não é proposição
+DE_TESTE = proposicoes["ementa"].str.match(r"(?i)teste\\b").fillna(False)
+IDS_DE_TESTE = [int(i) for i in proposicoes.loc[DE_TESTE, "id_proposicao"]]
+proposicoes = rejeitar("proposicoes", "cadastro de teste da Câmara", DE_TESTE, proposicoes)
 proposicoes = deduplicar("proposicoes", proposicoes, ["id_proposicao"])
 print(len(proposicoes), "proposições")
 proposicoes["sigla_tipo"].value_counts()
@@ -781,7 +795,7 @@ votos["tipo_voto"].value_counts()
 '''),
 ("md", '''
 ## 7. Fato `despesas` — a validação monetária (e uma armadilha real)
-Ao aplicar a regra "valores monetários positivos" com `despesas[despesas["valor_liquido"] < 0]`, **98% das linhas** caíram.
+Ao aplicar a regra "valores monetários positivos" com `despesas[despesas["valor_liquido"] < 0]`, **98% das linhas** da primeira carga (nov. e dez./2026) caíram.
 Investigando (comparando com meses de 2025), descobrimos que a API publica `valorLiquido` com **sinal invertido**
 (`valorLiquido = -valorDocumento`): é uma convenção de "saída de caixa", não dado inválido.
 Na carga de 90 dias apareceu o outro lado: **passagens canceladas** voltam como um segundo lançamento com `valorDocumento`
@@ -869,6 +883,8 @@ despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_depu
 despesas["data_documento"] = despesas["data_documento"].dt.date
 # fornecedor pessoa física: o CPF é público na Câmara, mas aqui a senha de leitura também é pública → grava mascarado (o id já foi calculado)
 doc = despesas["cnpj_cpf_fornecedor"].astype("string")
+# nome empresarial de MEI traz o CPF no próprio nome: mascara os 11 dígitos ali também
+despesas["nome_fornecedor"] = despesas["nome_fornecedor"].astype("string").str.replace(r"(?<!\\d)\\d{3}(\\d{6})\\d{2}(?!\\d)", r"***\\1**", regex=True)
 despesas["cnpj_cpf_fornecedor"] = doc.where(~doc.str.fullmatch(r"\\d{11}").fillna(False), "***" + doc.str[3:9] + "**")
 despesas = despesas[["id_despesa", "id_deputado", "ano", "mes", "tipo_despesa", "tipo_lancamento", "data_documento", "valor_documento",
                      "valor_liquido", "valor_liquido_api", "valor_glosa", "nome_fornecedor", "cnpj_cpf_fornecedor", "url_documento"]]
@@ -937,12 +953,35 @@ def upsert(tabela, df, lote=1000, con=None):
 CARGA = {}
 CARGA["falhas_api"] = sum(int(f["falhas"]) for f in (ler("_falhas") or {}).values())   # > 0: carga parcial, refeita pela próxima automática
 CARGA["rejeitadas_revisar"] = sum(r["qtd"] for r in REJEICOES if para_revisar(r["regra"]))   # detalhe em dq_rejeicoes
+
+
+def faltaram(no_banco, na_api):
+    """Registros da janela que temos no banco e a listagem de hoje não trouxe. Até 5 (ou 10%) pode ser correção da origem;
+    acima disso, a API respondeu com lista vazia ou cortada e o período não pode contar como completo."""
+    perdidos = set(no_banco) - set(na_api)
+    return len(perdidos) if len(perdidos) > max(5, .1 * len(no_banco)) else 0
+
+
+with eng.connect() as con:
+    janela = {"i": INICIO, "f": FIM}
+    for tabela, chave, coluna, df in [("proposicoes", "id_proposicao", "data_apresentacao::date", proposicoes),
+                                      ("votacoes", "id_votacao", "data", votacoes)]:
+        conhecidos = con.execute(text(f"select {chave} from {tabela} where {coluna} between :i and :f"), janela).scalars().all()
+        n = faltaram(conhecidos, df[chave].tolist())
+        if n:
+            CARGA["falhas_api"] += n
+            REJEICOES.append({"tabela": "extracao", "regra": f"listagem de {tabela} veio sem registros que já temos", "qtd": n})
+            log.warning(f"{tabela}: {n} registros da janela não vieram na listagem; carga parcial")
 CARGA["partidos"] = upsert("partidos", partidos)
 CARGA["deputados"] = upsert("deputados", deputados)
 sem = proposicoes["id_proposicao"].isin(SEM_DETALHE)
 CARGA["proposicoes"] = (upsert("proposicoes", proposicoes[~sem])
                         + upsert("proposicoes", proposicoes[sem].drop(columns=COLUNAS_DETALHE)))   # sem detalhe: não sobrescreve com nulo
 CARGA["proposicoes_sem_detalhe"] = int(sem.sum())
+if IDS_DE_TESTE:                                             # entrou antes de a regra existir: sai (autores, resumo e alerta vão junto)
+    with eng.begin() as con:
+        for t in ("alertas", "proposicao_embeddings", "proposicao_autores", "proposicoes"):
+            con.execute(text(f"delete from {t} where id_proposicao = any(cast(:ids as bigint[]))"), {"ids": IDS_DE_TESTE})
 # Autorias: para cada proposição cuja consulta de autores veio COMPLETA e sem linha barrada, o que está no banco e não
 # veio mais (autor retirado, ordem ou nome corrigidos) sai. Consulta que falhou não aparece aqui: a autoria antiga fica.
 # Lista vazia também não apaga: toda proposição tem autor, então vazio é resposta ruim da API.
@@ -1113,6 +1152,7 @@ e o top 20 da semana — é exatamente o que vai no e-mail. Resumir homenagem a 
 '''),
 ("code", '''
 %run ./00_config.ipynb
+import re
 import numpy as np
 import pandas as pd
 from openai import OpenAI
@@ -1285,7 +1325,13 @@ if len(novas):
     print("Ambíguas (margem < 0,03):", int((novas["margem"] < 0.03).sum()), "de", len(novas))
 '''),
 ("md", '''
-## 4b. Desempate por LLM — só nos casos ambíguos
+## 4b. LLM onde o embedding não basta: tema crítico e quase empate
+**Tema crítico (confirmação).** Um erro aqui vira alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham
+tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto (taxa de concurso, carreira de servidor) e
+deixava de fora 48 que eram críticas. Por isso, sempre que um tema crítico está entre os 3 primeiros, o `CHAT_MODEL_FORTE` decide
+entre os 15 temas, com a descrição de cada um e critérios explícitos. Método gravado: `llm_confirmacao`.
+
+**Quase empate (desempate), nos demais casos.**
 No teste com 10 proposições, um acordo internacional sobre serviços aéreos caiu em "Trabalho e Emprego" com **margem de 0,003**:
 o embedding ficou em dúvida entre temas quase empatados. Em vez de mandar **tudo** para o LLM (caro e menos consistente),
 usamos um modelo **híbrido**:
@@ -1298,20 +1344,65 @@ parecido e o caso é gravado como `desempate_invalido`. O método usado fica em 
 '''),
 ("code", '''
 MARGEM_AMBIGUA = 0.03
+CRITERIOS = """Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
+não o meio usado nem um termo que aparece de passagem.
+Critérios:
+- Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
+  ou orçamento e dívida públicos. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
+- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
+  uso acessório de meio digital não basta."""
+
+
+def disputa_critica(ordem_temas, criticos):
+    """True se algum tema crítico está entre os 3 mais próximos: errar aqui gera alerta falso ou esconde um alerta."""
+    return any(bool(criticos[j]) for j in ordem_temas[:3])
 
 
 def interpretar_desempate(resposta, candidatos):
     """Tema escolhido pelo LLM, ou None se a resposta não for uma das opções (pelo nome ou pelo número)."""
     r = resposta.strip().strip('."*').strip()
-    if r.isdigit() and 1 <= int(r) <= len(candidatos):
-        return candidatos[int(r) - 1]
+    numero = re.match(r"(\\d+)\\s*(?:[.):-]|$)", r)                  # "2", "2." ou "2. Saúde"
+    if numero and 1 <= int(numero[1]) <= len(candidatos):
+        return candidatos[int(numero[1]) - 1]
     return next((c for c in candidatos if c.casefold() == r.casefold()), None)
 
 
 nomes = temas["nome"].to_numpy()
+criticos = temas["critico"].to_numpy()
 tokens_in = tokens_out = 0
+
+
+def confirmar_tema(pos):
+    """Modelo mais forte escolhe entre os 15 temas, com a descrição de cada um e os critérios. Devolve (tema ou None, uso)."""
+    lista = "\\n".join(f"{n}. {t.nome}: {t.descricao}" for n, t in enumerate(temas.itertuples(), 1))
+    resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0, max_tokens=5, messages=[
+        {"role": "system", "content": f"{CRITERIOS}\\n\\nTemas:\\n{lista}"},
+        {"role": "user", "content": f"Ementa: {novas.at[pos, 'ementa']}\\nPalavras-chave: {novas.at[pos, 'keywords'][:400]}\\n\\n"
+                                    "Responda APENAS com o número do tema."}])
+    registrar_custo("confirmacao_tema", CHAT_MODEL_FORTE, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+    return interpretar_desempate(resp.choices[0].message.content or "", list(nomes))
+
+
+def aplicar(pos, escolha, metodo):
+    j = int(np.where(nomes == escolha)[0][0])
+    novas.at[pos, "id_tema"] = int(temas.at[j, "id_tema"])
+    novas.at[pos, "similaridade"] = float(similaridade[pos, j])
+    novas.at[pos, "metodo"] = metodo
+
+
 if len(novas):
+    em_disputa = [pos for pos in range(len(novas)) if disputa_critica(ordem[pos], criticos)]
+    confirmadas = set()
+    for pos in em_disputa:
+        escolha = confirmar_tema(pos)
+        if escolha:                       # resposta inválida: segue para a regra comum (embedding ou desempate)
+            aplicar(pos, escolha, "llm_confirmacao")
+            confirmadas.add(pos)
+    print(len(em_disputa), "com tema crítico entre os 3 mais próximos;", len(confirmadas), "decididas pelo modelo mais forte")
     for pos in np.where(novas["margem"].to_numpy() < MARGEM_AMBIGUA)[0]:
+        if pos in confirmadas:
+            continue
         candidatos = list(nomes[ordem[pos, :3]])                  # os 3 temas mais próximos
         pergunta = (f"Ementa de uma proposição legislativa brasileira:\\n{novas.at[pos, 'ementa']}\\n\\n"
                     f"Qual destes temas descreve melhor a proposição? Opções: {'; '.join(candidatos)}.\\n"
@@ -1334,10 +1425,7 @@ if len(novas):
         if escolha is None:                                       # fica o tema mais parecido, mas marcado: não finge que houve desempate
             novas.at[pos, "metodo"] = "desempate_invalido"
         else:                                                     # só aceita resposta dentro da taxonomia
-            j = int(np.where(nomes == escolha)[0][0])
-            novas.at[pos, "id_tema"] = int(temas.at[j, "id_tema"])
-            novas.at[pos, "similaridade"] = float(similaridade[pos, j])
-            novas.at[pos, "metodo"] = "llm_desempate"
+            aplicar(pos, escolha, "llm_desempate")
     print(f"[custo] desempate: {tokens_in} tokens entrada · {tokens_out} saída")
     print(novas["metodo"].value_counts())
 '''),
@@ -1406,6 +1494,9 @@ O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer de quê, NÃO conclua o efeito (excluir pode
+significar proteger): escreva que a proposta altera a lei tal quanto ao assunto tal e que a ementa não detalha o efeito.
+Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
@@ -1416,7 +1507,9 @@ Ementa: {ementa}"""
 PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
 nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
-ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); ou se apontar como afetado um público
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); se afirmar a direção de um efeito
+que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir incentivos", sem dizer de quê, e o resumo diz que os
+incentivos acabam); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
 da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
@@ -1437,9 +1530,9 @@ def fonte_de(r):
 
 def verificar(fonte, resumo):
     """Devolve (fiel, veredito). O custo entra em ia_custos como 'verificacao_resumo'."""
-    resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0, max_tokens=60,
+    resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0, max_tokens=60,
                                            messages=[{"role": "user", "content": PROMPT_VERIFICA.format(fonte=fonte, resumo=resumo)}])
-    registrar_custo("verificacao_resumo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+    registrar_custo("verificacao_resumo", CHAT_MODEL_FORTE, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
     veredito = (resp.choices[0].message.content or "").strip()
     return veredito.upper().startswith("FIEL"), veredito
 '''),
@@ -1473,9 +1566,10 @@ alvo = pd.read_sql(text("""
     select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
-             md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema))
+             md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
+           or p.resumo_modelo is distinct from :modelo)                    -- resumo de modelo anterior é refeito
       and (t.critico or s.posicao <= 20)
-    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 150})
+    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 400, "modelo": CHAT_MODEL_FORTE})
 print(len(alvo), "proposições vão receber resumo")
 
 import re
@@ -1493,11 +1587,11 @@ tokens_in = tokens_out = 0
 for r in alvo.itertuples():
     mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
                                      regime=r.regime or "não informado", ementa=r.ementa)
-    resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0.2, max_tokens=220,
+    resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0.2, max_tokens=220,
                                            messages=[{"role": "system", "content": PROMPT_SISTEMA},
                                                      {"role": "user", "content": mensagem}])
     # custo registrado JÁ (arquivo e banco), antes de qualquer validação ou do 2º chamado: chamada paga nunca fica de fora
-    registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+    registrar_custo("resumo_executivo", CHAT_MODEL_FORTE, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
     tokens_in += resp.usage.prompt_tokens
     tokens_out += resp.usage.completion_tokens
     resumo = "\\n".join(l.strip() for l in (resp.choices[0].message.content or "").strip().splitlines() if l.strip())
@@ -1511,9 +1605,9 @@ for r in alvo.itertuples():
         continue
     with eng.begin() as con:                    # grava um a um: se cair no meio, o que já foi publicado fica
         con.execute(text("""update proposicoes set resumo_executivo = :r, resumo_verificado = true,
-                              resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
+                              resumo_modelo = :m, resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
-                    {"r": resumo, "i": int(r.id_proposicao)})
+                    {"r": resumo, "m": CHAT_MODEL_FORTE, "i": int(r.id_proposicao)})
 print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato · "
       f"{infieis} barrados na checagem de fidelidade (não publicados)")
 if EXEC_ID:
@@ -1553,7 +1647,7 @@ if EXEC_ID:
 ("code", '''
 pd.read_sql("""select t.nome as tema, t.critico, count(*) as proposicoes,
                       round(avg(p.tema_similaridade), 3) as similaridade_media,
-                      sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
+                      sum((p.tema_metodo like 'llm%')::int) as decididas_llm
                from proposicoes p join temas t using (id_tema) group by 1, 2 order by 3 desc""", eng)
 '''),
 ("code", '''

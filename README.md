@@ -68,7 +68,7 @@ flowchart LR
 | 1 · Exploração | Volumes por tipo, formato das respostas, campos usados × ignorados | [`notebooks/01_exploracao_api.ipynb`](notebooks/01_exploracao_api.ipynb) |
 | 2 · Extração | `requests`, paginação seguindo `links.next` num `while`, retry com backoff, 404 tratado, JSON bruto salvo **antes** do transform | [`notebooks/02_extracao.ipynb`](notebooks/02_extracao.ipynb) |
 | 3 · Transformação e carga | `pd.json_normalize`, validações (obrigatórios, datas, valores, duplicados), upsert idempotente no Postgres | [`notebooks/03_transformacao_carga.ipynb`](notebooks/03_transformacao_carga.ipynb) |
-| 4 · IA | Tema por embeddings + similaridade de cosseno, desempate por LLM nos casos ambíguos, score de relevância, resumo executivo, custo medido | [`notebooks/04_camada_ia.ipynb`](notebooks/04_camada_ia.ipynb) |
+| 4 · IA | Tema por embeddings + similaridade de cosseno, LLM nos temas críticos e nos quase empates, score de relevância, resumo executivo, custo medido | [`notebooks/04_camada_ia.ipynb`](notebooks/04_camada_ia.ipynb) |
 | 5 · Automação | Agendado: n8n dispara o pipeline às 06h, alerta tema crítico e envia o radar semanal; cron do Actions às 06h30 (testado em 14/12; 1ª execução agendada em 15/12/2026) | [`n8n/`](n8n/) · [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) |
 | Indicadores | Proposições por tema/semana, partidos, deputados mais ativos, cota parlamentar | [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb) |
 
@@ -137,7 +137,7 @@ tabelas **temporárias**, que só existem na conexão dele e somem ao desconecta
 3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s) seguram abuso, mas **não garantem
 disponibilidade**: alguém com a senha ainda pode ocupar as 3 conexões com consultas pesadas. A senha é tratada como pública e
 pode ser trocada a qualquer momento (`ALTER ROLE leitor PASSWORD '...'` e atualização deste README). É um risco aceito para uma base de dados públicos.
-Ele é criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
+As permissões e os limites dele estão em [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). Para recriá-lo num banco novo, rode antes, uma vez, como dono: `create role leitor login password '...'`. A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
 
 > **Por que não um link do painel do Supabase?** O plano gratuito do Supabase não tem convite "somente leitura" para o painel: quem é convidado pode alterar e apagar tabelas.
 > Por isso o acesso de avaliação é por essas duas formas, que não permitem alteração.
@@ -265,7 +265,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 
 ## 6. Prompts da camada de IA
 
-**Resumo executivo**, com `gpt-4o-mini`, `temperature=0.2` e `max_tokens=220`:
+**Resumo executivo**, com `gpt-4.1-mini`, `temperature=0.2` e `max_tokens=220`:
 ```text
 [system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
 Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
@@ -276,12 +276,33 @@ O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer de quê, NÃO conclua o efeito (excluir pode
+significar proteger): escreva que a proposta altera a lei tal quanto ao assunto tal e que a ementa não detalha o efeito.
+Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao} | Tema (classificado por IA): {tema}
 Situação atual: {situacao} | Regime: {regime} | Ementa: {ementa}
 ```
 
-**Desempate de tema**, com `temperature=0` e `max_tokens=20`, só quando a margem é menor que 0,03:
+**Confirmação de tema crítico**, com `gpt-4.1-mini`, `temperature=0` e `max_tokens=5`, sempre que um tema crítico está entre os 3 mais próximos:
+```text
+[system] Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
+não o meio usado nem um termo que aparece de passagem.
+Critérios:
+- Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
+  ou orçamento e dívida públicos. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
+- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
+  uso acessório de meio digital não basta.
+
+Temas: {os 15, numerados, com a descrição}
+
+[user] Ementa: {ementa}
+Palavras-chave: {keywords}
+Responda APENAS com o número do tema.
+```
+
+**Desempate de tema**, com `gpt-4o-mini`, `temperature=0` e `max_tokens=20`, quando não há tema crítico em disputa e a margem é menor que 0,03:
 ```text
 Ementa de uma proposição legislativa brasileira: {ementa}
 Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
@@ -298,12 +319,14 @@ Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um:
 Responda APENAS com o número.
 ```
 
-**Checagem de fidelidade do resumo**, com `temperature=0` e `max_tokens=60`, antes de publicar:
+**Checagem de fidelidade do resumo**, com `gpt-4.1-mini`, `temperature=0` e `max_tokens=60`, antes de publicar:
 ```text
 Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
 nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
-ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); ou se apontar como afetado um público
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); se afirmar a direção de um efeito
+que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir incentivos", sem dizer de quê, e o resumo diz que os
+incentivos acabam); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
 da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
@@ -323,7 +346,7 @@ RESUMO
 
 ```bash
 git clone https://github.com/GabrAssis/bussola-publica.git && cd bussola-publica
-python -m venv .venv
+python -m venv .venv                                   # Python 3.12
 source .venv/Scripts/activate                          # Git Bash · PowerShell: .venv\Scripts\Activate.ps1 · Linux/Mac: source .venv/bin/activate
 pip install -r requirements.txt -c requirements.lock
 python -m ipykernel install --user --name python3
@@ -341,7 +364,7 @@ cp .env.example .env                                   # (no cmd: copy) preencha
 
 O banco nasce do repositório: o `pipeline.py` aplica `sql/*.sql` antes de registrar a execução (por isso até a primeira fica em `pipeline_execucoes`), e todos os scripts são idempotentes.
 
-**Automação:** rode `python scripts/criar_usuario_n8n.py` (cria o usuário `n8n_bussola`, senha só no `.env`), importe os dois JSON de [`n8n/`](n8n/) no n8n e crie as credenciais: Postgres com `n8n_bussola` (fluxo diário: lê e marca `alertas.enviado_em`), Postgres com `leitor` (radar semanal), Gmail e Header Auth `Authorization: Bearer <token GitHub fine-grained com Actions: write só neste repositório>`. Depois ative os dois fluxos.
+**Automação:** rode `python scripts/criar_usuario_n8n.py` (cria o usuário `n8n_bussola`, senha só no `.env`), importe os dois JSON de [`n8n/`](n8n/) no n8n e crie as credenciais: Postgres com `n8n_bussola` (os dois fluxos: lê e marca `alertas.enviado_em`), Gmail e Header Auth `Authorization: Bearer <token GitHub fine-grained com Actions: write só neste repositório>`. Depois ative os dois fluxos.
 No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 
 **Geradores:** os notebooks e os fluxos do n8n são gerados por script, para manter as explicações e o código num só lugar. Para mudar um notebook, edite o gerador e rode de novo:
@@ -352,17 +375,17 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 | `python scripts/gerar_n8n.py n8n` | Os 2 JSON de workflow do n8n, com credenciais e e-mail de exemplo |
 | `python scripts/exportar_portal.py` | Os dados do portal (`docs/data/`): cópia das views do dashboard e dicionário do banco |
 
-**Testes:** `python -m unittest discover -s tests` (sem banco, API nem chaves). Cobrem a recuperação de cargas ([`recuperacao.py`](recuperacao.py)), inclusive 300 históricos aleatórios, as regras de execução do `pipeline.py`, a paginação do notebook 02, o id das despesas, a proteção contra resposta vazia e a escolha das votações a reconciliar (03) e a leitura da resposta do desempate (04). Rodam no GitHub a cada push ([`testes.yml`](.github/workflows/testes.yml)). Não cobrem o restante da transformação, a gravação no banco nem as chamadas de IA.
+**Testes:** `python -m unittest discover -s tests` (sem banco, API nem chaves). Cobrem a recuperação de cargas ([`recuperacao.py`](recuperacao.py)), inclusive 300 históricos aleatórios, as regras de execução do `pipeline.py`, a paginação do notebook 02, o id das despesas, a proteção contra resposta vazia e a escolha das votações a reconciliar, a listagem incompleta (03) e as regras de quando e como o LLM decide o tema (04). Rodam no GitHub a cada push ([`testes.yml`](.github/workflows/testes.yml)). Não cobrem o restante da transformação, a gravação no banco nem as chamadas de IA.
 
 ## 8. Limitações conhecidas
 
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
 - **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1-mini`) numa amostra estratificada por faixa de margem e tema crítico (72 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 95% da base (concordância exata de 79%: 96% na margem alta, 79% na média e 58% nos quase empates; o juiz oscila até 12 pontos por faixa entre rodadas) e 95% dos 40 resumos publicados sem afirmação fora da fonte (IC 95%: 83% a 99%), por um juiz mais rígido que a checagem do pipeline. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
-- A execução diária reprocessa 3 dias: mudança de situação em proposição mais antiga só entra numa recarga maior.
+- A carga diária atualiza a situação das proposições que tramitaram nos 3 dias da janela, entre as apresentadas nos últimos 90 dias. Mais antigas que isso só mudam numa recarga maior.
 - **Votações × proposições:** a proposição votada sai do prefixo do id da votação (`votacoes.id_proposicao_votada`). Não há chave estrangeira porque a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.
 - **Situação mostrada:** a API informa o último ato administrativo, que pode ser "Pronta para Pauta" mesmo depois da aprovação. Quando a tramitação diz que a matéria saiu da Câmara, `situacao` mostra isso e `situacao_api` guarda o texto original. Se a matéria voltar do Senado, a situação só muda quando houver nova votação em Plenário.
 - As despesas seguem o mês de competência da cota, e não a data do documento. Notas chegam até 90 dias depois: a carga diária refaz o mês anterior e a de segunda-feira, os três anteriores. Os meses recentes sempre crescem um pouco.
-- **Substituição do mês de despesas:** só acontece quando o deputado × mês veio com todas as páginas e nenhuma linha foi barrada na validação (inclusive o mês que veio vazio: o que estava no banco sai). Caso contrário o mês só recebe upsert e nada é apagado. As despesas são buscadas para todos os deputados da legislatura, não só os em exercício hoje.
+- **Substituição do mês de despesas:** só acontece quando o deputado × mês veio com todas as páginas e nenhuma linha foi barrada na validação e o que veio é plausível perto do que já temos (mês que volta vazio nunca apaga). Caso contrário o mês só recebe upsert e nada é apagado. As despesas são buscadas para todos os deputados da legislatura, não só os em exercício hoje.
 - **Detalhe da proposição que falha:** situação, regime e palavras-chave já gravados são preservados (a carga não grava nulo por cima) e o detalhe é buscado de novo na execução seguinte.
 - **Resumo desatualizado:** quando situação, regime, ementa ou tema mudam depois do resumo, as views e os e-mails mostram a ementa no lugar dele até o resumo ser refeito.
 - **Custo da IA:** cada chamada paga vai primeiro para `execucoes/<id>/ia_chamadas.jsonl` (artefato do Actions) e depois para `ia_custos`. Se o banco falhar depois da chamada, o gasto continua no arquivo e pode ser conferido no painel da OpenAI.

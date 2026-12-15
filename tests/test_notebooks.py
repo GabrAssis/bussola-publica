@@ -46,6 +46,11 @@ class Notebooks(unittest.TestCase):
         self.assertTrue(f(0, 19) and f(0, 1) and f(4, 20))
         self.assertFalse(f(0, 0) or f(5, 0) or f(18, 19) or f(1, 3) or f(30, 20))
 
+    def test_listagem_vazia_ou_cortada_deixa_a_carga_parcial(self):
+        f = funcao("03_transformacao_carga.ipynb", "faltaram")
+        self.assertEqual((f(range(100), []), f(range(100), range(50)), f(range(20), [])), (100, 50, 20))
+        self.assertEqual((f([], []), f(range(100), range(93)), f(range(10), range(6))), (0, 0, 0))
+
     def test_rejeicao_que_pede_revisao(self):
         f = funcao("03_transformacao_carga.ipynb", "para_revisar")
         self.assertTrue(f("obrigatório nulo: ementa") and f("data fora do intervalo") and f("deputado fora da dimensão"))
@@ -81,10 +86,16 @@ class Notebooks(unittest.TestCase):
         self.assertEqual(f([senado, depois]), ("2026-11-25", "enviada ao Senado"))
         self.assertIsNone(f([depois, {"dataHora": "2026-12-01", "despacho": "Aprovado o requerimento de urgência."}]))
 
+    def test_disputa_critica_olha_os_tres_primeiros(self):
+        f, criticos = funcao("04_camada_ia.ipynb", "disputa_critica"), [False, True, False, False, False]
+        self.assertTrue(f([0, 2, 1, 3, 4], criticos))
+        self.assertFalse(f([0, 2, 3, 1, 4], criticos))
+
     def test_desempate_so_aceita_uma_das_opcoes(self):
         f, temas = funcao("04_camada_ia.ipynb", "interpretar_desempate"), ["Saúde", "Educação", "Trabalho e Emprego"]
-        self.assertEqual([f(r, temas) for r in ("Saúde", "educação.", "3", " 2. ")], ["Saúde", "Educação", "Trabalho e Emprego", "Educação"])
-        self.assertEqual([f(r, temas) for r in ("Agronegócio", "4", "0", "", "Nenhum destes")], [None] * 5)
+        self.assertEqual([f(r, temas) for r in ("Saúde", "educação.", "3", " 2. ", "1. Saúde")],
+                         ["Saúde", "Educação", "Trabalho e Emprego", "Educação", "Saúde"])
+        self.assertEqual([f(r, temas) for r in ("Agronegócio", "4", "0", "", "Nenhum destes", "NENHUMA")], [None] * 6)
 
 
 if __name__ == "__main__":

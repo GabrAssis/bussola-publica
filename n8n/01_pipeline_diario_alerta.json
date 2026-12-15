@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "ade6f57a-3940-4b36-882d-182834ae928e",
+      "id": "654ea9d5-5ebd-4c58-a5ce-06b0270bcfc6",
       "name": "Todo dia 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -25,7 +25,7 @@
       "parameters": {
         "jsCode": "// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo.\n// Só o agendamento gera \"n8n-...\" (conta como carga automática do dia). Execução pelo botão de teste gera\n// \"n8nteste-...\": roda igual, mas não impede o cron de segurança das 6h30 nem conta como a carga diária.\n// No n8n, $execution.mode vale 'test' no botão de teste e 'production' no agendamento.\nconst prefixo = ['test', 'manual'].includes($execution.mode) ? 'n8nteste' : 'n8n';\nreturn [{ json: { disparo: `${prefixo}-${$execution.id}-${Date.now()}` } }];"
       },
-      "id": "3dfeee21-52e9-4d03-b277-ee2fd469bd7b",
+      "id": "f2b289a8-b04a-453b-bec4-9ba201b42896",
       "name": "Gera id do disparo",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -54,7 +54,7 @@
         "jsonBody": "={{ JSON.stringify({ ref: \"main\", inputs: { dias: \"3\", disparo: $json.disparo } }) }}",
         "options": {}
       },
-      "id": "67e07d06-12b8-438b-adbf-66c87797dbe6",
+      "id": "b336c85e-9ef9-4087-b3c5-4d5a781ad150",
       "name": "Dispara pipeline (GitHub Actions)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -74,7 +74,7 @@
       "parameters": {
         "jsCode": "// O GitHub recusou o disparo (token, permissão, indisponibilidade)\nreturn [{ json: { status: 'o GitHub recusou o disparo do pipeline: ' + ($json.error?.message ?? 'erro desconhecido') } }];"
       },
-      "id": "ef9e4b0c-8113-49a3-b2c9-b0b9f5c8dcc9",
+      "id": "b62531a4-57ba-4ee3-a7b3-698601e95d31",
       "name": "Disparo recusado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -88,7 +88,7 @@
         "amount": 3,
         "unit": "minutes"
       },
-      "id": "f3c153fd-27d5-47d2-904f-02db2d52e91a",
+      "id": "2f69ef29-e3ec-43c5-bf3d-02fc2d81baed",
       "name": "Espera 3 min",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -105,7 +105,7 @@
           "queryReplacement": "={{ $('Gera id do disparo').first().json.disparo }}"
         }
       },
-      "id": "c937af8c-9c71-4cd9-8735-c988f67231b3",
+      "id": "51ed8142-d96f-4d4c-b070-3435a2228f79",
       "name": "Status deste disparo",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -128,7 +128,7 @@
       "parameters": {
         "jsCode": "// Decide o próximo passo olhando o status da execução deste disparo\nconst MAX = 15;                                   // 15 consultas × 3 min = 45 min (timeout do job no Actions)\nconst entrada = $input.first().json;\n// banco fora do ar: a consulta de status cai aqui pela saída de erro e conta como \"ainda sem resposta\" (tenta de novo em 3 min)\nconst r = entrada.status ? entrada : { status: 'banco indisponível: ' + (entrada.error?.message ?? entrada.error ?? 'sem detalhe') };\nconst tentativa = $runIndex + 1;\nlet decisao = 'esperar';\nif (r.status === 'sucesso') decisao = 'ok';\nelse if (r.status === 'erro') decisao = 'falha';\nelse if (tentativa >= MAX) decisao = 'falha';\nconst motivo = decisao === 'falha' && r.status !== 'erro'\n  ? `sem resposta depois de ${tentativa * 3} min (status: ${r.status})` : r.status;\nreturn [{ json: { ...r, tentativa, decisao, status: motivo } }];"
       },
-      "id": "d984b521-f2a1-47a1-8027-c7b51e6e06f3",
+      "id": "a74395c9-f550-4f1e-ba82-4fd4ef6e40cc",
       "name": "Decide",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -158,7 +158,7 @@
         },
         "options": {}
       },
-      "id": "3693dbcc-07e8-4785-a588-957e00d771fc",
+      "id": "a3aca602-3938-4af1-9d65-5fd5810da8cf",
       "name": "Pipeline OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -188,7 +188,7 @@
         },
         "options": {}
       },
-      "id": "670942b5-b533-4a75-a3e3-49d74fa79c15",
+      "id": "4d469b8e-6b7f-4d86-8ff2-d8d774a96330",
       "name": "Ainda rodando?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -200,12 +200,12 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select a.id_proposicao, p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,\n       coalesce(case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)\n       and p.resumo_verificado then p.resumo_executivo end, p.ementa) as texto, p.situacao,\n       'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link\nfrom alertas a\njoin proposicoes p using (id_proposicao)\njoin temas t using (id_tema)\nwhere a.enviado_em is null and a.id_execucao <= $1   -- tudo o que ainda não foi entregue, até a execução de hoje\norder by p.relevancia desc;",
+        "query": "select a.id_proposicao, p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,\n       coalesce(case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)\n       and p.resumo_verificado then p.resumo_executivo end, p.ementa) as texto, p.situacao,\n       'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link\nfrom alertas a\njoin proposicoes p using (id_proposicao)\njoin temas t using (id_tema)\nwhere a.enviado_em is null and t.critico and a.id_execucao <= $1   -- tudo o que ainda não foi entregue, até a execução de hoje\norder by p.relevancia desc;",
         "options": {
           "queryReplacement": "={{ $json.id_execucao }}"
         }
       },
-      "id": "f1211d24-2905-4709-8caa-ce4da95beeea",
+      "id": "8ce923cb-73cd-4914-a138-64c070ac5cff",
       "name": "Busca alertas pendentes",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -229,7 +229,7 @@
       "parameters": {
         "jsCode": "// Monta o HTML do alerta com TODAS as proposições críticas dos lotes pendentes\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nconst falhas = Number($('Decide').last().json.falhas_api || 0);   // carga parcial: algumas chamadas da API falharam\nif (itens.length === 0 && falhas === 0) return [];   // nada crítico novo e carga completa → não envia e-mail\nconst aviso = falhas ? `<p style=\"background:#fffbea;border:1px solid #f6e05e;padding:8px;font-size:13px\">⚠️ Carga parcial: ${falhas} consulta(s) à API da Câmara falharam ou vieram vazias hoje. O que faltou é buscado de novo na próxima execução; esta lista pode estar incompleta.</p>` : '';\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${esc(String(r.tema).toUpperCase())} · relevância ${esc(r.relevancia)}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${esc(r.situacao || 'não informada')}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  ${aviso}\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nconst assunto = itens.length ? `🚨 ${itens.length} proposição(ões) em tema crítico` : '⚠️ Carga parcial, sem proposição crítica nova';\nreturn [{ json: { assunto: `${assunto} — ${new Date().toLocaleDateString('pt-BR')}`, html,\n                  ids: itens.map(r => String(r.id_proposicao)).join(' ') || '0' } }];   // separador espaço: o n8n quebra parâmetros de consulta na vírgula; '0' = nenhuma, porque ele descarta parâmetro vazio"
       },
-      "id": "7e635e8d-cbfe-4445-abe2-e6baeb5fdcb4",
+      "id": "234b23db-e9c5-4947-8037-93c64eaf9ed4",
       "name": "Monta e-mail de alerta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -247,7 +247,7 @@
           "appendAttribution": false
         }
       },
-      "id": "1ae6b22b-3cd8-481b-9e9d-a7e4836fb567",
+      "id": "b1b3645f-5fa4-427a-8d79-aba6c686fc6f",
       "name": "Envia alerta",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -274,7 +274,7 @@
           "queryReplacement": "={{ $('Monta e-mail de alerta').first().json.ids }}"
         }
       },
-      "id": "8cf1cae1-5f13-458a-b3c8-970b0cb75c83",
+      "id": "67e87fb9-7b86-46ce-9277-064b10b8f1cf",
       "name": "Marca alertas como enviados",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -302,7 +302,7 @@
           "appendAttribution": false
         }
       },
-      "id": "99f76292-5d36-4314-be37-31efbb2011b6",
+      "id": "599ffc78-4902-4ce3-8d34-2e6c5e64faa2",
       "name": "Avisa falha do pipeline",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

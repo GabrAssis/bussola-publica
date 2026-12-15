@@ -60,7 +60,7 @@ header.denso::before{background:rgba(8,20,42,.8)}
 header.claro::before{opacity:0}header.claro::after{opacity:1}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){header{background:#0a1830}header.claro{background:#f3f7fd}}
 header :focus-visible{outline:2px solid #8db8ff;outline-offset:3px;border-radius:8px}
-.logo{display:flex;align-items:center;gap:14px;flex:none;width:var(--lado);padding:0 24px 0 28px;border:0;border-right:1px solid var(--borda);background:none;color:var(--tx);text-align:left;cursor:pointer;font:inherit}
+.logo{display:flex;align-items:center;gap:14px;flex:none;width:var(--lado);padding:0 24px 0 28px;border:0;background:none;color:var(--tx);text-align:left;cursor:pointer;font:inherit}
 .logo .needle{width:42px;height:42px;flex:none}
 .logo .needle .aro{stroke:var(--aro)}.logo .needle .rosa{fill:var(--rosa)}.logo .needle .eixo{fill:var(--eixo)}
 .logo .needle .agulha{transform-origin:32px 32px;transform:rotate(32deg);animation:needle 9s cubic-bezier(.45,0,.3,1) infinite}
@@ -518,7 +518,7 @@ h2.title{font-weight:300;font-size:clamp(32px,4.2vw,60px);line-height:1.04;lette
   #apresentacao.active{padding-left:var(--lado)}
   #apresentacao .progresso{display:none}
   .lado{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:var(--lado);z-index:40;
-    background:var(--noite);color:var(--texto-noite);border-right:1px solid var(--linha-noite);overflow:hidden;padding:calc(var(--header) + 30px) 0 26px}
+    background:var(--noite);color:var(--texto-noite);overflow:hidden;padding:calc(var(--header) + 30px) 0 26px}
 }
 .lado-formas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .lado-formas circle{fill:none;stroke:rgba(255,255,255,.06);stroke-width:1}
@@ -1072,7 +1072,7 @@ footer{font-size:12.5px}
       </div>
       <div class="trilho" id="trilhoIA">
         <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 01 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas <button class="info" type="button" data-info="m_triadas" aria-label="Como é calculado">i</button></div></article>
-        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros ou, se nenhum servir, entre os 15. Ele não pode inventar tema.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM <button class="info" type="button" data-info="m_desempate" aria-label="Como é calculado">i</button></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>LLM onde há risco</h3><p>Se há tema crítico entre os 3 mais próximos, um modelo mais forte confirma entre os 15. Nos outros quase empates, um LLM desempata. Ele não pode inventar tema.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM <button class="info" type="button" data-info="m_desempate" aria-label="Como é calculado">i</button></div></article>
         <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 03 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período <button class="info" type="button" data-info="m_resumos" aria-label="Como é calculado">i</button></div></article>
         <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 04 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas <button class="info" type="button" data-info="k_custo" aria-label="Como é calculado">i</button></div></article>
         <article class="ia-card mail-card" data-zoom="img/email-radar.png" data-leg="Modelo do e-mail do radar semanal, com dados reais" tabindex="0" role="button" aria-label="Ampliar o modelo do e-mail do radar semanal"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver o e-mail</span><div class="mail"><div class="bar"><span class="pt-am"></span>Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
@@ -1167,7 +1167,7 @@ footer{font-size:12.5px}
       </div>
       <div class="box">
         <h3>Proposições por tema <button class="info" type="button" data-info="g_temas" aria-label="Como é calculado">i</button></h3>
-        <div class="sub">Classificação automática por embeddings, com desempate por LLM</div>
+        <div class="sub">Classificação automática por embeddings, com LLM nos temas críticos e nos quase empates</div>
         <div class="ctrl" id="temaCtrl"><button class="chip on" data-k="qtd">30 dias</button><button class="chip" data-k="qtd_7d">Últimos 7 dias</button></div>
         <div class="legend"><span><i style="background:var(--series-2)"></i>Tema crítico</span><span><i style="background:var(--series-1)"></i>Demais temas</span></div>
         <div class="bars" id="chartTemas"></div>
@@ -1378,13 +1378,29 @@ footer{font-size:12.5px}
           <li>A <b>similaridade de cosseno</b> com cada tema é calculada de uma vez (<code>P @ M.T</code> com vetores normalizados). O tema é o de maior similaridade.</li>
           <li>A <b>margem</b> (1º − 2º colocado) mede a dúvida da classificação.</li>
         </ol>
-        <h3>A+ · Desempate por LLM (híbrido)</h3>
-        <p>O teste com 10 proposições mostrou um acordo internacional de serviços aéreos caindo em "Trabalho" com margem 0,003. Quando a <b>margem é menor que 0,03</b>, um LLM escolhe <b>entre os 3 temas mais próximos</b> ou, se nenhum servir, entre os 15 (temperatura 0). Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. O teste também revelou dois temas que faltavam: <i>Relações Exteriores e Acordos</i> e <i>Radiodifusão</i>. Este último sozinho reúne 19% das proposições, que são renovações de rádio e TV.</p>
+        <h3>A+ · LLM onde o embedding não basta (híbrido)</h3>
+        <p><b>Confirmação de tema crítico.</b> Errar aqui gera alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto e deixava de fora 48 que eram críticas. Por isso, sempre que um tema crítico está entre os 3 primeiros, o <code>gpt-4.1-mini</code> decide entre os 15 temas, com a descrição de cada um e estes critérios:</p>
+<pre>[system] Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
+não o meio usado nem um termo que aparece de passagem.
+Critérios:
+- Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
+  ou orçamento e dívida públicos. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
+- Trabalho e Emprego: relações de trabalho em geral. Carreira, cargo e gratificação de servidor público são Administração Pública e Política.
+- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra de uso de inteligência artificial;
+  uso acessório de meio digital não basta.
+
+Temas: {os 15, numerados, com a descrição}
+
+[user] Ementa: {ementa}
+Palavras-chave: {keywords}
+Responda APENAS com o número do tema.</pre>
+        <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>.</p>
 <pre>Ementa de uma proposição legislativa brasileira:
 {ementa}
 
 Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
-Responda APENAS com o nome exato de uma das opções.</pre>
+Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o assunto, NENHUMA.</pre>
+        <p>O teste inicial com 10 proposições também revelou dois temas que faltavam: <i>Relações Exteriores e Acordos</i> e <i>Radiodifusão</i>. Este último reúne 19% das proposições, que são renovações de rádio e TV.</p>
         <h3>Relevância (regra transparente)</h3>
         <table><tr><th>Componente</th><th class="num">Pontos</th></tr>
           <tr><td>Tipo: PEC · MPV · PLP · PL · PDL</td><td class="num">40 · 35 · 30 · 20 · 10</td></tr>
@@ -1393,16 +1409,18 @@ Responda APENAS com o nome exato de uma das opções.</pre>
           <tr><td>Similaridade com o tema (0 a 1) × 15</td><td class="num">5 a 10, na prática</td></tr>
         </table>
         <h3>B · Resumo executivo</h3>
-        <p><code>gpt-4o-mini</code>, <code>temperature=0.2</code>, <code>max_tokens=220</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
+        <p><code>gpt-4.1-mini</code>, <code>temperature=0.2</code>, <code>max_tokens=220</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
 <pre>[system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
 Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
 
-[user] Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro,
-sem juridiquês, começando cada linha pelo rótulo indicado:
+[user] Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
 O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer de quê, NÃO conclua o efeito (excluir pode
+significar proteger): escreva que a proposta altera a lei tal quanto ao assunto tal e que a ementa não detalha o efeito.
+Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
@@ -1423,7 +1441,7 @@ Ementa: {ementa}</pre>
           <tr><td><b>Radar semanal</b><br><small class="mono">n8n/02_radar_semanal_email.json</small></td><td>Segunda, 08:00</td><td>Consulta <code>vw_top5_email</code> e o volume por tema e envia o e-mail executivo com as 5 mais relevantes, com resumo da IA.</td></tr>
           <tr><td><b>GitHub Actions</b><br><small class="mono">.github/workflows/pipeline.yml</small></td><td>Disparo do n8n + cron 06:30 (segurança)</td><td>Instala dependências, roda <code>pipeline.py</code> e guarda como artefato o JSON bruto e os notebooks executados (14 dias).</td></tr>
         </table>
-        <p>Credenciais do n8n: Postgres com o usuário <code>n8n_bussola</code> no fluxo diário (lê o necessário e só escreve <code>alertas.enviado_em</code>) e <code>leitor</code> no radar semanal (só consulta), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
+        <p>Credenciais do n8n: Postgres com o usuário <code>n8n_bussola</code> nos dois fluxos (lê o necessário e só escreve <code>alertas.enviado_em</code>), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
         <p><b>Evidência:</b> teste manual dos dois workflows em 15/12/2026, de madrugada. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o aviso de carga parcial, porque a API da Câmara estava instável; o semanal enviou o radar.</p>
         <p><b>Status da operação:</b> os dois fluxos atuais estão importados e ativos no n8n Cloud, e o cron do Actions (06:30) está ativo; a primeira execução agendada é a de 15/12/2026. As execuções 25 e 26 (14/12) percorreram o caminho completo do n8n, com alerta enviado e marcado, mas foram disparadas pelo botão de teste; por isso foram reclassificadas no banco como teste manual. Todas as execuções até a 37 são testes ou cargas manuais. Na 34 a API da Câmara respondeu com listas vazias e a carga apagou despesas boas; elas foram restauradas do bruto e, desde então, resposta vazia não apaga nada e deixa a carga parcial. O botão de teste do n8n gera id <code>n8nteste-…</code> e fica registrado como manual: só o agendamento das 6h (id <code>n8n-…</code>) e o cron contam como carga automática do dia, então um teste não impede a rede de segurança das 6h30.</p>
         <p><b>Falha pontual da API:</b> acima de 5% numa etapa, a execução para com erro. Abaixo disso, a carga segue como <b>parcial</b> (<code>falhas_api</code>) e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.</p>
@@ -1515,7 +1533,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
         <ul>
           <li>A IA lê a <b>ementa</b>, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.</li>
           <li>A classificação foi avaliada por um LLM juiz em 72 proposições (<code>docs/avaliacao_ia.md</code>), mas não por pessoas em amostra grande. As de margem baixa, já decididas pelo LLM, são o ponto de partida para uma conferência por amostragem.</li>
-          <li>A execução diária reprocessa 3 dias: mudanças de situação em proposições mais antigas só entram numa recarga maior.</li>
+          <li>A carga diária atualiza a situação das proposições que tramitaram nos 3 dias da janela, entre as apresentadas nos últimos 90 dias. Mais antigas que isso só mudam numa recarga maior.</li>
           <li>A proposição votada sai do prefixo do id da votação (<code>id_proposicao_votada</code>), sem chave estrangeira: a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.</li>
           <li>As despesas seguem o mês de competência da cota, e não a data do documento. Notas chegam até 90 dias depois: a carga diária refaz o mês anterior e a de segunda-feira, os três anteriores. Os meses recentes sempre crescem um pouco.</li>
         </ul>
@@ -1754,7 +1772,7 @@ function render(){
     barras($("#chartTemas"), t, {rotulo: x => x.tema, valor: x => +x[chave], cor: x => x.critico ? "var(--series-2)" : "var(--series-1)",
       extra: x => `<br>${x.critico ? "Tema crítico · " : ""}similaridade média ${fmt(x.similaridade_media, 2)} · ${fmt(x.desempate_llm)} decididas por LLM`});
     tabela($("#tblTemas"), [{t:"Tema", f:x => esc(x.tema)}, {t:"Crítico", f:x => x.critico ? "sim" : "—"}, {t:rotuloPeriodo, num:1, f:x => fmt(x.qtd)},
-      {t:"7 dias", num:1, f:x => fmt(x.qtd_7d)}, {t:"Desempate LLM", num:1, f:x => fmt(x.desempate_llm)}], t);
+      {t:"7 dias", num:1, f:x => fmt(x.qtd_7d)}, {t:"Decididas por LLM", num:1, f:x => fmt(x.desempate_llm)}], t);
   };
   $$("#temaCtrl .chip").forEach(c => c.onclick = () => { chave = c.dataset.k; $$("#temaCtrl .chip").forEach(x => x.classList.toggle("on", x === c)); desenhaTemas(); });
   desenhaTemas();
@@ -1785,7 +1803,7 @@ function render(){
     {t:"Origem", f:x => ({n8n:"n8n · 06h", agendado:"cron de segurança", manual:"teste manual"})[x.origem] || "—"}], V.dash_execucoes.slice(0, 8));
 
   // custos
-  const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", resumo_executivo:"Resumo executivo (LLM)", verificacao_resumo:"Checagem dos resumos (LLM)"};
+  const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", confirmacao_tema:"Confirmação de tema crítico (LLM)", resumo_executivo:"Resumo executivo (LLM)", verificacao_resumo:"Checagem dos resumos (LLM)"};
   const cs = V.dash_custos;
   tabela($("#tblCustos"), [{t:"Etapa", f:x => x.total ? "<b>Total</b>" : (nomes[x.etapa] || esc(x.etapa))}, {t:"Modelo", f:x => `<span class="mono">${esc(x.modelo)}</span>`}, {t:"Itens", num:1, f:x => fmt(x.itens)}, {t:"US$", num:1, f:x => fmt(x.custo_usd, 4)}],
     [...cs, {total:true, etapa:"", modelo:"", itens: cs.reduce((s, x) => s + +x.itens, 0), custo_usd: cs.reduce((s, x) => s + +x.custo_usd, 0)}]);
@@ -1860,7 +1878,7 @@ const GLOSSARIO = [
  ["IA","Embedding","A IA transforma um texto numa lista de 1.536 números que representam o seu significado. Textos parecidos viram números parecidos."],
  ["IA","Similaridade de cosseno","Uma conta que mede o quanto dois embeddings \"apontam para o mesmo lado\". Quanto mais perto de 1, mais parecidos são os textos."],
  ["IA","Margem","A diferença entre o tema mais parecido e o segundo. Margem pequena quer dizer que a IA ficou em dúvida."],
- ["IA","Desempate híbrido","Quando a margem é pequena, um LLM escolhe entre os 3 temas mais próximos. É barato e só acontece onde há dúvida."],
+ ["IA","Desempate híbrido","Embeddings classificam a maioria; um LLM entra quando há tema crítico em disputa ou quando dois temas quase empatam. É barato e só acontece onde o erro custa caro."],
  ["IA","Prompt","A instrução escrita que enviamos ao LLM. Os nossos prompts estão na documentação."],
  ["IA","Token","Pedaço de texto (mais ou menos 3/4 de uma palavra) que os modelos usam para medir e cobrar o uso."],
  ["IA","pgvector","Extensão do PostgreSQL que guarda embeddings e faz buscas por significado."],
@@ -2068,7 +2086,7 @@ function indicadoresDe(V, todos){
      dor:"Dá para prever o voto? Coesão alta indica voto em bloco, então a orientação da liderança ajuda a antecipar o resultado."},
     {rot:"Escala (estimativa)", info:"i_escala", v: "~" + fmt(I.horas_poupadas), u:"h de leitura", d:`estimativa: ${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min por proposição (premissa, não medido) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} de IA por proposição`,
      dor:"Cada cliente novo exigia mais horas de analista."},
-    {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% foram quase empates entre dois temas, já decididos pelo LLM`,
+    {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% passaram por LLM: tema crítico em disputa ou quase empate`,
      dor:"Posso confiar na classificação sem ler tudo de novo?"},
     {rot:"Saúde da automação", info:"i_saude", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "completas" : "aguardando 06h",
      d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (n8n às 06h) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
@@ -2165,7 +2183,7 @@ function renderDashExtra(V){
   // revisão da IA
   tabela($("#tblRevisar"), [{t:"Proposição", f:x => `<a href="${url(x.link)}" target="_blank" rel="noopener">${esc(x.identificacao)}</a>`},
     {t:"Tema atribuído", f:x => esc(x.tema)}, {t:"Margem", num:1, f:x => fmt(x.margem, 3)},
-    {t:"Decidido por", f:x => x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
+    {t:"Decidido por", f:x => x.metodo === "llm_confirmacao" ? "LLM (confirmação)" : x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
 
   // saúde
   const I = (V.dash_indicadores || [])[0] || {};
@@ -2201,7 +2219,7 @@ function manchetes(V){
       "Valores líquidos: passagens canceladas entram como estorno e já estão descontadas.");
   set(6, (+I.execucoes ? `<b>${fmt(I.pct_sucesso, 1)}%</b> das execuções automáticas terminaram completas` + (+I.execucoes_parciais ? ` (${fmt(I.execucoes_parciais)} parcial${+I.execucoes_parciais > 1 ? "is" : ""})` : "") : `A primeira execução automática roda às 06h`)
         + `, e <b>${fmt(100 - I.pct_desempate_llm, 1)}%</b> dos temas saíram direto dos embeddings.`,
-      `O LLM só entra nos quase empates (${fmt(I.pct_desempate_llm, 1)}% dos casos) e decide sozinho; nada fica parado esperando alguém. Os de tema crítico com menor margem ficam listados para conferência por amostragem. Testes manuais não entram na conta da saúde.`);
+      `O LLM entra quando há tema crítico em disputa ou quase empate (${fmt(I.pct_desempate_llm, 1)}% dos casos) e decide sozinho; nada fica parado esperando alguém. Os de tema crítico com menor margem ficam listados para conferência por amostragem. Testes manuais não entram na conta da saúde.`);
 }
 function animarExtras(){
   $$(".panel.active #chartSemanas .barra").forEach(b => b.style.height = b.dataset.h + "%");
@@ -2338,7 +2356,7 @@ const INFO = {
   i_origem:{g:"Indicadores", t:"Quem propõe", c:"Percentual de proposições cujo primeiro autor é um deputado. O restante vem de comissões, do Poder Executivo e de outros órgãos.", f:"dash_origem"},
   i_coesao:{g:"Indicadores", t:"Coesão partidária", c:"Em cada votação nominal, vemos qual foi o voto da maioria do partido (Sim ou Não) e contamos quantos deputados votaram igual. A média é ponderada pelo número de votos. Partidos com menos de 100 votos ficam fora.", f:"dash_coesao"},
   i_escala:{g:"Indicadores", t:"Escala (estimativa)", c:"Estimativa, não medição: proposições classificadas pela IA × 6 minutos de leitura que um analista gastaria, divididos por 60. O custo de IA por proposição vem dos tokens reais.", f:"dash_indicadores.horas_poupadas"},
-  i_classificacao:{g:"Indicadores", t:"Classificação da IA", c:"Percentual de proposições cujo tema saiu direto da comparação por embeddings (similaridade de cosseno entre a ementa e a descrição de cada tema). Quando os dois temas mais próximos ficam a menos de 0,03 um do outro, um LLM escolhe entre os 3 mais próximos (ou entre os 15, se nenhum servir) e a classificação segue, sem depender de ninguém. Os de tema crítico com menor margem aparecem no dashboard só para conferência por amostragem.", f:"dash_indicadores.pct_desempate_llm"},
+  i_classificacao:{g:"Indicadores", t:"Classificação da IA", c:"Percentual de proposições cujo tema saiu direto da comparação por embeddings (similaridade de cosseno entre a ementa e a descrição de cada tema). Se há tema crítico entre os 3 mais próximos, um modelo mais forte decide entre os 15; nos demais quase empates (menos de 0,03 de diferença), um LLM desempata e a classificação segue, sem depender de ninguém. Os de tema crítico com menor margem aparecem no dashboard só para conferência por amostragem.", f:"dash_indicadores.pct_desempate_llm"},
   i_saude:{g:"Indicadores", t:"Saúde da automação", c:"Percentual das execuções automáticas do período (n8n às 6h e cron de segurança do GitHub Actions) que terminaram completas: sucesso sem nenhuma chamada da API com falha. Carga parcial (sucesso com falhas da API, refeita pelo cron e pela recuperação) aparece à parte e não conta como sucesso. Testes manuais não entram na conta.", f:"dash_indicadores.pct_sucesso, execucoes_parciais"},
   // KPIs do resumo executivo
   k_proposicoes:{g:"Resumo executivo", t:"Proposições normativas", c:"Proposições apresentadas no período dos 5 tipos que podem virar norma: PEC, MPV, PLP, PL e PDL.", f:"dash_resumo.proposicoes"},
@@ -2349,11 +2367,11 @@ const INFO = {
   k_custo:{g:"Resumo executivo", t:"Custo total da IA", c:"Soma do custo de todas as chamadas de IA desde a primeira carga: tokens de entrada e saída de cada chamada × preço do modelo.", f:"ia_custos"},
   // métricas dos cartões de IA
   m_triadas:{g:"Camada de IA", t:"Proposições classificadas", c:"Proposições do período que já têm tema atribuído pela IA.", f:"dash_indicadores.triadas"},
-  m_desempate:{g:"Camada de IA", t:"% decididas pelo LLM", c:"Percentual de proposições em que os dois temas mais próximos quase empataram (margem menor que 0,03) e o LLM escolheu entre os 3 primeiros.", f:"dash_indicadores.pct_desempate_llm"},
+  m_desempate:{g:"Camada de IA", t:"% decididas pelo LLM", c:"Percentual de proposições cujo tema foi decidido por LLM: havia tema crítico entre os 3 mais próximos, ou os dois primeiros quase empataram (margem menor que 0,03).", f:"dash_indicadores.pct_desempate_llm"},
   m_resumos:{g:"Camada de IA", t:"Resumos no período", c:"Proposições do período com resumo executivo publicado: gerado por LLM, aprovado na checagem de fidelidade e ainda em dia com a ementa, a situação e o regime atuais. O resumo é feito só para tema crítico e para as 20 mais relevantes da semana.", f:"dash_resumo.resumos_ia"},
   // gráficos do dashboard
   g_semanas:{g:"Gráficos do dashboard", t:"Proposições críticas por semana", c:"Cada coluna soma as proposições dos temas críticos apresentadas naquela semana (segunda a domingo). A última coluna, em cinza, é a semana em curso, ainda incompleta.", f:"dash_tema_semana"},
-  g_temas:{g:"Gráficos do dashboard", t:"Proposições por tema", c:"Quantas proposições do período caíram em cada tema. O tema é o de maior similaridade de cosseno entre a ementa e a descrição do tema; em quase empate, o LLM decide.", f:"dash_temas"},
+  g_temas:{g:"Gráficos do dashboard", t:"Proposições por tema", c:"Quantas proposições do período caíram em cada tema. O tema é o de maior similaridade de cosseno entre a ementa e a descrição do tema; com tema crítico em disputa ou quase empate, o LLM decide.", f:"dash_temas"},
   g_urgentes:{g:"Gráficos do dashboard", t:"Em urgência, nos temas críticos", c:"Proposições dos temas críticos em regime de urgência ou prioridade, da mais para a menos relevante.", f:"dash_urgentes"},
   g_funil:{g:"Gráficos do dashboard", t:"Em que etapa estão", c:"A situação de cada proposição é agrupada em 6 etapas: protocolo e despacho, comissões, pronta para votar, aprovada pela Câmara, encerrada sem aprovação, e finalizada sem resultado informado pela Câmara. Azul mostra todas; verde, só as críticas.", f:"dash_funil"},
   g_top:{g:"Gráficos do dashboard", t:"As mais relevantes", c:"Relevância = pontos pelo tipo (PEC 40, MPV 35, PLP 30, PL 20, PDL 10) + 20 se está em urgência + 25 se o tema é crítico + similaridade com o tema × 15. A lista vai da maior para a menor nota.", f:"dash_top"},
@@ -2363,9 +2381,9 @@ const INFO = {
   g_coesao:{g:"Gráficos do dashboard", t:"Coesão partidária", c:"Percentual dos votos Sim ou Não do partido que acompanharam a maioria do próprio partido em cada votação nominal. Só partidos com 100 votos ou mais.", f:"dash_coesao"},
   g_partidos:{g:"Gráficos do dashboard", t:"Como cada partido votou", c:"Percentual de votos \"Sim\" entre todos os votos do partido nas votações nominais do Plenário. Só partidos com 100 votos ou mais.", f:"dash_partidos"},
   g_despesas:{g:"Gráficos do dashboard", t:"Para onde vai a cota parlamentar", c:"Soma do valor líquido por tipo de despesa. Estornos entram negativos, então cada total já vem descontado.", f:"dash_despesas"},
-  g_revisar:{g:"Gráficos do dashboard", t:"Para conferir por amostragem", c:"Margem = similaridade do 1º tema menos a do 2º. Quanto menor a margem, maior a dúvida da IA. Esses casos já foram decididos (pelo LLM quando a margem é menor que 0,03; se ele não escolher uma das opções, fica o tema mais parecido, com essa marca); a lista mostra os de tema crítico com menor margem, para quem quiser conferir alguns. Não é uma fila obrigatória.", f:"dash_revisar"},
+  g_revisar:{g:"Gráficos do dashboard", t:"Para conferir por amostragem", c:"Margem = similaridade do 1º tema menos a do 2º. Quanto menor a margem, maior a dúvida da IA. Esses casos já foram decididos (pelo LLM, por haver tema crítico em disputa ou quase empate); a lista mostra os de tema crítico com menor margem, para quem quiser conferir alguns. Não é uma fila obrigatória.", f:"dash_revisar"},
   g_saude:{g:"Gráficos do dashboard", t:"Saúde da automação", c:"Execuções automáticas do período, percentual com sucesso, duração média e horas desde a última carga bem-sucedida. A tabela mostra as últimas execuções, inclusive os testes manuais, com a origem de cada uma.", f:"dash_indicadores · dash_execucoes"},
-  g_custos:{g:"Gráficos do dashboard", t:"Custo da IA", c:"Cada chamada grava os tokens reais e o custo (tokens × preço do modelo). A tabela soma por etapa: embeddings dos temas, embeddings das proposições, desempate e resumo.", f:"dash_custos"},
+  g_custos:{g:"Gráficos do dashboard", t:"Custo da IA", c:"Cada chamada grava os tokens reais e o custo (tokens × preço do modelo). A tabela soma por etapa: embeddings dos temas, embeddings das proposições, confirmação de tema crítico, desempate, resumo e checagem.", f:"dash_custos"},
 };
 function infoBtn(k){ return k && INFO[k] ? `<button class="info" type="button" data-info="${k}" aria-label="Como é calculado: ${INFO[k].t}">i</button>` : ""; }
 function renderCalculos(){

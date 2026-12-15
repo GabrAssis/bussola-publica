@@ -1,7 +1,7 @@
 """Avaliação da camada de IA: classificação de tema e fidelidade dos resumos.
 
 Uso: python scripts/avaliar_ia.py [--por-faixa 24] [--resumos 40]
-Só LÊ o banco. Usa um modelo mais forte (gpt-4.1-mini) como juiz independente:
+Só LÊ o banco. Usa um modelo mais forte (gpt-4.1) como juiz independente:
   1. Classificação: amostra estratificada por faixa de margem (quase empate decidido pelo LLM, margem média, margem alta)
      e por criticidade do tema. O juiz recebe a ementa e os 15 temas (com descrição), SEM ver o tema atribuído, e escolhe
      o melhor. Depois julga se o tema atribuído é aceitável. Medimos concordância exata e aceitabilidade por faixa.
@@ -27,8 +27,8 @@ from sqlalchemy import create_engine, text
 
 RAIZ = Path(__file__).resolve().parent.parent
 load_dotenv(RAIZ / ".env")
-JUIZ = "gpt-4.1-mini"
-PRECO = (0.40, 1.60)                       # US$ por 1 milhão de tokens (entrada, saída)
+JUIZ = "gpt-4.1"                          # diferente (e mais forte) que os modelos do pipeline: o juiz não avalia a si mesmo
+PRECO = (2.00, 8.00)                       # US$ por 1 milhão de tokens (entrada, saída)
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--por-faixa", type=int, default=24)
@@ -123,7 +123,7 @@ ponderada = {col: sum(peso_base.get(e, 0) * v for e, v in taxas[col].items()) / 
 part_empate = props["faixa"].astype(str).str.startswith("quase").mean()
 
 md = [f"# Avaliação da camada de IA\n",
-      f"Gerado por `scripts/avaliar_ia.py` em {datetime.now():%d/%m/%Y %H:%M}. Juiz: `{JUIZ}` (mais forte que o `gpt-4o-mini` do pipeline), "
+      f"Gerado por `scripts/avaliar_ia.py` em {datetime.now():%d/%m/%Y %H:%M}. Juiz: `{JUIZ}` (mais forte que o `gpt-4o-mini` e o `gpt-4.1-mini` do pipeline), "
       f"temperatura 0. Custo da avaliação: US$ {custo:.4f} ({tokens[0]} tokens de entrada, {tokens[1]} de saída).\n",
       "**Como ler:** é uma avaliação automática (LLM como juiz), feita sobre uma amostra estratificada. Ela não substitui uma "
       "rodada humana, mas mostra onde a classificação erra mais e se a margem é um bom sinal de dúvida. *Concordância* = o juiz, "
@@ -155,7 +155,7 @@ inv = resumos[~resumos["fiel"]] if len(resumos) else resumos
 if len(inv):
     md += ["| Proposição | O que o juiz apontou |", "|---|---|"] + [f"| {r.identificacao} | {" ".join(r.veredito.split()).replace('|', '/')[:220]} |" for r in inv.itertuples()]
 md += ["", "## Como isso entra na operação",
-       "- A margem é usada como sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
+       "- Quando há tema crítico entre os 3 mais próximos, o `gpt-4.1-mini` decide entre os 15 temas. Nos demais, a margem é o sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
        "ficam listados no dashboard para conferência por amostragem. O juiz oscila mesmo com temperatura 0: em três rodadas de 14/12/2026 sobre a mesma amostra, a concordância por faixa variou até 12 pontos, então diferenças entre a faixa média e a dos quase empates não são conclusivas.",
        "- Os resumos só são publicados depois de duas travas: formato (3 linhas: o que muda · quem é afetado · status) e fidelidade "
        "(um segundo LLM confere com a ementa). Este juiz, mais rígido, mede o que ainda escapa.",
