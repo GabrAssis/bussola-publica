@@ -277,12 +277,14 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 
 ## 6. Prompts da camada de IA
 
-**Resumo executivo**, com `gpt-4.1-mini`, `temperature=0.2` e `max_tokens=220`:
+Os trechos entre colchetes são preenchidos pelo código com os dados de cada proposição.
+
+**Resumo executivo**, escrito pelo `gpt-4.1-mini`:
 ```text
-[system] Você é analista sênior de relações governamentais na consultoria Bússola Pública.
+Você é analista sênior de relações governamentais na consultoria Bússola Pública.
 Quem vai ler o seu resumo é um executivo de empresa regulada, que tem 30 segundos para decidir se aquilo afeta o negócio dele.
 
-[user] Preciso que você resuma a proposição abaixo em 2 linhas curtas, em português simples, sem juridiquês.
+Preciso que você resuma a proposição abaixo em 2 linhas curtas, em português simples, sem juridiquês.
 Comece cada linha com estes rótulos, nesta ordem, e não escreva mais nada:
 O que muda: o que a proposta faz na prática.
 Quem é afetado: os setores, empresas ou públicos atingidos.
@@ -304,16 +306,16 @@ Tome estes cuidados, porque o cliente decide com base no que você escrever:
 - Se as palavras-chave mostrarem de que assunto é a lei alterada, diga qual é.
 - Se a proposta suspende um ato do governo, diga o que deixa de valer, sem supor as consequências.
 
-Proposição: {identificacao}
-Tema (classificado por IA): {tema}
-Ementa: {ementa}
-Palavras-chave da Câmara: {keywords}
+Proposição: [tipo, número e ano]
+Tema (classificado por IA): [tema]
+Ementa: [texto da ementa]
+Palavras-chave da Câmara: [palavras-chave]
 ```
 A terceira linha, **Status**, não é do LLM: sai de uma regra fixa (`linha_status`, notebook 04) a partir do tipo, da situação, do regime e do órgão, e é recalculada em toda carga. Quando o LLM a escrevia, chegou a dizer "acompanhar para sanção" num projeto recém-apresentado.
 
-**Confirmação de tema crítico**: duas opiniões do `gpt-4.1-mini` (`temperature=0`), uma só com o número (`max_tokens=5`) e outra que descreve a matéria antes (`max_tokens=90`). Se discordam, o `gpt-4o` decide, com o segundo formato. Roda sempre que um tema crítico está entre os 3 mais próximos, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, exercício de profissão, conselho profissional, risco ocupacional, piso, telecomunicações):
+**Confirmação de tema crítico**: duas opiniões do `gpt-4.1-mini`, com o mesmo prompt e finais diferentes. Na primeira, o final é só "Responda só com o número do tema."; na segunda, o modelo descreve a matéria antes, como abaixo. Se discordam, o `gpt-4o` decide, com o segundo final. Roda sempre que um tema crítico está entre os 3 mais próximos, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, exercício de profissão, conselho profissional, risco ocupacional, piso, telecomunicações):
 ```text
-[system] Você é especialista em processo legislativo e vai classificar proposições da Câmara por tema.
+Você é especialista em processo legislativo e vai classificar proposições da Câmara por tema.
 Escolha sempre pelo assunto principal, ou seja, por aquilo que a norma passa a regular. Não se deixe levar pelo meio usado
 nem por uma palavra que só aparece de passagem.
 
@@ -337,37 +339,34 @@ Homenagens e Datas Comemorativas: homenagem, título, nome de lugar ou criação
 Norma que regula uma atividade não fica aqui.
 
 Temas:
-{os 15, numerados, com a descrição}
+[lista dos 15 temas, numerados, com a descrição de cada um]
 
-[user] Ementa: {ementa}
-Palavras-chave: {keywords}
+Ementa: [texto da ementa]
+Palavras-chave: [palavras-chave da Câmara]
 
-1ª opinião: Responda só com o número do tema.
-2ª opinião: Responda em duas linhas:
+Responda em duas linhas:
 MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
 TEMA: só o número do tema
 ```
 
 Depois, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, que fica com o tema da maioria; no empate, com o crítico. Por último, três regras fixas corrigem casos em que o LLM contrariou o próprio critério: norma que proíbe ou regula o uso de inteligência artificial é Tecnologia, norma que altera a Lei Geral de Telecomunicações também, e censo não é (`tema_por_regra`).
 
-**Desempate de tema**, com `gpt-4o-mini`, `temperature=0` e `max_tokens=20`, quando não há tema crítico em disputa e a margem é menor que 0,03:
+**Desempate de tema**, pelo `gpt-4o-mini`, quando não há tema crítico em disputa e a margem é menor que 0,03:
 ```text
-Ementa de uma proposição legislativa brasileira: {ementa}
-Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
+Ementa de uma proposição legislativa brasileira: [texto da ementa]
+Qual destes temas descreve melhor a proposição? Opções: [os 3 temas mais parecidos].
 Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o assunto, NENHUMA.
 ```
 
 Se nenhuma das três servir, a segunda pergunta traz os 15 temas:
 ```text
-Ementa de uma proposição legislativa brasileira: {ementa}
+Ementa de uma proposição legislativa brasileira: [texto da ementa]
 Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um:
-1. {tema1}
-...
-15. {tema15}
+[lista numerada dos 15 temas]
 Responda APENAS com o número.
 ```
 
-**Checagem de fidelidade do resumo**, com `gpt-4o` (outro modelo, e não o que escreveu), `temperature=0` e `max_tokens=60`, antes de publicar:
+**Checagem de fidelidade do resumo**, com `gpt-4o` (outro modelo, e não o que escreveu), antes de publicar:
 ```text
 Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
@@ -383,11 +382,22 @@ da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadore
 Caso contrário responda FIEL. Responda numa linha só.
 
 FONTE
-{fonte}
+[proposição, tema, ementa e palavras-chave]
 
 RESUMO
-{resumo}
+[resumo a conferir]
 ```
+
+**Configuração dos modelos** (fica no código, fora do texto do prompt):
+
+| Uso | Modelo | Temperatura | Limite de resposta (tokens) |
+|---|---|---:|---:|
+| Resumo executivo | `gpt-4.1-mini` | 0,2 | 220 |
+| Tema crítico, 1ª opinião (só o número) | `gpt-4.1-mini` | 0 | 5 |
+| Tema crítico, 2ª opinião (com a matéria) | `gpt-4.1-mini` | 0 | 90 |
+| Tema crítico, árbitro | `gpt-4o` | 0 | 90 |
+| Desempate de tema | `gpt-4o-mini` | 0 | 20 |
+| Checagem do resumo | `gpt-4o` | 0 | 60 |
 
 **Revisão dos dois primeiros prompts (15/12/2026, noite).** O do resumo e o do tema crítico foram reescritos em linguagem mais natural, com as mesmas regras. Antes da troca, rodei o texto antigo e o novo nas mesmas proposições:
 

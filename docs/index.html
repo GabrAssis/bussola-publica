@@ -1379,8 +1379,8 @@ footer{font-size:12.5px}
           <li>A <b>margem</b> (1º − 2º colocado) mede a dúvida da classificação.</li>
         </ol>
         <h3>A+ · LLM onde o embedding não basta (híbrido)</h3>
-        <p><b>Confirmação de tema crítico.</b> Errar aqui gera alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto e deixava de fora 48 que eram críticas, pela decisão do modelo mais forte (não há gabarito humano). Por isso, sempre que um tema crítico está entre os 3 primeiros, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações), o <code>gpt-4.1-mini</code> dá duas opiniões entre os 15 temas, uma só com o número e outra descrevendo a matéria antes; se discordam, o <code>gpt-4o</code> decide. Todos recebem a descrição de cada tema e estes critérios:</p>
-<pre>[system] Você é especialista em processo legislativo e vai classificar proposições da Câmara por tema.
+        <p><b>Confirmação de tema crítico.</b> Errar aqui gera alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto e deixava de fora 48 que eram críticas, pela decisão do modelo mais forte (não há gabarito humano). Por isso, sempre que um tema crítico está entre os 3 primeiros, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações), o <code>gpt-4.1-mini</code> dá duas opiniões entre os 15 temas, uma só com o número e outra descrevendo a matéria antes; se discordam, o <code>gpt-4o</code> decide. Todos recebem o texto abaixo; os trechos entre colchetes são preenchidos pelo código. Na primeira opinião, o final é só "Responda só com o número do tema."</p>
+<pre>Você é especialista em processo legislativo e vai classificar proposições da Câmara por tema.
 Escolha sempre pelo assunto principal, ou seja, por aquilo que a norma passa a regular. Não se deixe levar pelo meio usado
 nem por uma palavra que só aparece de passagem.
 
@@ -1404,20 +1404,19 @@ Homenagens e Datas Comemorativas: homenagem, título, nome de lugar ou criação
 Norma que regula uma atividade não fica aqui.
 
 Temas:
-{os 15, numerados, com a descrição}
+[lista dos 15 temas, numerados, com a descrição de cada um]
 
-[user] Ementa: {ementa}
-Palavras-chave: {keywords}
+Ementa: [texto da ementa]
+Palavras-chave: [palavras-chave da Câmara]
 
-1ª opinião: Responda só com o número do tema.
-2ª opinião: Responda em duas linhas:
+Responda em duas linhas:
 MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
 TEMA: só o número do tema</pre>
         <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. Por fim, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, e o grupo fica com o tema da maioria; no empate, com o crítico. Três regras fixas fecham a lista, onde o LLM contrariou o próprio critério: proibir ou regular o uso de inteligência artificial é Tecnologia, alterar a Lei Geral de Telecomunicações também, e censo não é.</p>
 <pre>Ementa de uma proposição legislativa brasileira:
-{ementa}
+[texto da ementa]
 
-Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
+Qual destes temas descreve melhor a proposição? Opções: [os 3 temas mais parecidos].
 Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o assunto, NENHUMA.</pre>
         <p>O teste inicial com 10 proposições também revelou dois temas que faltavam: <i>Relações Exteriores e Acordos</i> e <i>Radiodifusão</i>. Este último reúne 18% das proposições, que são renovações de rádio e TV.</p>
         <h3>Relevância (regra transparente)</h3>
@@ -1428,11 +1427,11 @@ Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o 
           <tr><td>Similaridade com o tema (0 a 1) × 15</td><td class="num">5 a 10, na prática</td></tr>
         </table>
         <h3>B · Resumo executivo</h3>
-        <p><code>gpt-4.1-mini</code>, <code>temperature=0.2</code>, <code>max_tokens=220</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
-<pre>[system] Você é analista sênior de relações governamentais na consultoria Bússola Pública.
+        <p>Escrito pelo <code>gpt-4.1-mini</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
+<pre>Você é analista sênior de relações governamentais na consultoria Bússola Pública.
 Quem vai ler o seu resumo é um executivo de empresa regulada, que tem 30 segundos para decidir se aquilo afeta o negócio dele.
 
-[user] Preciso que você resuma a proposição abaixo em 2 linhas curtas, em português simples, sem juridiquês.
+Preciso que você resuma a proposição abaixo em 2 linhas curtas, em português simples, sem juridiquês.
 Comece cada linha com estes rótulos, nesta ordem, e não escreva mais nada:
 O que muda: o que a proposta faz na prática.
 Quem é afetado: os setores, empresas ou públicos atingidos.
@@ -1454,10 +1453,10 @@ Tome estes cuidados, porque o cliente decide com base no que você escrever:
 - Se as palavras-chave mostrarem de que assunto é a lei alterada, diga qual é.
 - Se a proposta suspende um ato do governo, diga o que deixa de valer, sem supor as consequências.
 
-Proposição: {identificacao}
-Tema (classificado por IA): {tema}
-Ementa: {ementa}
-Palavras-chave da Câmara: {keywords}</pre>
+Proposição: [tipo, número e ano]
+Tema (classificado por IA): [tema]
+Ementa: [texto da ementa]
+Palavras-chave da Câmara: [palavras-chave]</pre>
         <p>A terceira linha, <b>Status</b>, não é do LLM: sai de uma regra fixa a partir do tipo, da situação, do regime e do órgão, e é recalculada em toda carga. Quando o LLM a escrevia, chegou a dizer "acompanhar para sanção" num projeto recém-apresentado.</p>
         <h3>Avaliação da qualidade</h3>
         <p>Um LLM mais forte que os do pipeline (<code>gpt-4.1</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com o resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95%. Em 15/12/2026: <b>tema aceitável em 98%</b> da amostra (concordância exata de 83%: 98% na margem alta, 83% na média e 68% nos quase empates; o juiz oscila alguns pontos entre rodadas) e <b>38 de 40 resumos sorteados</b> sem afirmação fora da fonte, por um juiz mais rígido que a checagem do pipeline (IC 95%: 83% a 99%). Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 94% (IC 95%: 87% a 97%) e a cobertura de 74% (IC 95%: 56% a 84%); sem as regras, 82% e 94%. Ou seja: cerca de 1 alerta em 18 é discutível, e cerca de 1 proposição crítica em 4 pode ficar de fora. Nas duas rodadas anteriores do mesmo dia, a cobertura foi de 84% e 77%: a diferença cabe na margem de erro. A medição é anterior à carga das 18h06, que já corrigiu dois dos casos apontados (PL 5544 e PL 5771/2026). É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
