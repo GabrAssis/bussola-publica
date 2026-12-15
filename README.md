@@ -277,7 +277,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 
 ## 6. Prompts da camada de IA
 
-Os trechos entre colchetes são preenchidos pelo código com os dados de cada proposição.
+Cada bloco traz só o texto do prompt. O que o código junta a ele (a ementa, as palavras-chave, a lista de temas) está explicado logo abaixo.
 
 **Resumo executivo**, escrito pelo `gpt-4.1-mini`:
 ```text
@@ -305,12 +305,9 @@ Tome estes cuidados, porque o cliente decide com base no que você escrever:
 - Em "Quem é afetado", fique nos públicos ligados ao que a ementa diz. Não acrescente órgão ou grupo que ela não cita nem dá a entender.
 - Se as palavras-chave mostrarem de que assunto é a lei alterada, diga qual é.
 - Se a proposta suspende um ato do governo, diga o que deixa de valer, sem supor as consequências.
-
-Proposição: [tipo, número e ano]
-Tema (classificado por IA): [tema]
-Ementa: [texto da ementa]
-Palavras-chave da Câmara: [palavras-chave]
 ```
+Depois do texto vão os dados da proposição: tipo, número e ano, tema, ementa e palavras-chave da Câmara.
+
 A terceira linha, **Status**, não é do LLM: sai de uma regra fixa (`linha_status`, notebook 04) a partir do tipo, da situação, do regime e do órgão, e é recalculada em toda carga. Quando o LLM a escrevia, chegou a dizer "acompanhar para sanção" num projeto recém-apresentado.
 
 **Confirmação de tema crítico**: duas opiniões do `gpt-4.1-mini`, com o mesmo prompt e finais diferentes. Na primeira, o final é só "Responda só com o número do tema."; na segunda, o modelo descreve a matéria antes, como abaixo. Se discordam, o `gpt-4o` decide, com o segundo final. Roda sempre que um tema crítico está entre os 3 mais próximos, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, exercício de profissão, conselho profissional, risco ocupacional, piso, telecomunicações):
@@ -338,31 +335,24 @@ ficam no tema da própria matéria.
 Homenagens e Datas Comemorativas: homenagem, título, nome de lugar ou criação de dia, semana ou mês, seja qual for o assunto da data.
 Norma que regula uma atividade não fica aqui.
 
-Temas:
-[lista dos 15 temas, numerados, com a descrição de cada um]
-
-Ementa: [texto da ementa]
-Palavras-chave: [palavras-chave da Câmara]
-
 Responda em duas linhas:
 MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
 TEMA: só o número do tema
 ```
+Antes da instrução final entram a lista dos 15 temas, numerados e com a descrição de cada um, a ementa e as palavras-chave.
 
 Depois, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, que fica com o tema da maioria; no empate, com o crítico. Por último, três regras fixas corrigem casos em que o LLM contrariou o próprio critério: norma que proíbe ou regula o uso de inteligência artificial é Tecnologia, norma que altera a Lei Geral de Telecomunicações também, e censo não é (`tema_por_regra`).
 
 **Desempate de tema**, pelo `gpt-4o-mini`, quando não há tema crítico em disputa e a margem é menor que 0,03:
 ```text
-Ementa de uma proposição legislativa brasileira: [texto da ementa]
-Qual destes temas descreve melhor a proposição? Opções: [os 3 temas mais parecidos].
+Qual destes temas descreve melhor a proposição?
 Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o assunto, NENHUMA.
 ```
+Com ele vão a ementa, identificada como de uma proposição legislativa brasileira, e os 3 temas mais parecidos.
 
-Se nenhuma das três servir, a segunda pergunta traz os 15 temas:
+Se nenhuma das três servir, a segunda pergunta vai com a ementa e os 15 temas numerados:
 ```text
-Ementa de uma proposição legislativa brasileira: [texto da ementa]
-Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um:
-[lista numerada dos 15 temas]
+Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um.
 Responda APENAS com o número.
 ```
 
@@ -380,13 +370,8 @@ sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
 da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores) e "não informado".
 Caso contrário responda FIEL. Responda numa linha só.
-
-FONTE
-[proposição, tema, ementa e palavras-chave]
-
-RESUMO
-[resumo a conferir]
 ```
+Depois do texto vão a fonte (proposição, tema, ementa e palavras-chave) e o resumo a conferir.
 
 **Configuração dos modelos** (fica no código, fora do texto do prompt):
 
@@ -406,7 +391,7 @@ RESUMO
 | Resumos aprovados na primeira tentativa, em 100 | 97 | 97 |
 | Mesma decisão de "é tema crítico?" que a gravada no banco, em 120 (metade, casos difíceis) | 119 | 116 |
 
-Entre si, os dois concordam em 117 de 120. A diferença são casos de fronteira, como um projeto sobre bombeiros civis (Trabalho ou Segurança). Em ementas que só "dispõem sobre" um assunto, o atual é um pouco mais cauteloso. Os resumos já publicados e a avaliação da seção 8 são do texto anterior; o atual vale para o que entrar daqui em diante.
+Entre si, os dois concordam em 117 de 120. A diferença são casos de fronteira, como um projeto sobre bombeiros civis (Trabalho ou Segurança). Em ementas que só "dispõem sobre" um assunto, o atual é um pouco mais cauteloso. Os resumos publicados antes da troca e a avaliação da seção 8 são do texto anterior; o atual vale para os resumos escritos desde a noite de 15/12/2026.
 
 **Embeddings:** `text-embedding-3-small` sobre `ementa + keywords` (proposições) e `"nome: descrição"` (temas).
 
