@@ -1198,7 +1198,8 @@ ele foi escrito: se a proposição avançar (ex.: entrou em urgência), o hash m
 (*o que muda · quem é afetado · status*), proibição de inventar fatos, `temperature=0.2` para respostas estáveis e `max_tokens` para limitar custo.
 
 **Duas travas antes de publicar:** (1) formato: exatamente 3 linhas com os rótulos, nesta ordem; (2) **fidelidade**: um segundo
-chamado (temperatura 0) compara o resumo com a fonte e barra o que afirma algo que a ementa não diz. Barrado não é gravado:
+chamado (temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão,
+efeito específico) ou público afetado sem relação com o assunto. Inferir quem é afetado a partir do assunto é o papel da 2ª linha. Barrado não é gravado:
 views e e-mails mostram a ementa, e a proposição volta na próxima execução. Só resumo com `resumo_verificado` aparece.
 '''),
 ("code", '''
@@ -1218,9 +1219,13 @@ Ementa: {ementa}"""
 
 # Checagem de fidelidade ANTES de publicar: um segundo chamado (temperatura 0) compara o resumo com a fonte.
 PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
-Responda FIEL se toda afirmação do resumo está na fonte (ou é "não informado").
-Se o resumo afirmar algo que a fonte não diz (setor, efeito, prazo, valor, órgão), responda INVENTA: <o trecho>.
-Responda numa linha só.
+Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
+nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; ou se apontar como afetado um público
+sem relação com o assunto da ementa.
+São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
+da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
+a situação e o regime da fonte com uma orientação genérica do que acompanhar.
+Caso contrário responda FIEL. Responda numa linha só.
 
 FONTE
 {fonte}
