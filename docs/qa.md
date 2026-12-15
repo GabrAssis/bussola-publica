@@ -9,9 +9,9 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 | Arquivo | O que garante |
 |---|---|
 | [`test_recuperacao.py`](../tests/test_recuperacao.py) | Qual período a próxima carga busca: parada, lacuna, carga parcial, período antigo que sempre falha e 300 históricos aleatórios |
-| [`test_pipeline.py`](../tests/test_pipeline.py) | Quando a carga roda ou não, origem de cada execução e uso do cron de segurança; tabela ocupada não prende a carga |
+| [`test_pipeline.py`](../tests/test_pipeline.py) | Quando a carga roda ou não, origem de cada execução e uso do cron de segurança; tabela ocupada não prende a carga; conexão que cai tenta mais uma vez |
 | [`test_paginacao.py`](../tests/test_paginacao.py) | Todas as páginas são lidas; resposta vazia ou velha da API é conferida em outra URL |
-| [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, votação e autoria incompletas contam como falha, regras do tema por LLM e do grupo de matérias iguais |
+| [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, votação e autoria incompletas contam como falha, regras do tema por LLM, do grupo de matérias iguais e da linha Status dos resumos |
 | [`test_n8n.py`](../tests/test_n8n.py) | Ligações dos fluxos, novas tentativas, aviso de erro, semana do radar e nenhum segredo nos JSON |
 
 **Não cobrem:** a gravação no banco, o restante da transformação e a qualidade das respostas da IA, que é medida à parte (item 3).
@@ -24,7 +24,7 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 
 ## 3. Qualidade da IA
 
-Um modelo mais forte que os do pipeline (`gpt-4.1`) confere 180 temas e 40 resumos. Em 15/12/2026: tema aceitável em 98% da base, 39 de 40 resumos fiéis e, nos temas críticos, precisão de 87% e cobertura de 84% (77% e 82% se o juiz não recebe as regras do projeto). Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
+Um modelo mais forte que os do pipeline (`gpt-4.1`) confere 180 temas e 40 resumos. Em 15/12/2026: tema aceitável em 98% da amostra, 39 de 40 resumos fiéis e, nos temas críticos, precisão de 89% e cobertura de 77% (81% e 83% se o juiz não recebe as regras do projeto). Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
 
 ## 4. Auditorias
 
@@ -42,6 +42,9 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | A senha pública de leitura permitia segurar as tabelas e travar a carga diária | Transação do `leitor` é encerrada depois de 1 minuto e antes de cada carga, que espera no máximo 15 s. Reproduzido no banco: a carga seguiu em 6 s |
 | Lei fiscal e piso profissional fora dos temas críticos | Duas opiniões do LLM e um árbitro, escolhidos depois de medir três alternativas em 150 casos difíceis |
 | O modelo que escrevia o resumo era o mesmo que conferia | Outro modelo confere, e uma regra fixa barra contagem que a ementa não traz |
+| A linha Status, escrita pelo LLM, dava próximos passos errados ("acompanhar para sanção" num projeto recém-apresentado) | Linha montada por regra fixa, com teste, e recalculada em toda carga |
+| O usuário público podia gravar objetos grandes, por funções que o Supabase libera para todos | O que ele criar é apagado a cada minuto |
+| O e-mail de falha dizia só "erro" | A 1ª linha do erro vai no e-mail, com teste |
 | Lista de votos ou de autores vazia passava como carga completa | O placar na descrição da votação diz quantos votos esperar; faltando, conta como falha |
 
 ## 5. Incidentes
@@ -52,4 +55,6 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | 34 | 5.645 despesas boas apagadas, restauradas do bruto cinco minutos depois (35) | A API respondeu sucesso com listas vazias | Lista vazia ou muito menor nunca apaga, com teste |
 | 38 e 39 | A carga parou na etapa de IA | Erros do autor ao trocar o modelo | Teste da etapa de ponta a ponta, com IA falsa |
 | 42 | Primeira carga pelo relógio (6h01 de 15/12/2026) terminou parcial; nada foi apagado | Resposta vazia presa ao endereço exato da consulta | Lista menor que o esperado é pedida de novo em outras URLs, com teste |
+| 52 | A carga agendada das 15h30 de 15/12/2026 parou na etapa de IA; extração e carga já estavam gravadas, e 4 proposições ficaram sem tema até a carga seguinte | A conta da OpenAI ficou sem créditos, gastos nas reclassificações do dia | O e-mail de falha diz a causa; a carga seguinte classifica o que ficou pendente. O saldo da conta ainda é acompanhado à mão |
+| 53 e 54 | Cargas de teste com erro | Situação vazia no banco quebrava a regra nova do Status; queda de conexão no meio da gravação | Teste com campo vazio; o notebook roda mais uma vez se a conexão cair, e o banco solta a transação órfã em 60 s |
 | Cron de segurança | O GitHub não disparou às 6h30 de 15/12/2026, nem nos horários extras criados no mesmo dia (9h07 e 10h30) | O GitHub não garante o horário do agendamento | Três horários de reserva; se nenhum rodar, a carga seguinte busca o que faltou |

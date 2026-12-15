@@ -69,7 +69,7 @@ flowchart LR
 | 2 · Extração | `requests`, paginação seguindo `links.next` num `while`, retry com backoff, 404 tratado, JSON bruto salvo **antes** do transform | [`notebooks/02_extracao.ipynb`](notebooks/02_extracao.ipynb) |
 | 3 · Transformação e carga | `pd.json_normalize`, validações (obrigatórios, datas, valores, duplicados), upsert idempotente no Postgres | [`notebooks/03_transformacao_carga.ipynb`](notebooks/03_transformacao_carga.ipynb) |
 | 4 · IA | Tema por embeddings + similaridade de cosseno, LLM nos temas críticos e nos quase empates, score de relevância, resumo executivo, custo medido | [`notebooks/04_camada_ia.ipynb`](notebooks/04_camada_ia.ipynb) |
-| 5 · Automação | Agendado: n8n dispara o pipeline às 06h, alerta tema crítico e envia o radar semanal; cron do Actions de reserva a partir das 06h30 (1ª execução pelo relógio: 15/12/2026, 6h01) | [`n8n/`](n8n/) · [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) |
+| 5 · Automação | Agendado: n8n dispara o pipeline às 06h, alerta tema crítico e envia o radar semanal; cron do Actions de reserva a partir das 06h30 (1ª carga agendada completa: 15/12/2026, 16h35) | [`n8n/`](n8n/) · [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) |
 | Indicadores | Proposições por tema/semana, partidos, deputados mais ativos, cota parlamentar | [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb) |
 
 Todo o código Python está em **notebooks comentados**: cada bloco de código tem antes uma célula explicando o que faz e por quê.
@@ -134,7 +134,7 @@ O usuário `leitor` **só tem permissão de SELECT** nas tabelas do modelo e nas
 A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 3 conexões ao mesmo tempo.
 Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
 tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Ele também pode trocar a própria senha; por isso o pipeline regrava a senha publicada acima a cada execução, e os fluxos do n8n não usam este usuário. Nada disso altera os dados do projeto; o limite de
-3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s e encerra transação aberta há mais de 1 min) seguram abuso. O pipeline também encerra transações abertas do `leitor` antes de mexer nas tabelas e espera no máximo 15 s por elas, com 3 tentativas, para ninguém prender a carga diária. Ainda assim, esses limites **não garantem
+3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s e encerra transação aberta há mais de 1 min) seguram abuso. Ele também consegue criar **objetos grandes** (`lo_create`, `lo_put`): são funções do próprio Supabase, liberadas para todos, que o dono do projeto não consegue revogar; a mesma tarefa apaga a cada minuto o que ele criar. O pipeline também encerra transações abertas do `leitor` antes de mexer nas tabelas e espera no máximo 15 s por elas, com 3 tentativas, para ninguém prender a carga diária. Ainda assim, esses limites **não garantem
 disponibilidade do acesso de leitura**: alguém com a senha ainda pode ocupar as 3 conexões com consultas pesadas. A senha é tratada como pública e
 pode ser trocada a qualquer momento (`ALTER ROLE leitor PASSWORD '...'` e atualização deste README). É um risco aceito para uma base de dados públicos.
 As permissões e os limites dele estão em [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). Para recriá-lo num banco novo, rode antes, uma vez, como dono: `create role leitor login password '...'`. A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
@@ -151,28 +151,28 @@ select * from vw_partido_votacoes order by votos_registrados desc;
 select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
 ```
 
-**Fotografia do banco em 15/12/2026, às 13h30 (execução 51)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
+**Fotografia do banco em 15/12/2026, às 16h45 (execução 56)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
 
 | Tabela | Últimos 30 dias | Banco inteiro (desde 15/09) | | Qualidade de dados | |
 |---|---:|---:|---|---|---:|
-| proposições (PL, PLP, PEC, MPV, PDL) | **560** | **1.265** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
+| proposições (PL, PLP, PEC, MPV, PDL) | **565** | **1.270** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
 | votações do Plenário | **333** | **586** | | despesas com valor do documento = 0 | rejeitadas |
 | votos nominais | **15.878** | **17.172** | | despesas com sinal invertido pela API | normalizadas |
 | despesas da cota parlamentar | **8.977** (R$ 15,2 mi) | **42.029** (R$ 61,2 mi, desde agosto) | | estornos de passagem (valor negativo) | **812** guardados como estorno |
-| deputados · partidos · autorias | | 649 · 21 · 2.124 | | votações simbólicas (sem lista em `/votos`) | tratadas como "sem dados" |
+| deputados · partidos · autorias | | 649 · 21 · 2.178 | | votações simbólicas (sem lista em `/votos`) | tratadas como "sem dados" |
 
 O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
 
-**Custo total da camada de IA: US$ 2,71 em 15/12/2026** (cerca de 15 reais), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A maior parte (cerca de US$ 2,30) é de reclassificações completas da base, feitas em 15/12 para melhorar os temas críticos; uma carga diária custa menos de 1 centavo de dólar. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, entre US$ 0,15 e US$ 0,76 por rodada, conforme a amostra) é medida à parte e não entra nessa soma:
+**Custo total da camada de IA: US$ 2,73 em 15/12/2026** (cerca de 15 reais), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A maior parte (cerca de US$ 2,30) é de reclassificações completas da base, feitas em 15/12 para melhorar os temas críticos; uma carga diária costuma custar de frações de centavo a poucos centavos de dólar, conforme quantas proposições entram. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, entre US$ 0,15 e US$ 0,76 por rodada, conforme a amostra) é medida à parte e não entra nessa soma:
 
 | Etapa | Chamadas ou itens | Custo (US$) |
 |---|---:|---:|
-| Embeddings das proposições (`text-embedding-3-small`) | 1.830 | 0,0051 |
-| Confirmação de tema crítico (`gpt-4.1-mini`; duas opiniões por proposição desde 15/12; inclui reclassificações completas) | 3.324 | 1,6056 |
+| Embeddings das proposições (`text-embedding-3-small`) | 1.841 | 0,0051 |
+| Confirmação de tema crítico (`gpt-4.1-mini`; duas opiniões por proposição desde 15/12; inclui reclassificações completas) | 3.336 | 1,6119 |
 | Árbitro do tema crítico (`gpt-4o`), só quando as duas opiniões discordam | 64 | 0,2223 |
-| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos (inclui reclassificações completas) | 1.903 | 0,0473 |
-| Resumo executivo (`gpt-4.1-mini`; antes, `gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 1.135 | 0,2819 |
-| Checagem de fidelidade dos resumos (`gpt-4o`; antes, o próprio modelo que escrevia) | 1.294 | 0,5451 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos (inclui reclassificações completas) | 1.906 | 0,0474 |
+| Resumo executivo (`gpt-4.1-mini`; antes, `gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 1.144 | 0,2849 |
+| Checagem de fidelidade dos resumos (`gpt-4o`; antes, o próprio modelo que escrevia) | 1.301 | 0,5550 |
 
 > Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
 > Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
@@ -182,14 +182,14 @@ O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca d
 
 ![Proposições por tema](docs/img/kpi_tema_semana.png)
 
-**18% das proposições normativas dos últimos 30 dias (100 de 560, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
+**18% das proposições normativas dos últimos 30 dias (100 de 565, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
 Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
 **O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA; exemplo de 15/12/2026, o ranking muda a cada carga):
 
-| # | Proposição | Tema | Relevância | Resumo executivo (IA) |
+| # | Proposição | Tema | Relevância | Resumo executivo (IA), abreviado aqui |
 |---|---|---|---:|---|
-| 1 | [MPV 1406/2026](https://www.camara.leg.br/propostas-legislativas/2664149) | Tributário e Fiscal | 86 | **O que muda:** abre crédito extraordinário de R$ 15,4 bilhões para o Ministério de Minas e Energia. **Status:** MP em regime de urgência. |
+| 1 | [MPV 1406/2026](https://www.camara.leg.br/propostas-legislativas/2664149) | Tributário e Fiscal | 86 | **O que muda:** abre crédito extraordinário de R$ 15,4 bilhões para o Ministério de Minas e Energia. |
 | 2 | [PLP 337/2026](https://www.camara.leg.br/propostas-legislativas/2662753) | Tributário e Fiscal | 65 | **O que muda:** ajusta regras do IBS e da CBS para produtores rurais, cooperativas e insumos agropecuários. |
 | 3 | [PLP 340/2026](https://www.camara.leg.br/propostas-legislativas/2663695) | Tributário e Fiscal | 65 | **O que muda:** gestão fiscal, uso de créditos tributários e transferências federativas; protege o financiamento de ciência e exportação. |
 | 4 | [PLP 338/2026](https://www.camara.leg.br/propostas-legislativas/2662773) | Tributário e Fiscal | 64 | **O que muda:** zera IBS e CBS na compra de veículo novo por instrutor de trânsito para uso profissional. |
@@ -199,7 +199,7 @@ Mais indicadores (partidos nas votações, deputados mais ativos, cota parlament
 
 ### Automação testada (n8n, 15/12/2026)
 
-Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são dos testes de 15/12/2026 (diário de madrugada, radar às 10h48), já com a versão atual dos JSON em [`n8n/`](n8n/): fila de alertas, id por disparo, aviso de carga parcial, três tentativas nos nós de banco e e-mail e saída de erro ligada ao aviso. No teste do print, o alerta saiu com 7 proposições críticas novas e com o aviso de carga parcial, porque a API da Câmara estava instável. O e-mail de alerta ao lado é o modelo com as 32 proposições críticas apresentadas desde 07/12, montado com o código do fluxo e os dados atuais. A operação agendada começou às 6h de 15/12/2026: veja **Status da operação** em Limitações.
+Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são dos testes de 15/12/2026 (diário às 12h55, radar às 10h48), já com a versão atual dos JSON em [`n8n/`](n8n/): fila de alertas, id por disparo, aviso de carga parcial, três tentativas nos nós de banco e e-mail e saída de erro ligada ao aviso. No teste do print, o alerta saiu com 6 proposições críticas novas, numa carga sem falhas de API. O e-mail de alerta ao lado é o modelo com as 29 proposições críticas apresentadas desde 07/12, montado com o código do fluxo e os dados atuais. A operação agendada começou às 6h de 15/12/2026: veja **Status da operação** em Limitações.
 
 | Pipeline diário 06h + alerta crítico | Radar semanal (segunda 08h) |
 |---|---|
@@ -246,7 +246,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 
 | Decisão | Por quê |
 |---|---|
-| **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~93% das proposições não eram normas novas: pareceres, substitutivos, requerimentos, emendas (551 normativas de 7.813 entre 16/11 e 15/12/2026). O filtro corta ruído e custo de IA |
+| **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~93% das proposições não eram normas novas: pareceres, substitutivos, requerimentos, emendas (551 normativas de 7.813 entre 16/11 e a manhã de 15/12/2026). O filtro corta ruído e custo de IA |
 | **Votações só do Plenário** | É onde se decide. Das 333 votações em 30 dias, só 35 (11%) foram nominais; as simbólicas respondem **404 ou lista vazia** em `/votos`, e isso é "sem dados", não erro. O placar na descrição ("Total: 490") separa as duas coisas: se ele existe e vieram menos votos, conta como falha |
 | **Bruto salvo antes do tratamento, etapa por etapa** | Cada etapa da extração grava os registros sem transformação (páginas consolidadas, sem os envelopes de paginação) assim que termina, em arquivo (`data/raw/<data>/`, que vira artefato do Actions mesmo se a execução falhar) e na tabela **`raw_api`** do Supabase (camada bruta permanente). Se der erro no meio, as etapas concluídas são preservadas e só a que estava em andamento é refeita: `pipeline.py --retomar` continua de onde parou e `--pular-extracao` refaz o tratamento sem chamar a API |
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
@@ -259,7 +259,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Mesma matéria, mesmo tema** (achado da auditoria externa) | Classificadas uma a uma, 17 propostas contra a mesma portaria tinham 4 temas. Agora textos quase iguais ou que sustam o mesmo ato formam um grupo, com o tema da maioria (no empate, o crítico) |
 | **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. O ranking do top 20 é calculado **só dentro da última semana**. Resumir homenagem a município seria "teatro de IA" |
 | **Taxonomia versionada e reclassificação** | Mudou a descrição de um tema em `sql/02`? O embedding daquele tema é zerado, gerado de novo e **todas** as proposições são reclassificadas, reaproveitando os vetores do pgvector (sem novo custo de embedding). Também dá para forçar com `pipeline.py --reclassificar` |
-| **Alerta sem perder nenhum (entrega pelo menos uma vez)** (achado da auditoria externa) | A 1ª versão filtrava "entrou nas últimas 20 h" com limite de 15, o que podia perder ou repetir alerta. Agora o pipeline põe cada proposição crítica dos últimos 30 dias, inclusive a que virou crítica depois, na fila **`alertas`**, cuja chave é a proposição (entra em **um** lote só, ligado à execução). O n8n envia, sem limite, tudo o que tem `enviado_em` nulo e, depois do e-mail, marca `enviado_em` só nas proposições que foram nele. O estado da entrega fica **no banco** (não no n8n): reimportar o workflow ou perder o estado não perde nem repete alerta, e um dia com e-mail falho é recuperado no seguinte. Para isso o fluxo diário usa o usuário `n8n_bussola`, que lê o necessário e só pode escrever a coluna `alertas.enviado_em`. A garantia é **pelo menos uma vez**: se o Gmail aceitar o e-mail e a marcação falhar logo depois, os mesmos itens saem de novo no dia seguinte (repetir é preferível a perder). O workflow roda uma vez por dia, sem execuções concorrentes |
+| **Alerta sem perder nenhum (entrega pelo menos uma vez)** (achado da auditoria externa) | A 1ª versão filtrava "entrou nas últimas 20 h" com limite de 15, o que podia perder ou repetir alerta. Agora o pipeline põe cada proposição crítica dos últimos 30 dias (a partir de 07/12/2026, primeiro dia coberto pelos alertas), inclusive a que virou crítica depois, na fila **`alertas`**, cuja chave é a proposição (entra em **um** lote só, ligado à execução). O n8n envia, sem limite, tudo o que tem `enviado_em` nulo e, depois do e-mail, marca `enviado_em` só nas proposições que foram nele. O estado da entrega fica **no banco** (não no n8n): reimportar o workflow ou perder o estado não perde nem repete alerta, e um dia com e-mail falho é recuperado no seguinte. Para isso o fluxo diário usa o usuário `n8n_bussola`, que lê o necessário e só pode escrever a coluna `alertas.enviado_em`. A garantia é **pelo menos uma vez**: se o Gmail aceitar o e-mail e a marcação falhar logo depois, os mesmos itens saem de novo no dia seguinte (repetir é preferível a perder). O workflow roda uma vez por dia, sem execuções concorrentes |
 | **O n8n acompanha a execução que ele disparou** (achado da auditoria externa) | O n8n gera um id por disparo e manda no `workflow_dispatch`; o pipeline grava esse id em `pipeline_execucoes.disparo`. O n8n consulta o status **daquela** execução a cada 3 minutos, por até 45 minutos (o limite do job). Disparo recusado pelo GitHub, erro ou falta de resposta caem no e-mail de aviso |
 | **Falha da API não some** | Chamadas que falham mesmo após novas tentativas vão para `dq_rejeicoes`. Acima de 5% em qualquer etapa, a execução para com status `erro` e o n8n manda o e-mail de falha |
 | **Relevância por regra transparente** | Tipo (PEC 40 · MPV 35 · PLP 30 · PL 20 · PDL 10) + urgência (+20) + tema crítico (+25) + similaridade com o tema × 15 (na prática, 5 a 10 pontos). O cliente entende por que algo está no topo |
@@ -273,11 +273,10 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 [system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
 Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
 
-[user] Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro,
+[user] Resuma a proposição legislativa abaixo em EXATAMENTE 2 linhas curtas, em português claro,
 sem juridiquês, começando cada linha pelo rótulo indicado:
 O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
-Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
 Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
 incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
@@ -291,9 +290,10 @@ Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao} | Tema (classificado por IA): {tema}
-Situação atual: {situacao} | Regime: {regime} | Ementa: {ementa}
+Ementa: {ementa}
 Palavras-chave da Câmara: {keywords}
 ```
+A terceira linha, **Status**, não é do LLM: sai de uma regra fixa (`linha_status`, notebook 04) a partir do tipo, da situação, do regime e do órgão, e é recalculada em toda carga. Quando o LLM a escrevia, chegou a dizer "acompanhar para sanção" num projeto recém-apresentado.
 
 **Confirmação de tema crítico**: duas opiniões do `gpt-4.1-mini` (`temperature=0`), uma só com o número (`max_tokens=5`) e outra que descreve a matéria antes (`max_tokens=90`). Se discordam, o `gpt-4o` decide, com o segundo formato. Roda sempre que um tema crítico está entre os 3 mais próximos, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações):
 ```text
@@ -323,7 +323,7 @@ MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
 TEMA: só o número do tema
 ```
 
-Depois, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, que fica com o tema da maioria; no empate, com o crítico.
+Depois, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, que fica com o tema da maioria; no empate, com o crítico. Por último, duas regras fixas corrigem casos em que o LLM contrariou o próprio critério: norma que proíbe ou regula o uso de inteligência artificial é Tecnologia, e censo não é (`tema_por_regra`).
 
 **Desempate de tema**, com `gpt-4o-mini`, `temperature=0` e `max_tokens=20`, quando não há tema crítico em disputa e a margem é menor que 0,03:
 ```text
@@ -352,8 +352,7 @@ que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir inc
 incentivos acabam; a ementa "dispõe sobre a acessibilidade de aplicativos" e o resumo diz que "obriga os aplicativos"); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
-da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
-a situação e o regime da fonte com uma orientação genérica do que acompanhar.
+da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores) e "não informado".
 Caso contrário responda FIEL. Responda numa linha só.
 
 FONTE
@@ -403,7 +402,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 ## 8. Limitações conhecidas
 
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
-- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1`, diferente dos modelos do pipeline) numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 98% da base (concordância exata de 80%: 98% na margem alta, 75% na média e 55% nos quase empates; o juiz oscila alguns pontos entre rodadas) e 39 de 40 resumos sorteados sem afirmação fora da fonte (IC 95%: 87% a 100%), por um juiz mais rígido que a checagem do pipeline. Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 87% e a cobertura de 84% (IC 95%: 62% a 92%); sem as regras, 77% e 82%. Ou seja: cerca de 1 alerta em 8 é discutível, e cerca de 1 proposição crítica em 6 pode ficar de fora. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
+- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1`, diferente dos modelos do pipeline) numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 98% da amostra (concordância exata de 83%: 97% na margem alta, 78% na média e 65% nos quase empates; o juiz oscila alguns pontos entre rodadas) e 39 de 40 resumos sorteados sem afirmação fora da fonte (IC 95%: 87% a 100%), por um juiz mais rígido que a checagem do pipeline. Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 89% e a cobertura de 77% (IC 95%: 57% a 86%); sem as regras, 81% e 83%. Ou seja: cerca de 1 alerta em 9 é discutível, e quase 1 proposição crítica em 4 pode ficar de fora. Na rodada anterior do mesmo dia, 87% e 84%: a diferença cabe na margem de erro. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
 - A carga diária atualiza a situação das proposições que tramitaram nos 3 dias da janela, entre as apresentadas nos últimos 90 dias. Mais antigas que isso só mudam numa recarga maior.
 - **Votações × proposições:** a proposição votada sai do prefixo do id da votação (`votacoes.id_proposicao_votada`). Não há chave estrangeira porque a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.
 - **Situação mostrada:** a API informa o último ato administrativo, que pode ser "Pronta para Pauta" mesmo depois da aprovação. Quando a tramitação diz que a matéria saiu da Câmara, `situacao` mostra isso e `situacao_api` guarda o texto original. Se a matéria voltar do Senado, a situação só muda quando houver nova votação em Plenário.
@@ -418,11 +417,16 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **API que responde "vazio" ou com lista velha:** acontece com sucesso (HTTP 200) e fica presa ao **endereço exato** da consulta. Por isso uma lista menor que o esperado é pedida de novo em outras duas URLs, e fica a maior (`get_paginado`, notebook 02). Se ainda assim o mês vier vazio ou com menos da metade do que já existe, nada é apagado; com mais de 5 casos, a carga fica parcial. A história desse incidente está em [`docs/qa.md`](docs/qa.md).
 - **Rejeições de qualidade:** linha com campo obrigatório vazio, data impossível ou deputado desconhecido não entra, aparece em `dq_rejeicoes` com até 20 ids e conta em `rejeitadas_revisar` na execução. Não reabre a janela, porque buscar de novo traria o mesmo dado inválido.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução fica como artefato do Actions por 14 dias, menos o bruto das despesas (grande; está em `raw_api`).
-- **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); ainda **não há amostra** (a única carga pelo relógio, a 42, não trouxe proposição nova), e ela se forma com os dias de operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
+- **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); ainda **não há amostra suficiente**, e ela se forma com os dias de operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions cobre a **carga**, com três horários (6h30, 9h07 e 10h30; com a carga do dia completa, não fazem nada). O GitHub não garante esses horários: pode atrasar ou descartar o disparo. Se nenhum rodar, a próxima carga automática busca o período que faltou; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
-- **Status da operação (15/12/2026, 13h30):** os dois fluxos estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h). A primeira carga pelo relógio foi a 42, às 6h01 de 15/12/2026: terminou com sucesso em 3 minutos, mas **parcial**, por respostas vazias da API. A causa foi corrigida no mesmo dia. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar ainda não saiu pelo relógio: o primeiro é o de 21/12. Todas as execuções até a 41 são testes ou cargas manuais. O botão de teste do n8n gera id `n8nteste-…`, que não conta como carga automática. A tabela `pipeline_execucoes` mostra a origem de cada uma, e os incidentes estão em [`docs/qa.md`](docs/qa.md).
+- **Status da operação (15/12/2026, 17h):** os dois fluxos estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h). Cargas pelo relógio do n8n até agora, todas em 15/12/2026:
+  - **42, às 6h:** sucesso em 3 minutos, mas **parcial** (20 chamadas da API com resposta vazia). A causa foi corrigida no mesmo dia.
+  - **52, às 15h30:** **erro** na etapa de IA, porque a conta da OpenAI ficou sem créditos. Extração e carga já estavam gravadas, e o aviso de falha saiu por e-mail.
+  - **56, às 16h35:** **sucesso completo**, com 0 falhas de API, em 6 minutos.
+
+  As das 15h30 e 16h35 usaram uma regra temporária de horário no n8n, criada para verificar a operação no mesmo dia; o horário normal é o das 6h. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar semanal também saiu pelo relógio em 15/12, às 16h50, com outra regra temporária; o primeiro no horário normal será na segunda, 21/12, às 8h. As duas regras temporárias já foram retiradas. O n8n Cloud está em período de teste, que termina por volta de 28/12/2026: para a operação seguir depois disso, é preciso assinar um plano ou hospedar o n8n e importar os mesmos JSON. Todas as outras execuções são testes ou cargas manuais. O botão de teste do n8n gera id `n8nteste-…`, que não conta como carga automática. A tabela `pipeline_execucoes` mostra a origem de cada uma, e os incidentes estão em [`docs/qa.md`](docs/qa.md).
 - **Falhas pontuais da API:** acima de 5% numa etapa a execução para com erro. Abaixo disso a carga segue como **parcial** (`falhas_api` no registro da execução e o detalhe em `dq_rejeicoes`), e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.
-- **Resumos da IA:** passam por duas travas antes de publicar (formato de 3 linhas e checagem de fidelidade por outro modelo, mais uma regra fixa contra contagens que a ementa não traz). A checagem também é automática: reduz, mas não elimina, o risco de afirmação fora da fonte; o e-mail traz o link da proposição para conferência.
+- **Resumos da IA:** o LLM escreve "o que muda" e "quem é afetado"; a linha "Status" é regra fixa. O texto do LLM passa por duas travas antes de publicar (formato e checagem de fidelidade por outro modelo, mais uma regra fixa contra contagens que a ementa não traz). A checagem também é automática: reduz, mas não elimina, o risco de afirmação fora da fonte; o e-mail traz o link da proposição para conferência.
 - **Dependências:** as diretas estão fixadas em `requirements.txt` e todas as transitivas em `requirements.lock` (usado como *constraints* no Actions: `pip install -r requirements.txt -c requirements.lock`).
 - O histórico do Git tem commits próximos no tempo: o projeto foi construído em sessões concentradas. Os commits não foram reescritos depois.
 - O diagrama da arquitetura está em **Excalidraw** ([`docs/arquitetura.excalidraw`](docs/arquitetura.excalidraw): abra em excalidraw.com, menu *Abrir*) e também em **Mermaid**, que renderiza no próprio GitHub.

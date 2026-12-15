@@ -1056,7 +1056,7 @@ footer{font-size:12.5px}
           <div class="passo" data-passo="3"><div class="n">ETAPA 04 / 07</div><h3>Qualidade medida</h3><p>Datas válidas, chaves únicas, valores coerentes. Cada regra conta o que barrou em <code>dq_rejeicoes</code>. Passagem cancelada entra como estorno, com valor negativo.</p></div>
           <div class="passo" data-passo="4"><div class="n">ETAPA 05 / 07</div><h3>Um banco de verdade</h3><p>Modelo estrela no Postgres do Supabase, com carga idempotente sobre chaves estáveis. Rodar de novo atualiza as mesmas linhas, sem duplicar.</p></div>
           <div class="passo" data-passo="5"><div class="n">ETAPA 06 / 07</div><h3>IA onde muda a decisão</h3><p>Embeddings comparam cada proposição com os temas. Um LLM decide quando há tema crítico na disputa ou dúvida, e resume só o que vai para o cliente.</p></div>
-          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Agendado para as 6h: o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal. Testado em 14 e 15/12/2026; a primeira carga pelo relógio foi em 15/12/2026, às 6h.</p></div>
+          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Agendado para as 6h: o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal. Testado em 14 e 15/12/2026; a primeira carga agendada completa foi em 15/12/2026, às 16h35.</p></div>
         </div>
       </div>
     </div>
@@ -1086,7 +1086,7 @@ footer{font-size:12.5px}
       <div class="revela" id="revelaFoto">
         <img src="https://images.unsplash.com/photo-1749092042994-618ea2d25c87?auto=format&fit=crop&w=2000&q=75" alt="Congresso Nacional, em Brasília" loading="lazy">
         <div class="veu"></div>
-        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>com carga diária agendada.</h2><p>Dados reais da Câmara. O n8n dispara a carga às 6h; a primeira execução pelo relógio foi em 15/12/2026.</p></div>
+        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>com carga diária agendada.</h2><p>Dados reais da Câmara. O n8n dispara a carga às 6h; a primeira carga agendada completa foi em 15/12/2026.</p></div>
       </div>
       <figcaption class="credito" style="text-align:center">Foto: <a href="https://unsplash.com/@fabian_lp" target="_blank" rel="noopener">Fabian Lozano</a> / Unsplash</figcaption>
     </figure>
@@ -1108,7 +1108,7 @@ footer{font-size:12.5px}
     <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
     <div class="wrap">
       <div class="cap-num reveal">05 <b>/</b> 05 · IMPACTO E PRÓXIMOS PASSOS</div>
-      <p class="preenche" id="preenche">O alerta cai de três dias para a manhã seguinte. O analista deixa de ler tudo e passa a decidir o que importa. E cada cliente novo custa centavos de IA, não horas de leitura.</p>
+      <p class="preenche" id="preenche">A meta é o alerta cair de três dias para a manhã seguinte. O analista deixa de ler tudo e passa a decidir o que importa. E cada cliente novo custa centavos de IA, não horas de leitura.</p>
       <div class="vidros" style="margin-top:56px">
         <article class="vidro reveal d1"><div class="vidro-topo"><span class="rotulo">Próximo passo 01</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Mais fontes</h4><p>Senado e Diário Oficial: acompanhar a norma até virar lei.</p></article>
         <article class="vidro reveal d2"><div class="vidro-topo"><span class="rotulo">Próximo passo 02</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h4>Perfil por cliente</h4><p>Cada cliente escolhe seus temas críticos e recebe o seu alerta.</p></article>
@@ -1404,7 +1404,7 @@ Palavras-chave: {keywords}
 2ª opinião: Responda em duas linhas:
 MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
 TEMA: só o número do tema</pre>
-        <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. Por fim, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, e o grupo fica com o tema da maioria; no empate, com o crítico.</p>
+        <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. Por fim, proposições quase idênticas (cosseno de 0,95 ou mais) ou que sustam o mesmo ato formam um grupo, e o grupo fica com o tema da maioria; no empate, com o crítico. Duas regras fixas fecham a lista, onde o LLM contrariou o próprio critério: proibir ou regular o uso de inteligência artificial é Tecnologia, e censo não é.</p>
 <pre>Ementa de uma proposição legislativa brasileira:
 {ementa}
 
@@ -1423,10 +1423,9 @@ Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o 
 <pre>[system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
 Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
 
-[user] Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
+[user] Resuma a proposição legislativa abaixo em EXATAMENTE 2 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
 O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
-Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
 Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
 incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
@@ -1441,15 +1440,15 @@ Se a ementa for de sustação de ato, diga o que deixa de valer; não invente co
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
-Situação atual: {situacao} | Regime: {regime}
 Ementa: {ementa}
 Palavras-chave da Câmara: {keywords}</pre>
+        <p>A terceira linha, <b>Status</b>, não é do LLM: sai de uma regra fixa a partir do tipo, da situação, do regime e do órgão, e é recalculada em toda carga. Quando o LLM a escrevia, chegou a dizer "acompanhar para sanção" num projeto recém-apresentado.</p>
         <h3>Avaliação da qualidade</h3>
-        <p>Um LLM mais forte que os do pipeline (<code>gpt-4.1</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com o resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95%. Em 15/12/2026: <b>tema aceitável em 98%</b> da base (concordância exata de 80%: 98% na margem alta, 75% na média e 55% nos quase empates; o juiz oscila alguns pontos entre rodadas) e <b>39 de 40 resumos sorteados</b> sem afirmação fora da fonte, por um juiz mais rígido que a checagem do pipeline (IC 95%: 87% a 100%). Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 87% e a cobertura de 84% (IC 95%: 62% a 92%); sem as regras, 77% e 82%. Ou seja: cerca de 1 alerta em 8 é discutível, e cerca de 1 proposição crítica em 6 pode ficar de fora. É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
+        <p>Um LLM mais forte que os do pipeline (<code>gpt-4.1</code>, temperatura 0) atuou como juiz numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com o resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95%. Em 15/12/2026: <b>tema aceitável em 98%</b> da amostra (concordância exata de 83%: 97% na margem alta, 78% na média e 65% nos quase empates; o juiz oscila alguns pontos entre rodadas) e <b>39 de 40 resumos sorteados</b> sem afirmação fora da fonte, por um juiz mais rígido que a checagem do pipeline (IC 95%: 87% a 100%). Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 89% e a cobertura de 77% (IC 95%: 57% a 86%); sem as regras, 81% e 83%. Ou seja: cerca de 1 alerta em 9 é discutível, e quase 1 proposição crítica em 4 pode ficar de fora. Na rodada anterior do mesmo dia, 87% e 84%: a diferença cabe na margem de erro. É avaliação automática, não substitui revisão humana. Detalhes e casos apontados em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/avaliacao_ia.md" target="_blank" rel="noopener"><code>docs/avaliacao_ia.md</code></a>.</p>
         <h3>Travas antes de publicar um resumo</h3>
-        <p>(1) <b>Formato:</b> exatamente 3 linhas com os rótulos, nesta ordem. (2) <b>Fidelidade:</b> outro modelo (<code>gpt-4o</code>, temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão, efeito específico) ou público afetado sem relação com o assunto. Barrado não é gravado: o painel e os e-mails mostram a ementa e a proposição volta na próxima execução. Os resumos publicados antes dessa trava passaram por ela uma vez.</p>
+        <p>(1) <b>Formato:</b> exatamente as 2 linhas do LLM, com os rótulos, nesta ordem. (2) <b>Fidelidade:</b> outro modelo (<code>gpt-4o</code>, temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão, efeito específico) ou público afetado sem relação com o assunto. Barrado não é gravado: o painel e os e-mails mostram a ementa e a proposição volta na próxima execução. Os resumos publicados antes dessa trava passaram por ela uma vez.</p>
         <h3>Controle de custo</h3>
-        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, com a checagem de fidelidade dos resumos, o total registrado era <b>US$ 2,71</b> em 15/12/2026, a maior parte em reclassificações completas para melhorar os temas críticos (o valor atualizado aparece no dashboard; a avaliação por LLM juiz, entre US$ 0,15 e US$ 0,76 por rodada, é medida à parte). A execução diária custa menos de 1 centavo de dólar.</p>
+        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, com a checagem de fidelidade dos resumos, o total registrado era <b>US$ 2,73</b> em 15/12/2026, a maior parte em reclassificações completas para melhorar os temas críticos (o valor atualizado aparece no dashboard; a avaliação por LLM juiz, entre US$ 0,15 e US$ 0,76 por rodada, é medida à parte). A execução diária costuma custar de frações de centavo a poucos centavos de dólar.</p>
       </section>
 
       <section id="d-auto">
@@ -1460,8 +1459,14 @@ Palavras-chave da Câmara: {keywords}</pre>
           <tr><td><b>GitHub Actions</b><br><small class="mono">.github/workflows/pipeline.yml</small></td><td>Disparo do n8n + cron 06:30, 09:07 e 10:30 (segurança)</td><td>Instala dependências, roda <code>pipeline.py</code> e guarda como artefato o JSON bruto e os notebooks executados (14 dias).</td></tr>
         </table>
         <p>Credenciais do n8n: Postgres com o usuário <code>n8n_bussola</code> nos dois fluxos (lê o necessário e só escreve <code>alertas.enviado_em</code>), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
-        <p><b>Evidência:</b> teste manual dos dois workflows em 15/12/2026, com a versão atual. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta com 7 proposições críticas novas, com aviso de carga parcial porque a API da Câmara estava instável; o semanal enviou o radar.</p>
-        <p><b>Status da operação (15/12/2026, 13h30):</b> os dois fluxos estão importados e ativos no n8n Cloud. A primeira carga pelo relógio foi a 42, às 6h01 de 15/12/2026: terminou com sucesso em 3 minutos, mas <b>parcial</b>, por respostas vazias da API da Câmara; nada foi apagado e a causa foi corrigida no mesmo dia. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar ainda não saiu pelo relógio: o primeiro é o de 21/12. Todas as execuções até a 41 são testes ou cargas manuais, e o botão de teste do n8n (id <code>n8nteste-…</code>) não conta como carga automática.</p>
+        <p><b>Evidência:</b> teste manual dos dois workflows em 15/12/2026, com a versão atual. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta com 6 proposições críticas novas, numa carga sem falhas de API; o semanal enviou o radar.</p>
+        <p><b>Status da operação (15/12/2026, 17h):</b> os dois fluxos estão importados e ativos no n8n Cloud. Cargas pelo relógio do n8n até agora, todas em 15/12/2026:</p>
+        <table><tr><th>Execução</th><th>Horário</th><th>Resultado</th></tr>
+          <tr><td>42</td><td>6h</td><td>Sucesso <b>parcial</b>: 20 chamadas da API vieram vazias; a causa foi corrigida no mesmo dia.</td></tr>
+          <tr><td>52</td><td>15h30</td><td><b>Erro</b> na etapa de IA, por falta de créditos na OpenAI; os dados já estavam gravados e o aviso saiu por e-mail.</td></tr>
+          <tr><td>56</td><td>16h35</td><td><b>Sucesso completo</b>, com 0 falhas de API, em 6 minutos.</td></tr>
+        </table>
+        <p>As das 15h30 e 16h35 usaram uma regra temporária de horário, criada para verificar a operação no mesmo dia; o horário normal é o das 6h. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar semanal também saiu pelo relógio em 15/12, às 16h50, com outra regra temporária; o primeiro no horário normal será na segunda, 21/12, às 8h. As duas regras temporárias já foram retiradas. O n8n Cloud está em período de teste, que termina por volta de 28/12/2026: para a operação seguir depois disso, é preciso assinar um plano ou hospedar o n8n e importar os mesmos JSON. Todas as outras execuções são testes ou cargas manuais, e o botão de teste do n8n (id <code>n8nteste-…</code>) não conta como carga automática.</p>
         <p><b>Falha pontual da API:</b> acima de 5% numa etapa, a execução para com erro. Abaixo disso, a carga segue como <b>parcial</b> (<code>falhas_api</code>) e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.</p>
         <div class="shots">
           <div class="shot" data-zoom="img/n8n-workflow.png" data-leg="Workflow diário executado no n8n" tabindex="0" role="button" aria-label="Ampliar: Workflow diário executado no n8n"><img src="img/n8n-workflow.png" alt="Workflow diário executado no n8n" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span></div>
@@ -1494,7 +1499,7 @@ Palavras-chave da Câmara: {keywords}</pre>
           <tr><td>Dimensão com a legislatura inteira</td><td>Licenciados e suplentes votam e gastam; sem eles, voto e despesa ficariam órfãos.</td></tr>
           <tr><td>Bruto salvo antes do tratamento</td><td>Cada etapa da extração grava o JSON como veio (páginas consolidadas, sem os envelopes) assim que termina: em arquivo e na tabela <code>raw_api</code> (camada bruta permanente). Se der erro no meio, as etapas concluídas são preservadas; <code>--retomar</code> continua de onde parou.</td></tr>
           <tr><td>Chave natural estável em <code>despesas</code></td><td>A API não tem id de despesa. A auditoria achou 1.074 despesas gravadas duas vezes: o hash antigo incluía o valor e colunas cujo tipo mudava entre cargas. Agora o id é deputado + documento + parcela, normalizados, mais um hash do conteúdo do próprio lançamento (competência, fornecedor, valores, lote, data, URL): o id não depende de nenhum outro lançamento. As duplicatas foram apagadas e os 30 dias recarregados.</td></tr>
-          <tr><td>Alerta sem perder nenhum (pelo menos uma vez)</td><td>Cada proposição crítica dos últimos 30 dias, inclusive a que virou crítica depois, entra em <b>um</b> lote da fila <code>alertas</code> (a chave é a proposição). O n8n envia, sem limite, tudo o que tem <code>enviado_em</code> nulo e marca como enviadas só as proposições que foram no e-mail. O estado fica no banco, não no n8n: um dia com falha de e-mail é recuperado no seguinte. Se o e-mail sair e a marcação falhar, o item sai de novo no dia seguinte (repetir é preferível a perder).</td></tr>
+          <tr><td>Alerta sem perder nenhum (pelo menos uma vez)</td><td>Cada proposição crítica dos últimos 30 dias (a partir de 07/12/2026, primeiro dia dos alertas), inclusive a que virou crítica depois, entra em <b>um</b> lote da fila <code>alertas</code> (a chave é a proposição). O n8n envia, sem limite, tudo o que tem <code>enviado_em</code> nulo e marca como enviadas só as proposições que foram no e-mail. O estado fica no banco, não no n8n: um dia com falha de e-mail é recuperado no seguinte. Se o e-mail sair e a marcação falhar, o item sai de novo no dia seguinte (repetir é preferível a perder).</td></tr>
           <tr><td>Recuperação de cargas com regra única e testada</td><td>Carga completa fecha os dias dela, menos o último; carga parcial reabre. A próxima automática começa no primeiro dia aberto. A regra está em <code>recuperacao.py</code> e os testes rodam no GitHub a cada push.</td></tr>
           <tr><td>n8n acompanha a execução que disparou</td><td>Um id por disparo, gravado em <code>pipeline_execucoes.disparo</code>. Nada de "a última execução que apareceu".</td></tr>
           <tr><td>Falha da API não some</td><td>Falhas vão para <code>dq_rejeicoes</code>; acima de 5% numa etapa, a execução para como <code>erro</code> e o n8n avisa.</td></tr>
@@ -1569,6 +1574,8 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <tr><td>O radar de segunda perdia o que entrava na própria segunda</td><td>Semana fechada, de segunda a domingo.</td></tr>
           <tr><td>A senha pública de leitura podia travar a carga diária</td><td>Transação aberta desse usuário é encerrada, e a carga espera no máximo 15 s pelas tabelas.</td></tr>
           <tr><td>Lei fiscal e piso profissional fora dos temas críticos</td><td>Duas opiniões do LLM e um árbitro, escolhidos depois de medir três alternativas.</td></tr>
+          <tr><td>O Status do resumo, escrito pelo LLM, dava próximos passos errados</td><td>Linha montada por regra fixa, recalculada em toda carga.</td></tr>
+          <tr><td>O e-mail de falha dizia só "erro"</td><td>A causa vai no e-mail.</td></tr>
           <tr><td>Lista de votos ou de autores vazia passava como completa</td><td>O placar da votação diz quantos votos esperar; faltando, conta como falha.</td></tr>
         </table>
         <h3>Incidentes</h3>
@@ -1577,6 +1584,8 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <tr><td>34</td><td>A API respondeu sucesso com listas vazias e 5.645 despesas boas foram apagadas. Voltaram do bruto em cinco minutos.</td><td>Lista vazia ou muito menor nunca apaga, com teste.</td></tr>
           <tr><td>38 e 39</td><td>A carga parou na etapa de IA por erros na troca do modelo.</td><td>Teste da etapa de ponta a ponta, com IA falsa.</td></tr>
           <tr><td>42</td><td>A primeira carga pelo relógio terminou parcial, por respostas vazias da API. Nada foi apagado.</td><td>Lista menor que o esperado é pedida de novo em outras URLs, com teste.</td></tr>
+          <tr><td>52</td><td>A carga agendada das 15h30 parou na etapa de IA: a conta da OpenAI ficou sem créditos, gastos nas reclassificações do dia. Os dados já estavam gravados.</td><td>O aviso por e-mail diz a causa; a carga seguinte classifica o que ficou pendente.</td></tr>
+          <tr><td>53 e 54</td><td>Cargas de teste com erro: situação vazia quebrava a regra nova do Status, e a conexão com o banco caiu.</td><td>Teste com campo vazio; queda de conexão tenta mais uma vez.</td></tr>
         </table>
       </section>
 
@@ -1633,7 +1642,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
       </svg>
     </div>
     <div class="db-legend" id="dbLegend"></div>
-    <input class="search" id="dbSearch" placeholder="Buscar tabela ou coluna… (ex.: relevancia, partido)">
+    <input class="search" id="dbSearch" aria-label="Buscar tabela ou coluna" placeholder="Buscar tabela ou coluna… (ex.: relevancia, partido)">
     <div id="dbList" style="margin-top:18px"></div>
   </div>
 </section>
@@ -1650,7 +1659,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
   </div>
   <div class="wrap">
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-      <input class="search" id="glSearch" placeholder="Buscar termo…">
+      <input class="search" id="glSearch" aria-label="Buscar termo no glossário" placeholder="Buscar termo…">
       <div class="ctrl" id="glCats" style="margin:0"></div>
     </div>
     <div class="gl-grid" id="glList"></div>

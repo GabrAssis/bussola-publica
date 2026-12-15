@@ -199,7 +199,7 @@ if len(inv):
 md += ["", "## Como isso entra na operação",
        "- Quando há tema crítico entre os 3 mais próximos, o `gpt-4.1-mini` dá duas opiniões entre os 15 temas e o `gpt-4o` decide quando discordam. Nos demais, a margem é o sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
        "ficam listados no dashboard para conferência por amostragem. O juiz oscila mesmo com temperatura 0: em três rodadas de 14/12/2026 sobre a mesma amostra, a concordância por faixa variou até 12 pontos, então diferenças entre a faixa média e a dos quase empates não são conclusivas.",
-       "- Os resumos só são publicados depois de duas travas: formato (3 linhas: o que muda · quem é afetado · status) e fidelidade "
+       "- Os resumos só são publicados depois de duas travas: formato (as duas linhas do LLM: o que muda · quem é afetado; a linha Status é regra fixa, e o juiz não a avalia) e fidelidade "
        "(um segundo LLM confere com a ementa). Este juiz, mais rígido, mede o que ainda escapa.",
        "- Revisão humana: a mesma amostra está em [`docs/revisao_resumos.csv`](revisao_resumos.csv), com o veredito do juiz ao lado e as "
        "colunas `revisao_humana` (FIEL/ERRO) e `observacao` vazias. Critério: é erro afirmar fato concreto que não está na fonte; "
