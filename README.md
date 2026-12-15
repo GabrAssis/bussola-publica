@@ -151,26 +151,27 @@ select * from vw_partido_votacoes order by votos_registrados desc;
 select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
 ```
 
-**Fotografia do banco em 15/12/2026, depois da recarga completa do período (execução 37)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
+**Fotografia do banco em 15/12/2026, de madrugada (execução 41)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
 
 | Tabela | Últimos 30 dias | Banco inteiro (desde 15/09) | | Qualidade de dados | |
 |---|---:|---:|---|---|---:|
-| proposições (PL, PLP, PEC, MPV, PDL) | **551** | **1.257** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
+| proposições (PL, PLP, PEC, MPV, PDL) | **551** | **1.256** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
 | votações do Plenário | **333** | **586** | | despesas com valor do documento = 0 | rejeitadas |
 | votos nominais | **15.878** | **17.172** | | despesas com sinal invertido pela API | normalizadas |
-| despesas da cota parlamentar | **8.653** (R$ 13,5 mi) | **41.646** (R$ 59,3 mi, desde agosto) | | estornos de passagem (valor negativo) | **812** guardados como estorno |
-| deputados · partidos · autorias | | 649 · 21 · 1.945 | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
+| despesas da cota parlamentar | **8.934** (R$ 15,0 mi) | **41.927** (R$ 60,8 mi, desde agosto) | | estornos de passagem (valor negativo) | **812** guardados como estorno |
+| deputados · partidos · autorias | | 649 · 21 · 1.944 | | votações simbólicas (404 em `/votos`) | tratadas como "sem dados" |
 
 O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
 
-**Custo total da camada de IA: US$ 0,074 em 15/12/2026** (cerca de 40 centavos de real), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, cerca de US$ 0,03 por rodada) é medida à parte e não entra nessa soma:
+**Custo total da camada de IA: US$ 0,40 em 15/12/2026** (pouco mais de 2 reais), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, cerca de US$ 0,15 por rodada) é medida à parte e não entra nessa soma:
 
 | Etapa | Itens | Custo (US$) |
 |---|---:|---:|
 | Embeddings das proposições (`text-embedding-3-small`) | 1.808 | 0,0050 |
-| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos (inclui uma reclassificação completa) | 993 | 0,0244 |
-| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 358 | 0,0302 |
-| Checagem de fidelidade dos resumos (`gpt-4o-mini`) | 280 | 0,0146 |
+| Confirmação de tema crítico (`gpt-4.1-mini`), sempre que um deles está entre os 3 mais próximos | 545 | 0,2205 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos (inclui uma reclassificação completa) | 1.177 | 0,0291 |
+| Resumo executivo (`gpt-4.1-mini`; antes, `gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 586 | 0,0857 |
+| Checagem de fidelidade dos resumos (idem) | 508 | 0,0575 |
 
 > Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
 > Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
@@ -180,24 +181,24 @@ O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca d
 
 ![Proposições por tema](docs/img/kpi_tema_semana.png)
 
-**19% das proposições normativas dos últimos 30 dias (103 de 551, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
+**18% das proposições normativas dos últimos 30 dias (100 de 551, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
 Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
 **O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA; exemplo de 15/12/2026, o ranking muda a cada carga):
 
 | # | Proposição | Tema | Relevância | Resumo executivo (IA) |
 |---|---|---|---:|---|
-| 1 | [MPV 1407/2026](https://www.camara.leg.br/propostas-legislativas/2664602) | Tributário e Fiscal | 87 | **O que muda:** aumenta a fatia das entidades esportivas na arrecadação das loterias e destina parte ao turismo. **Status:** MP em regime de urgência. |
-| 2 | [PEC 26/2026](https://www.camara.leg.br/propostas-legislativas/2664325) | Tributário e Fiscal | 73 | **O que muda:** transparência salarial, criação de fundos e contenção de despesas. **Status:** transformada em norma jurídica. |
-| 3 | [PLP 340/2026](https://www.camara.leg.br/propostas-legislativas/2663695) | Tributário e Fiscal | 65 | **O que muda:** gestão fiscal, uso de créditos tributários e proteção ao financiamento de ciência e inovação. |
-| 4 | [PLP 341/2026](https://www.camara.leg.br/propostas-legislativas/2663719) | Tributário e Fiscal | 64 | **O que muda:** revisa e reduz despesas administrativas da União, com metas de economia fiscal. |
-| 5 | [MPV 1406/2026](https://www.camara.leg.br/propostas-legislativas/2664149) | Meio Ambiente e Energia | 62 | **O que muda:** abre crédito extraordinário de R$ 15,4 bilhões para o Ministério de Minas e Energia. |
+| 1 | [MPV 1407/2026](https://www.camara.leg.br/propostas-legislativas/2664602) | Tributário e Fiscal | 87 | **O que muda:** amplia a fatia das entidades esportivas na arrecadação da loteria e destina parte à promoção do turismo. **Status:** MP em regime de urgência. |
+| 2 | [MPV 1406/2026](https://www.camara.leg.br/propostas-legislativas/2664149) | Tributário e Fiscal | 86 | **O que muda:** libera R$ 15,4 bilhões extras para o Ministério de Minas e Energia. **Status:** MP em regime de urgência. |
+| 3 | [PLP 340/2026](https://www.camara.leg.br/propostas-legislativas/2663695) | Tributário e Fiscal | 65 | **O que muda:** gestão fiscal, créditos tributários e previsibilidade nas transferências; apoia ciência, tecnologia e exportações. |
+| 4 | [PLP 341/2026](https://www.camara.leg.br/propostas-legislativas/2663719) | Tributário e Fiscal | 64 | **O que muda:** regras para revisar e reduzir gastos administrativos da União, com metas de economia fiscal. |
+| 5 | [PLP 347/2026](https://www.camara.leg.br/propostas-legislativas/2664852) | Tributário e Fiscal | 62 | **O que muda:** reduz aos poucos o coeficiente do Fundo de Participação dos Municípios para capitais e DF. |
 
 Mais indicadores (partidos nas votações, deputados mais ativos, cota parlamentar por tipo) estão em [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb).
 
 ### Automação testada (n8n, 15/12/2026)
 
-Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são dos testes de 15/12/2026, de madrugada, já com a versão atual dos JSON em [`n8n/`](n8n/): fila de alertas, id por disparo, aviso de carga parcial, três tentativas nos nós de banco e e-mail e saída de erro ligada ao aviso. Nesse teste a API da Câmara estava instável e o fluxo enviou o aviso de carga parcial. O e-mail de alerta ao lado é o modelo com as 24 proposições críticas da semana, montado com o código do fluxo e os dados atuais. A operação agendada começa às 6h de 15/12/2026: veja **Status da operação** em Limitações.
+Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são dos testes de 15/12/2026, de madrugada, já com a versão atual dos JSON em [`n8n/`](n8n/): fila de alertas, id por disparo, aviso de carga parcial, três tentativas nos nós de banco e e-mail e saída de erro ligada ao aviso. Nesse teste a API da Câmara estava instável e o fluxo enviou o aviso de carga parcial. O e-mail de alerta ao lado é o modelo com as 27 proposições críticas apresentadas desde 07/12, montado com o código do fluxo e os dados atuais. A operação agendada começa às 6h de 15/12/2026: veja **Status da operação** em Limitações.
 
 | Pipeline diário 06h + alerta crítico | Radar semanal (segunda 08h) |
 |---|---|
@@ -384,7 +385,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 ## 8. Limitações conhecidas
 
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
-- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1-mini`) numa amostra estratificada por faixa de margem e tema crítico (72 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 95% da base (concordância exata de 79%: 96% na margem alta, 79% na média e 58% nos quase empates; o juiz oscila até 12 pontos por faixa entre rodadas) e 95% dos 40 resumos publicados sem afirmação fora da fonte (IC 95%: 83% a 99%), por um juiz mais rígido que a checagem do pipeline. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
+- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1`, diferente dos modelos do pipeline) numa amostra estratificada por faixa de margem e tema crítico (72 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 97% da base (concordância exata de 86%: 100% na margem alta, 83% na média e 67% nos quase empates; o juiz oscila alguns pontos entre rodadas) e nenhum dos 40 resumos sorteados com afirmação fora da fonte (IC 95%: 91% a 100% sem erro), por um juiz mais rígido que a checagem do pipeline. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
 - A carga diária atualiza a situação das proposições que tramitaram nos 3 dias da janela, entre as apresentadas nos últimos 90 dias. Mais antigas que isso só mudam numa recarga maior.
 - **Votações × proposições:** a proposição votada sai do prefixo do id da votação (`votacoes.id_proposicao_votada`). Não há chave estrangeira porque a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.
 - **Situação mostrada:** a API informa o último ato administrativo, que pode ser "Pronta para Pauta" mesmo depois da aprovação. Quando a tramitação diz que a matéria saiu da Câmara, `situacao` mostra isso e `situacao_api` guarda o texto original. Se a matéria voltar do Senado, a situação só muda quando houver nova votação em Plenário.
@@ -401,7 +402,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução completa fica como artefato do Actions por 14 dias.
 - **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); a amostra ainda é pequena e cresce com a operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions (6h30) garante a **carga**; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
-- **Status da operação (14/12/2026, noite):** os dois fluxos atuais estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h) e o cron do Actions (6h30) está ativo; a primeira execução agendada é a de 15/12/2026. As execuções 25 e 26 passaram pelo caminho completo do n8n (id `n8n-…`, alerta enviado e `enviado_em` marcado), mas foram disparadas pelo botão de teste; por isso foram reclassificadas no banco como teste manual (id `n8nteste-…`), por correção pontual depois da 9ª auditoria. Todas as execuções até a 37 foram testes ou cargas manuais (a 34 também foi reclassificada: o fluxo ainda não reconhecia o botão de teste do n8n, corrigido em seguida). A 31 falhou por um defeito real (despesa sem data de documento quebrava o cálculo do id), corrigido com teste; a 32 recarregou o período inteiro. A 34 pegou a API devolvendo listas vazias e apagou despesas boas, restauradas na 35; a 36 repetiu o teste já protegida e nada do que veio vazio foi apagado; a 37 é o estado atual, completo. O botão de teste do n8n gera id `n8nteste-…` e é registrado como manual: só o agendamento (`n8n-…`) e o cron contam como carga automática, então um teste não suprime o cron de segurança das 6h30. A tabela `pipeline_execucoes` mostra a origem e o id de cada uma.
+- **Status da operação (14/12/2026, noite):** os dois fluxos atuais estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h) e o cron do Actions (6h30) está ativo; a primeira execução agendada é a de 15/12/2026. As execuções 25 e 26 passaram pelo caminho completo do n8n (id `n8n-…`, alerta enviado e `enviado_em` marcado), mas foram disparadas pelo botão de teste; por isso foram reclassificadas no banco como teste manual (id `n8nteste-…`), por correção pontual depois da 9ª auditoria. Todas as execuções até a 41 foram testes ou cargas manuais (a 34 também foi reclassificada: o fluxo ainda não reconhecia o botão de teste do n8n, corrigido em seguida). A 31 falhou por um defeito real (despesa sem data de documento quebrava o cálculo do id), corrigido com teste; a 32 recarregou o período inteiro. A 34 pegou a API devolvendo listas vazias e apagou despesas boas, restauradas na 35; a 36 repetiu o teste já protegida e nada do que veio vazio foi apagado; a 37 deixou o banco completo. As 38 e 39 caíram na camada de IA por erros do autor ao trocar o modelo, corrigidos com testes; a 40 concluiu a reclassificação e a 41 repetiu o fluxo do n8n. O botão de teste do n8n gera id `n8nteste-…` e é registrado como manual: só o agendamento (`n8n-…`) e o cron contam como carga automática, então um teste não suprime o cron de segurança das 6h30. A tabela `pipeline_execucoes` mostra a origem e o id de cada uma.
 - **Falhas pontuais da API:** acima de 5% numa etapa a execução para com erro. Abaixo disso a carga segue como **parcial** (`falhas_api` no registro da execução e o detalhe em `dq_rejeicoes`), e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.
 - **Resumos da IA:** passam por duas travas antes de publicar (formato de 3 linhas e checagem de fidelidade por um segundo chamado do LLM). A checagem também é automática: reduz, mas não elimina, o risco de afirmação fora da fonte; o e-mail traz o link da proposição para conferência.
 - **Dependências:** as diretas estão fixadas em `requirements.txt` e todas as transitivas em `requirements.lock` (usado como *constraints* no Actions: `pip install -r requirements.txt -c requirements.lock`).
