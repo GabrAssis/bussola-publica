@@ -129,11 +129,11 @@ postgresql://leitor.ygmxadoicyedbgsxktod:leitura-oioza7t46ph2@aws-2-us-east-1.po
 No DBeaver: *Nova conexão → PostgreSQL*, preencha a tabela acima e clique em *Testar conexão*. As tabelas ficam em `postgres → Schemas → public`.
 
 O usuário `leitor` **só tem permissão de SELECT** em todas as tabelas e views: não pode inserir, alterar nem apagar dados, nem criar tabelas no banco.
-A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 5 conexões ao mesmo tempo.
+A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 3 conexões ao mesmo tempo.
 Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
 tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Nenhum dos dois altera os dados do projeto; o limite de
-5 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) seguram abuso, mas **não garantem
-disponibilidade**: alguém com a senha ainda pode ocupar as 5 conexões com consultas pesadas. A senha é tratada como pública e
+3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s) seguram abuso, mas **não garantem
+disponibilidade**: alguém com a senha ainda pode ocupar as 3 conexões com consultas pesadas. A senha é tratada como pública e
 pode ser trocada a qualquer momento (`ALTER ROLE leitor PASSWORD '...'` e atualização deste README). É um risco aceito para uma base de dados públicos.
 Ele é criado por [`sql/03_usuario_leitor.sql`](sql/03_usuario_leitor.sql). A senha pode ser pública porque os dados também são: vêm da API aberta da Câmara.
 

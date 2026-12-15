@@ -81,7 +81,7 @@ comment on column votos.sigla_partido is 'Partido do deputado NA DATA do voto (p
 comment on column votos.data_registro is 'Data e hora do registro do voto.';
 
 comment on table despesas is 'FATO · Despesas da cota parlamentar (CEAP) por documento fiscal. Fonte: /deputados/{id}/despesas.';
-comment on column despesas.id_despesa is 'Hash MD5 determinístico de deputado + documento (codDocumento, ou num:numDocumento quando o código é 0) + parcela, com marca de estorno e sufixo de ordem estável para lançamentos legítimos que dividem a mesma chave. A API não tem id único.';
+comment on column despesas.id_despesa is 'Hash MD5 determinístico de deputado + documento (codDocumento, ou num:numDocumento quando o código é 0) + parcela, com marca de estorno, mais um hash de 12 caracteres do conteúdo do próprio lançamento (competência, tipo, fornecedor, valores, lote, ressarcimento, data, CNPJ, URL, glosa). Só cópias idênticas em tudo recebem sufixo numérico. A API não tem id único.';
 comment on column despesas.id_deputado is 'FK para deputados.';
 comment on column despesas.ano is 'Ano de competência.';
 comment on column despesas.mes is 'Mês de competência (1–12).';
