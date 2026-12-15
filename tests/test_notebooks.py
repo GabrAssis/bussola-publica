@@ -142,6 +142,13 @@ class Notebooks(unittest.TestCase):
             self.assertTrue(sinal["SINAL_CRITICO"].search(ementa), ementa)
         self.assertIsNone(sinal["SINAL_CRITICO"].search("Institui o Dia Nacional do Médico"))
 
+    def test_contagem_que_a_ementa_nao_traz_reprova_o_resumo(self):                                                  # MPV 1392/2026
+        extenso = {"dois": 2, "duas": 2, "três": 3}
+        f = funcao("04_camada_ia.ipynb", "contagem_sem_fonte", EXTENSO=extenso)
+        self.assertEqual(f("Abre crédito em favor dos Ministérios do Desenvolvimento e dos Povos Indígenas", "Crédito para três ministérios"), "três")
+        self.assertIsNone(f("Altera 3 leis", "Altera três leis"))
+        self.assertIsNone(f("Concede duas folgas", "Passa a haver dois dias de folga"))
+
     def test_mesmo_ato_sustado(self):
         f = funcao("04_camada_ia.ipynb", "ato_sustado")
         a = f("Susta os efeitos da Portaria MJSP nº 2.272, de 28 de outubro de 2026, do Ministério da Justiça")

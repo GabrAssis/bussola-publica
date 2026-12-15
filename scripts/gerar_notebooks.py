@@ -73,7 +73,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-4o-mini")
 CHAT_MODEL_FORTE = os.getenv("CHAT_MODEL_FORTE", "gpt-4.1-mini")   # onde o erro custa caro: tema crítico e resumo publicado
-CHAT_MODEL_ARBITRO = os.getenv("CHAT_MODEL_ARBITRO", "gpt-4o")      # só quando as duas opiniões sobre o tema crítico discordam
+CHAT_MODEL_ARBITRO = os.getenv("CHAT_MODEL_ARBITRO", "gpt-4o")      # decide o tema crítico quando as duas opiniões discordam e confere os resumos
 AMOSTRA = int(os.getenv("AMOSTRA")) if os.getenv("AMOSTRA") else None
 RECLASSIFICAR = os.getenv("RECLASSIFICAR") == "1"   # refaz o tema de todas as proposições (sem novo custo de embedding)
 RETOMAR = os.getenv("RETOMAR") == "1"               # extração: reaproveita as etapas já salvas hoje e busca só o que falta
@@ -1697,7 +1697,7 @@ PROMPT_USUARIO = """Resuma a proposição legislativa abaixo em EXATAMENTE 3 lin
 O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
-Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
 Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
 incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
 benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
@@ -1743,11 +1743,27 @@ def fonte_de(r):
 RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 4"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
 
 
+EXTENSO = {"dois": 2, "duas": 2, "três": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10}
+
+
+def contagem_sem_fonte(fonte, resumo):
+    """Número por extenso que só existe no resumo ("três ministérios", quando a ementa cita dois). Regra fixa: o LLM que confere
+    já deixou passar um caso assim. Devolve a palavra, ou None."""
+    na_fonte = set(re.findall(r"\\w+", fonte.lower()))
+    for palavra in re.findall(r"\\w+", resumo.lower()):
+        n = EXTENSO.get(palavra)
+        if n and str(n) not in na_fonte and not na_fonte & {p for p, v in EXTENSO.items() if v == n}:
+            return palavra
+    return None
+
+
 def verificar(fonte, resumo):
-    """Devolve (fiel, veredito). O custo entra em ia_custos como 'verificacao_resumo'."""
-    resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0, max_tokens=60,
+    """Devolve (fiel, veredito). Quem confere é outro modelo, e não o que escreveu. O custo entra em ia_custos como 'verificacao_resumo'."""
+    if achado := contagem_sem_fonte(fonte, resumo):
+        return False, f"INVENTA: a contagem '{achado}' não está na fonte"
+    resp = cliente.chat.completions.create(model=CHAT_MODEL_ARBITRO, temperature=0, max_tokens=60,
                                            messages=[{"role": "user", "content": PROMPT_VERIFICA.format(fonte=fonte, resumo=resumo)}])
-    registrar_custo("verificacao_resumo", CHAT_MODEL_FORTE, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
+    registrar_custo("verificacao_resumo", CHAT_MODEL_ARBITRO, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
     veredito = (resp.choices[0].message.content or "").strip()
     return veredito.upper().startswith("FIEL"), veredito
 '''),

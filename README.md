@@ -151,27 +151,28 @@ select * from vw_partido_votacoes order by votos_registrados desc;
 select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA custou
 ```
 
-**Fotografia do banco em 15/12/2026, de manhã (execução 45)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
+**Fotografia do banco em 15/12/2026, às 13h30 (execução 51)**. O mínimo pedido são 30 dias; o banco tem 3 meses de proposições e votações, de 15/09 a 15/12/2026, e 5 meses de despesas, porque a carga também refaz os meses anteriores, que ainda recebem notas. Os números do portal são recalculados a cada carga e usam janelas de 30 e 90 dias, por isso diferem um pouco desta fotografia:
 
 | Tabela | Últimos 30 dias | Banco inteiro (desde 15/09) | | Qualidade de dados | |
 |---|---:|---:|---|---|---:|
-| proposições (PL, PLP, PEC, MPV, PDL) | **552** | **1.257** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
+| proposições (PL, PLP, PEC, MPV, PDL) | **560** | **1.265** | | deputados repetidos na API (1 linha por mandato) | deduplicados |
 | votações do Plenário | **333** | **586** | | despesas com valor do documento = 0 | rejeitadas |
 | votos nominais | **15.878** | **17.172** | | despesas com sinal invertido pela API | normalizadas |
 | despesas da cota parlamentar | **8.977** (R$ 15,2 mi) | **42.029** (R$ 61,2 mi, desde agosto) | | estornos de passagem (valor negativo) | **812** guardados como estorno |
-| deputados · partidos · autorias | | 649 · 21 · 1.945 | | votações simbólicas (sem lista em `/votos`) | tratadas como "sem dados" |
+| deputados · partidos · autorias | | 649 · 21 · 2.124 | | votações simbólicas (sem lista em `/votos`) | tratadas como "sem dados" |
 
 O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
 
-**Custo total da camada de IA: US$ 0,77 em 15/12/2026** (cerca de 4 reais), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, cerca de US$ 0,15 por rodada) é medida à parte e não entra nessa soma:
+**Custo total da camada de IA: US$ 2,71 em 15/12/2026** (cerca de 15 reais), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A maior parte (cerca de US$ 2,30) é de reclassificações completas da base, feitas em 15/12 para melhorar os temas críticos; uma carga diária custa menos de 1 centavo de dólar. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, entre US$ 0,15 e US$ 0,76 por rodada, conforme a amostra) é medida à parte e não entra nessa soma:
 
-| Etapa | Itens | Custo (US$) |
+| Etapa | Chamadas ou itens | Custo (US$) |
 |---|---:|---:|
-| Embeddings das proposições (`text-embedding-3-small`) | 1.809 | 0,0050 |
-| Confirmação de tema crítico (`gpt-4.1-mini`), sempre que um deles está entre os 3 mais próximos (inclui uma reclassificação completa) | 1.095 | 0,4553 |
-| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos (inclui reclassificações completas) | 1.358 | 0,0336 |
-| Resumo executivo (`gpt-4.1-mini`; antes, `gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 815 | 0,1656 |
-| Checagem de fidelidade dos resumos (idem) | 737 | 0,1097 |
+| Embeddings das proposições (`text-embedding-3-small`) | 1.830 | 0,0051 |
+| Confirmação de tema crítico (`gpt-4.1-mini`; duas opiniões por proposição desde 15/12; inclui reclassificações completas) | 3.324 | 1,6056 |
+| Árbitro do tema crítico (`gpt-4o`), só quando as duas opiniões discordam | 64 | 0,2223 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos (inclui reclassificações completas) | 1.903 | 0,0473 |
+| Resumo executivo (`gpt-4.1-mini`; antes, `gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 1.135 | 0,2819 |
+| Checagem de fidelidade dos resumos (`gpt-4o`; antes, o próprio modelo que escrevia) | 1.294 | 0,5451 |
 
 > Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
 > Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
@@ -181,7 +182,7 @@ O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca d
 
 ![Proposições por tema](docs/img/kpi_tema_semana.png)
 
-**18% das proposições normativas dos últimos 30 dias (100 de 552, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
+**18% das proposições normativas dos últimos 30 dias (100 de 560, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
 Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
 **O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA; exemplo de 15/12/2026, o ranking muda a cada carga):
@@ -254,7 +255,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Despesas: estornos entram como estorno** (achado da carga de 3 meses) | Passagens aéreas canceladas vêm com `valorDocumento` negativo. Rejeitá-las inflava o gasto. Agora viram `tipo_lancamento = 'estorno'` com valor negativo (uma *check constraint* garante o sinal). Nos painéis, a **contagem** de documentos considera só as despesas e o **valor** é líquido (despesas menos estornos): **274 estornos, −R$ 342 mil** em 3 meses. Telefonia vem com código de documento 0; nesses casos a chave usa o número do documento. Cada mês recebido de um deputado substitui o anterior, então um lançamento que a Câmara corrigiu não fica duplicado |
 | **Partido na data do voto** no fato `votos` | Para analisar "como o partido X votou", vale o partido no dia, não o atual |
 | **Embeddings como primeira leitura de toda proposição** | São consistentes (mesmo texto, mesmo tema), custam frações de centavo, a **margem** mede a dúvida e o vetor fica salvo no pgvector para busca semântica futura |
-| **LLM nos casos sensíveis (mais da metade da base)** | O embedding sozinho errava onde custa caro: acordo internacional caía em "Trabalho" com margem de 0,003. Por isso o LLM decide quando há tema crítico entre os 3 mais próximos, quando a ementa abre crédito no orçamento ou regulamenta profissão, e nos quase empates (margem abaixo de 0,03), sem poder inventar tema |
+| **LLM nos casos sensíveis (mais da metade da base)** | O embedding sozinho errava onde custa caro: acordo internacional caía em "Trabalho" com margem de 0,003. Por isso o LLM decide quando há tema crítico entre os 3 mais próximos, quando a ementa traz um sinal de matéria crítica, e nos quase empates (margem abaixo de 0,03), sem poder inventar tema. No tema crítico são duas opiniões e um árbitro: medido em 150 casos difíceis contra a resposta do gpt-4.1, uma opinião só perdia de 12 a 16 críticas; as duas com árbitro, 8 |
 | **Mesma matéria, mesmo tema** (achado da auditoria externa) | Classificadas uma a uma, 17 propostas contra a mesma portaria tinham 4 temas. Agora textos quase iguais ou que sustam o mesmo ato formam um grupo, com o tema da maioria (no empate, o crítico) |
 | **Resumo por LLM só em tema crítico + top 20 da semana** | É o que vai no e-mail. O ranking do top 20 é calculado **só dentro da última semana**. Resumir homenagem a município seria "teatro de IA" |
 | **Taxonomia versionada e reclassificação** | Mudou a descrição de um tema em `sql/02`? O embedding daquele tema é zerado, gerado de novo e **todas** as proposições são reclassificadas, reaproveitando os vetores do pgvector (sem novo custo de embedding). Também dá para forçar com `pipeline.py --reclassificar` |
@@ -277,7 +278,7 @@ sem juridiquês, começando cada linha pelo rótulo indicado:
 O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
-Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
+Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
 Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
 incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
 benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
@@ -341,7 +342,7 @@ Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um:
 Responda APENAS com o número.
 ```
 
-**Checagem de fidelidade do resumo**, com `gpt-4.1-mini`, `temperature=0` e `max_tokens=60`, antes de publicar:
+**Checagem de fidelidade do resumo**, com `gpt-4o` (outro modelo, e não o que escreveu), `temperature=0` e `max_tokens=60`, antes de publicar:
 ```text
 Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
@@ -402,7 +403,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 ## 8. Limitações conhecidas
 
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
-- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1`, diferente dos modelos do pipeline) numa amostra estratificada por faixa de margem e tema crítico (72 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 98% da base (concordância exata de 86%: 96% na margem alta, 92% na média e 71% nos quase empates; o juiz oscila alguns pontos entre rodadas) e nenhum dos 40 resumos sorteados com afirmação fora da fonte (IC 95%: 91% a 100% sem erro), por um juiz mais rígido que a checagem do pipeline. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
+- **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1`, diferente dos modelos do pipeline) numa amostra estratificada por faixa de margem e tema crítico (180 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 15/12/2026: tema aceitável em 98% da base (concordância exata de 80%: 98% na margem alta, 75% na média e 55% nos quase empates; o juiz oscila alguns pontos entre rodadas) e 39 de 40 resumos sorteados sem afirmação fora da fonte (IC 95%: 87% a 100%), por um juiz mais rígido que a checagem do pipeline. Nos temas críticos, com o juiz lendo as mesmas regras do projeto, a precisão foi de 87% e a cobertura de 84% (IC 95%: 62% a 92%); sem as regras, 77% e 82%. Ou seja: cerca de 1 alerta em 8 é discutível, e cerca de 1 proposição crítica em 6 pode ficar de fora. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
 - A carga diária atualiza a situação das proposições que tramitaram nos 3 dias da janela, entre as apresentadas nos últimos 90 dias. Mais antigas que isso só mudam numa recarga maior.
 - **Votações × proposições:** a proposição votada sai do prefixo do id da votação (`votacoes.id_proposicao_votada`). Não há chave estrangeira porque a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.
 - **Situação mostrada:** a API informa o último ato administrativo, que pode ser "Pronta para Pauta" mesmo depois da aprovação. Quando a tramitação diz que a matéria saiu da Câmara, `situacao` mostra isso e `situacao_api` guarda o texto original. Se a matéria voltar do Senado, a situação só muda quando houver nova votação em Plenário.
@@ -419,9 +420,9 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução fica como artefato do Actions por 14 dias, menos o bruto das despesas (grande; está em `raw_api`).
 - **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); ainda **não há amostra** (a única carga pelo relógio, a 42, não trouxe proposição nova), e ela se forma com os dias de operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions cobre a **carga**, com três horários (6h30, 9h07 e 10h30; com a carga do dia completa, não fazem nada). O GitHub não garante esses horários: pode atrasar ou descartar o disparo. Se nenhum rodar, a próxima carga automática busca o período que faltou; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
-- **Status da operação (15/12/2026, 11h):** os dois fluxos estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h). A primeira carga pelo relógio foi a 42, às 6h01 de 15/12/2026: terminou com sucesso em 3 minutos, mas **parcial**, por respostas vazias da API. A causa foi corrigida no mesmo dia. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar ainda não saiu pelo relógio: o primeiro é o de 21/12. Todas as execuções até a 41 são testes ou cargas manuais. O botão de teste do n8n gera id `n8nteste-…`, que não conta como carga automática. A tabela `pipeline_execucoes` mostra a origem de cada uma, e os incidentes estão em [`docs/qa.md`](docs/qa.md).
+- **Status da operação (15/12/2026, 13h30):** os dois fluxos estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h). A primeira carga pelo relógio foi a 42, às 6h01 de 15/12/2026: terminou com sucesso em 3 minutos, mas **parcial**, por respostas vazias da API. A causa foi corrigida no mesmo dia. O cron de segurança do GitHub ainda não disparou nenhuma vez: em 15/12 falharam os horários das 6h30, 9h07 e 10h30 (os dois últimos criados no mesmo dia). O radar ainda não saiu pelo relógio: o primeiro é o de 21/12. Todas as execuções até a 41 são testes ou cargas manuais. O botão de teste do n8n gera id `n8nteste-…`, que não conta como carga automática. A tabela `pipeline_execucoes` mostra a origem de cada uma, e os incidentes estão em [`docs/qa.md`](docs/qa.md).
 - **Falhas pontuais da API:** acima de 5% numa etapa a execução para com erro. Abaixo disso a carga segue como **parcial** (`falhas_api` no registro da execução e o detalhe em `dq_rejeicoes`), e a próxima execução automática amplia a janela desde a última carga completa para buscar de novo o que falhou.
-- **Resumos da IA:** passam por duas travas antes de publicar (formato de 3 linhas e checagem de fidelidade por um segundo chamado do LLM). A checagem também é automática: reduz, mas não elimina, o risco de afirmação fora da fonte; o e-mail traz o link da proposição para conferência.
+- **Resumos da IA:** passam por duas travas antes de publicar (formato de 3 linhas e checagem de fidelidade por outro modelo, mais uma regra fixa contra contagens que a ementa não traz). A checagem também é automática: reduz, mas não elimina, o risco de afirmação fora da fonte; o e-mail traz o link da proposição para conferência.
 - **Dependências:** as diretas estão fixadas em `requirements.txt` e todas as transitivas em `requirements.lock` (usado como *constraints* no Actions: `pip install -r requirements.txt -c requirements.lock`).
 - O histórico do Git tem commits próximos no tempo: o projeto foi construído em sessões concentradas. Os commits não foram reescritos depois.
 - O diagrama da arquitetura está em **Excalidraw** ([`docs/arquitetura.excalidraw`](docs/arquitetura.excalidraw): abra em excalidraw.com, menu *Abrir*) e também em **Mermaid**, que renderiza no próprio GitHub.

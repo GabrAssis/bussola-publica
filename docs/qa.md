@@ -24,7 +24,7 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 
 ## 3. Qualidade da IA
 
-Um modelo mais forte que os do pipeline (`gpt-4.1`) confere uma amostra de temas e 40 resumos. Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
+Um modelo mais forte que os do pipeline (`gpt-4.1`) confere 180 temas e 40 resumos. Em 15/12/2026: tema aceitável em 98% da base, 39 de 40 resumos fiéis e, nos temas críticos, precisão de 87% e cobertura de 84% (77% e 82% se o juiz não recebe as regras do projeto). Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
 
 ## 4. Auditorias
 
@@ -40,6 +40,8 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | O radar de segunda nunca mostrava o que entrava na própria segunda | Semana fechada, de segunda a domingo |
 | CPF visível no nome de alguns fornecedores | Máscara também no nome, com e sem pontuação |
 | A senha pública de leitura permitia segurar as tabelas e travar a carga diária | Transação do `leitor` é encerrada depois de 1 minuto e antes de cada carga, que espera no máximo 15 s. Reproduzido no banco: a carga seguiu em 6 s |
+| Lei fiscal e piso profissional fora dos temas críticos | Duas opiniões do LLM e um árbitro, escolhidos depois de medir três alternativas em 150 casos difíceis |
+| O modelo que escrevia o resumo era o mesmo que conferia | Outro modelo confere, e uma regra fixa barra contagem que a ementa não traz |
 | Lista de votos ou de autores vazia passava como carga completa | O placar na descrição da votação diz quantos votos esperar; faltando, conta como falha |
 
 ## 5. Incidentes

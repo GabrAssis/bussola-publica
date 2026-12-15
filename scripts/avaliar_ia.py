@@ -77,6 +77,9 @@ props["faixa"] = pd.cut(props["margem"], [-1, 0.03, 0.08, 9], labels=["quase emp
 random.seed(42)
 amostra = pd.concat([g.sample(min(len(g), a.por_faixa // 2), random_state=42)
                      for _, g in props.groupby(["faixa", "critico"], observed=True)])
+# as regras de classificação do projeto (ex.: crédito extraordinário é orçamento), lidas do notebook versionado
+fonte = "\n".join("".join(c["source"]) for c in json.loads((RAIZ / "notebooks" / "04_camada_ia.ipynb").read_text(encoding="utf-8"))["cells"])
+REGRAS = fonte.split('CRITERIOS = """')[1].split('"""')[0]
 lista = "\n".join(f"- {r.nome}: {r.descricao}" for r in temas.itertuples())
 nomes = set(temas["nome"])
 
@@ -84,11 +87,12 @@ linhas = []
 for r in amostra.itertuples():
     escolha = perguntar(f"Classifique a proposição legislativa brasileira em UM destes temas.\n{lista}\n\n"
                         f"Ementa: {r.ementa}\n\nResponda APENAS com o nome exato do tema.").strip('."')
+    com_regras = perguntar(f"{REGRAS}\n\nTemas:\n{lista}\n\nEmenta: {r.ementa}\n\nResponda APENAS com o nome exato do tema.").strip('."')
     aceitavel = perguntar(f"Ementa: {r.ementa}\n\nO tema \"{r.tema}\" é uma classificação aceitável para esta proposição "
                           f"(mesmo que outro tema também servisse)? Responda apenas SIM ou NÃO.").upper().startswith("SIM")
     aceitavel = aceitavel or escolha == r.tema      # o juiz escolheu o mesmo tema: não pode, ao mesmo tempo, recusá-lo
     linhas.append({"faixa": str(r.faixa), "critico": bool(r.critico), "estrato": (str(r.faixa), bool(r.critico)), "metodo": r.metodo, "atribuido": r.tema,
-                   "juiz": escolha if escolha in nomes else f"(fora da lista) {escolha}", "igual": escolha == r.tema,
+                   "juiz": escolha if escolha in nomes else f"(fora da lista) {escolha}", "juiz_regras": com_regras, "igual": escolha == r.tema,
                    "aceitavel": aceitavel, "identificacao": r.identificacao})
 cls = pd.DataFrame(linhas)
 
@@ -137,12 +141,13 @@ media_base = lambda t: sum(peso_base[e] * t[e] for e in t) / sum(peso_base[e] fo
 # Temas críticos: o juiz diz se a proposição é crítica; o estrato diz se o pipeline a marcou como crítica (e[1])
 criticos = set(temas.loc[temas["critico"], "nome"])
 cls["juiz_critico"] = cls["juiz"].isin(criticos)
-taxa_crit = cls.groupby("estrato")["juiz_critico"].mean().to_dict()
+cls["regras_critico"] = cls["juiz_regras"].isin(criticos)
+taxa_crit, taxa_regras = (cls.groupby("estrato")[c].mean().to_dict() for c in ("juiz_critico", "regras_critico"))
 certas = lambda t: sum(peso_base[e] * t[e] for e in t if e[1])
 precisao = lambda t: certas(t) / sum(peso_base[e] for e in t if e[1])
 cobertura = lambda t: certas(t) / sum(peso_base[e] * t[e] for e in t)
-perdidas = cls[~cls["critico"] & cls["juiz_critico"]]
-falsas = cls[cls["critico"] & ~cls["juiz_critico"]]
+perdidas = cls[~cls["critico"] & cls["regras_critico"]]
+falsas = cls[cls["critico"] & ~cls["regras_critico"]]
 part_empate = props["faixa"].astype(str).str.startswith("quase").mean()
 
 md = [f"# Avaliação da camada de IA\n",
@@ -169,16 +174,18 @@ div = cls[~cls["aceitavel"]]
 md += ["", f"### Casos em que o juiz não aceitou o tema ({len(div)})", "", "| Proposição | Faixa | Tema atribuído | Tema do juiz |", "|---|---|---|---|"]
 md += [f"| {r.identificacao} | {r.faixa} | {r.atribuido} | {r.juiz} |" for r in div.itertuples()] or ["| — | | | |"]
 md += ["", "## Temas críticos: alertas a mais e alertas perdidos", "",
-       "Crítico = Tributário e Fiscal, Trabalho e Emprego ou Tecnologia e Inovação. O juiz escolhe o tema sem ver a resposta do pipeline; "
-       "a conta é ponderada pelo tamanho de cada faixa na base.", "",
-       "| Pergunta | Estimativa | IC 95% |", "|---|---:|---:|",
-       f"| **Precisão:** das marcadas como críticas, quantas o juiz também põe num tema crítico | **{pct(precisao(taxa_crit))}** | {intervalo(precisao, 'juiz_critico')} |",
-       f"| **Cobertura:** das que o juiz põe num tema crítico, quantas foram marcadas | **{pct(cobertura(taxa_crit))}** | {intervalo(cobertura, 'juiz_critico')} |", "",
-       f"Na amostra: {len(falsas)} de {int(cls['critico'].sum())} marcadas o juiz não considera críticas, e {len(perdidas)} de "
+       "Crítico = Tributário e Fiscal, Trabalho e Emprego ou Tecnologia e Inovação. O juiz escolhe o tema sem ver a resposta do pipeline, "
+       "e a conta é ponderada pelo tamanho de cada faixa na base. São duas medidas: com o juiz lendo **as mesmas regras de classificação do projeto** "
+       "(ex.: crédito extraordinário é orçamento, seja qual for o ministério) e **sem elas**, só com a descrição dos temas. A primeira mede erro de "
+       "classificação; a segunda inclui também a discordância de critério.", "",
+       "| Pergunta | Juiz com as regras (IC 95%) | Juiz sem as regras (IC 95%) |", "|---|---:|---:|",
+       f"| **Precisão:** das marcadas como críticas, quantas o juiz também põe num tema crítico | **{pct(precisao(taxa_regras))}** ({intervalo(precisao, 'regras_critico')}) | {pct(precisao(taxa_crit))} ({intervalo(precisao, 'juiz_critico')}) |",
+       f"| **Cobertura:** das que o juiz põe num tema crítico, quantas foram marcadas | **{pct(cobertura(taxa_regras))}** ({intervalo(cobertura, 'regras_critico')}) | {pct(cobertura(taxa_crit))} ({intervalo(cobertura, 'juiz_critico')}) |", "",
+       f"Na amostra, com as regras: {len(falsas)} de {int(cls['critico'].sum())} marcadas o juiz não considera críticas, e {len(perdidas)} de "
        f"{int((~cls['critico']).sum())} não marcadas ele considera. A segunda conta pesa mais na base, porque a maioria das proposições não é crítica.", "",
        "| Proposição | Tema atribuído | Tema do juiz | Efeito |", "|---|---|---|---|"]
-md += [f"| {r.identificacao} | {r.atribuido} | {r.juiz} | alerta que não sairia |" for r in perdidas.itertuples()]
-md += [f"| {r.identificacao} | {r.atribuido} | {r.juiz} | alerta a mais |" for r in falsas.itertuples()]
+md += [f"| {r.identificacao} | {r.atribuido} | {r.juiz_regras} | alerta que não sairia |" for r in perdidas.itertuples()]
+md += [f"| {r.identificacao} | {r.atribuido} | {r.juiz_regras} | alerta a mais |" for r in falsas.itertuples()]
 md += ["", f"## Fidelidade dos resumos publicados ({len(resumos)} de {len(publicados)})", "",
        f"Amostra aleatória simples dos resumos que estão no ar: população = {len(publicados)} resumos aprovados pela checagem do pipeline e "
        "escritos para a ementa, a situação e o regime atuais (o mesmo critério das views públicas). O juiz aqui é outro modelo e mais "
@@ -202,4 +209,5 @@ md += ["", "## Como isso entra na operação",
 print(json.dumps({"classificacao": len(cls), "concordancia": round(cls["igual"].mean(), 3), "aceitavel": round(cls["aceitavel"].mean(), 3),
                   "concordancia_base": round(ponderada["igual"], 3), "aceitavel_base": round(ponderada["aceitavel"], 3),
                   "precisao_critico": round(precisao(taxa_crit), 3), "cobertura_critico": round(cobertura(taxa_crit), 3),
+                  "precisao_regras": round(precisao(taxa_regras), 3), "cobertura_regras": round(cobertura(taxa_regras), 3),
                   "resumos": len(resumos), "fieis": round(resumos["fiel"].mean(), 3) if len(resumos) else None, "custo_usd": round(custo, 4)}))
