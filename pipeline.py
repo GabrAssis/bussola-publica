@@ -103,12 +103,14 @@ def main() -> int:
         # A proteção do usuário público `leitor` depende do job `limita_leitor` do pg_cron: se ele sumir ou parar,
         # o aviso aparece no log de toda execução (o Actions guarda o log), em vez de a falha passar em silêncio.
         if con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
-            job = con.execute(text("""select case when to_regclass('cron.job') is null then 'sem pg_cron'
-                                       else (select case when active then 'ativo' else 'inativo' end
-                                             from cron.job where jobname = 'limita_leitor') end""")).scalar()
+            job = "sem pg_cron"
+            if con.execute(text("select to_regclass('cron.job') is not null")).scalar():   # consulta separada: sem pg_cron, cron.job nem existe
+                job = con.execute(text("""select case when active then 'ativo' else 'inativo' end
+                                          from cron.job where jobname = 'limita_leitor'""")).scalar() or "ausente"
             if job != "ativo":
-                print(f"AVISO: job de proteção do leitor (pg_cron limita_leitor) está {job or 'ausente'}; "
+                print(f"AVISO: job de proteção do leitor (pg_cron limita_leitor) está {job}; "
                       "o limite de 30 s por consulta do usuário público não está sendo imposto")
+        if a.se_nao_rodou_hoje:
             # só conta execução AUTOMÁTICA e COMPLETA: teste manual não substitui a carga diária, e carga parcial
             # (algumas chamadas da API falharam) faz o cron rodar de novo
             ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where """ + COMPLETA + """
