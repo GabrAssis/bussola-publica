@@ -2239,7 +2239,7 @@ function renderDashExtra(V){
   // revisão da IA
   tabela($("#tblRevisar"), [{t:"Proposição", f:x => `<a href="${url(x.link)}" target="_blank" rel="noopener">${esc(x.identificacao)}</a>`},
     {t:"Tema atribuído", f:x => esc(x.tema)}, {t:"Margem", num:1, f:x => fmt(x.margem, 3)},
-    {t:"Decidido por", f:x => ["llm_confirmacao", "llm_gemea"].includes(x.metodo) ? "LLM (confirmação)" : x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
+    {t:"Decidido por", f:x => ["llm_confirmacao", "llm_gemea"].includes(x.metodo) ? "LLM (confirmação)" : x.metodo === "llm_desempate" ? "LLM (desempate)" : x.metodo === "regra_fixa" ? "regra fixa" : "embedding"}], V.dash_revisar || []);
 
   // saúde
   const I = (V.dash_indicadores || [])[0] || {};

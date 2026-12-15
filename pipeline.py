@@ -52,6 +52,22 @@ def executar(nome: str, saida: Path) -> None:
         nbformat.write(nb, saida / nome)   # grava mesmo se falhar: o notebook com o erro é a evidência
 
 
+CONEXAO_CAIU = re.compile(r"server closed the connection|connection (?:timed out|reset|refused|is lost)|could not receive data|SSL (?:SYSCALL|connection)", re.I)
+
+
+def executar_com_reserva(nome: str, saida: Path) -> None:
+    """Conexão com o banco que cai no meio: roda o notebook mais uma vez. É seguro porque a gravação é idempotente (upsert e
+    substituição em transação) e a IA só refaz o que ficou sem gravar. Qualquer outro erro sobe na hora."""
+    try:
+        executar(nome, saida)
+    except Exception as exc:  # noqa: BLE001
+        if not CONEXAO_CAIU.search(str(exc)):
+            raise
+        print(f"{nome}: a conexão com o banco caiu; tentando mais uma vez em 75 s", flush=True)
+        time.sleep(75)                    # o banco solta em 60 s a transação que ficou órfã (limite definido em engine(), notebook 00)
+        executar(nome, saida)
+
+
 def senha_publicada() -> str | None:
     """Senha do usuário público `leitor`, lida do README: é publicada de propósito e só permite SELECT."""
     m = re.search(r"postgresql://leitor\.\w+:([\w-]+)@", (ROOT / "README.md").read_text(encoding="utf-8"))
@@ -86,6 +102,14 @@ def _aplicar_sql(con) -> None:
     senha = senha_publicada()
     if senha and con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
         driver.execute(f"alter role leitor password '{senha}'")
+
+
+def descrever_erro(exc: BaseException) -> str:
+    """1ª linha: a causa (é o que vai no e-mail de falha). Depois, o fim do rastro, sem os códigos de cor do Jupyter."""
+    texto = re.sub(r"\x1b\[[0-9;]*m", "", str(exc)).strip()
+    linhas = [l.strip() for l in texto.splitlines() if l.strip()]
+    causas = [l for l in linhas if re.match(r"[\w.]*(Error|Exception|Interrupt|Exit)\b", l)]     # o SQLAlchemy termina com o SQL e um link
+    return f"{(causas or linhas or [type(exc).__name__])[-1][:300]}\n{type(exc).__name__}: {texto[-1500:]}"
 
 
 AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo AGENDADO do n8n (teste = 'n8nteste-')
@@ -178,11 +202,11 @@ def main() -> int:
     try:
         for etapa in etapas:
             print(f"▶ {etapa}", flush=True)
-            executar(etapa, saida)
+            executar_com_reserva(etapa, saida)
             print(f"✔ {etapa}", flush=True)
         status, erro = "sucesso", None
     except Exception as exc:  # noqa: BLE001
-        status, erro = "erro", f"{type(exc).__name__}: {str(exc)[-1500:]}"
+        status, erro = "erro", descrever_erro(exc)
         traceback.print_exc()
 
     with eng.begin() as con:

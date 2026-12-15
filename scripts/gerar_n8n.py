@@ -61,9 +61,10 @@ const prefixo = ['test', 'manual'].includes($execution.mode) ? 'n8nteste' : 'n8n
 return [{ json: { disparo: `${prefixo}-${$execution.id}-${Date.now()}` } }];"""
 
 SQL_STATUS = """select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao,
-       coalesce((e.linhas ->> 'falhas_api')::int, 0) as falhas_api   -- > 0: carga parcial
+       coalesce((e.linhas ->> 'falhas_api')::int, 0) as falhas_api,  -- > 0: carga parcial
+       left(split_part(e.erro, chr(10), 1), 300) as causa            -- a 1ª linha do erro diz o que houve
 from (select 1) x
-left join lateral (select id, status, linhas from pipeline_execucoes where disparo = $1 order by id desc limit 1) e on true;"""
+left join lateral (select id, status, linhas, erro from pipeline_execucoes where disparo = $1 order by id desc limit 1) e on true;"""
 
 JS_DECIDE = r"""// Decide o próximo passo olhando o status da execução deste disparo
 const MAX = 15;                                   // 15 consultas × 3 min = 45 min (timeout do job no Actions)
@@ -76,7 +77,8 @@ if (r.status === 'sucesso') decisao = 'ok';
 else if (r.status === 'erro') decisao = 'falha';
 else if (tentativa >= MAX) decisao = 'falha';
 const motivo = decisao === 'falha' && r.status !== 'erro'
-  ? `sem resposta depois de ${tentativa * 3} min (status: ${r.status})` : r.status;
+  ? `sem resposta depois de ${tentativa * 3} min (status: ${r.status})`
+  : r.status === 'erro' ? `a carga terminou com erro: ${r.causa || 'sem detalhe'}` : r.status;
 return [{ json: { ...r, tentativa, decisao, status: motivo } }];"""
 
 SQL_ALERTA = """select a.id_proposicao, p.identificacao, t.nome as tema, round(p.relevancia) as relevancia,
@@ -118,7 +120,7 @@ where enviado_em is null and id_proposicao = any(string_to_array(nullif($1, ''),
 returning id_proposicao;"""
 
 JS_FALHA_DISPARO = r"""// O GitHub recusou o disparo (token, permissão, indisponibilidade)
-return [{ json: { status: 'o GitHub recusou o disparo do pipeline: ' + ($json.error?.message ?? 'erro desconhecido') } }];"""
+return [{ json: { status: 'o GitHub recusou o disparo do pipeline: ' + ($json.message ?? $json.error?.message ?? (typeof $json.error === 'string' ? $json.error : 'erro desconhecido')) } }];"""
 
 n_cron = node("Todo dia 06:00", "n8n-nodes-base.scheduleTrigger", [0, 300],
               {"rule": {"interval": [{"field": "days", "triggerAtHour": 6}]}}, 1.2)
@@ -132,7 +134,7 @@ n_dispara = node("Dispara pipeline (GitHub Actions)", "n8n-nodes-base.httpReques
     "sendBody": True, "specifyBody": "json",
     "jsonBody": '={{ JSON.stringify({ ref: "main", inputs: { dias: "3", disparo: $json.disparo } }) }}',
     "options": {}}, 4.2, GH)
-n_dispara["onError"] = "continueErrorOutput"          # saída 2 = disparo recusado
+resistente(n_dispara)                                 # 3 tentativas; saída 2 = disparo recusado
 n_falha_disp = node("Disparo recusado", "n8n-nodes-base.code", [640, 480], {"jsCode": JS_FALHA_DISPARO}, 2)
 n_espera = node("Espera 3 min", "n8n-nodes-base.wait", [640, 300], {"amount": 3, "unit": "minutes"}, 1.1)
 n_status = node("Status deste disparo", "n8n-nodes-base.postgres", [840, 300], {
@@ -165,7 +167,7 @@ n_marca = node("Marca alertas como enviados", "n8n-nodes-base.postgres", [2240, 
 n_falha = node("Avisa falha do pipeline", "n8n-nodes-base.gmail", [1640, 520], {
     "sendTo": "SEU_EMAIL@exemplo.com",
     "subject": "⚠️ Bússola Pública — a rotina das 06h teve um problema",
-    "message": "=Motivo: {{ String($json.status ?? $json.error?.message ?? $json.error ?? 'erro sem detalhe').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}<br>Alerta que não foi enviado fica na fila e sai no próximo envio com sucesso. Se o problema foi só ao marcar o envio, os mesmos alertas podem chegar de novo amanhã.<br>Logs: https://github.com/" + REPO + "/actions",
+    "message": "=Motivo: {{ String($json.message ?? $json.error?.message ?? (typeof $json.error === 'string' ? $json.error : null) ?? $json.status ?? 'erro sem detalhe').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}<br>Alerta que não foi enviado fica na fila e sai no próximo envio com sucesso. Se o problema foi só ao marcar o envio, os mesmos alertas podem chegar de novo amanhã.<br>Logs: https://github.com/" + REPO + "/actions",
     "options": {"appendAttribution": False}}, 2.1, GMAIL)
 
 con = liga(("Todo dia 06:00", "Gera id do disparo"),
@@ -255,7 +257,7 @@ s_mail = node("Envia radar semanal", "n8n-nodes-base.gmail", [960, 300], {
     "message": "={{ $json.html }}", "options": {"appendAttribution": False}}, 2.1, GMAIL)
 s_falha = node("Avisa falha do radar", "n8n-nodes-base.gmail", [720, 520], {
     "sendTo": "SEU_EMAIL@exemplo.com", "subject": "⚠️ Bússola Pública — o radar semanal não saiu",
-    "message": "=Motivo: {{ String($json.error?.message ?? $json.error ?? 'erro sem detalhe').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}",
+    "message": "=Motivo: {{ String($json.message ?? $json.error?.message ?? (typeof $json.error === 'string' ? $json.error : null) ?? 'erro sem detalhe').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}",
     "options": {"appendAttribution": False}}, 2.1, GMAIL)
 con2 = liga(("Segunda 08:00", "Top 5 da semana"), ("Top 5 da semana", "Volume por tema"),
             ("Volume por tema", "Monta e-mail semanal"), ("Monta e-mail semanal", "Envia radar semanal"))

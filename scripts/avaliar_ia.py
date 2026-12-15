@@ -100,7 +100,7 @@ com_resumo = publicados
 res = []
 for r in com_resumo.sample(min(len(com_resumo), a.resumos), random_state=42).itertuples():
     veredito = perguntar(f"Fonte: ementa = {r.ementa} | situação = {r.situacao or 'não informada'} | regime = {r.regime or 'não informado'}\n\n"
-                         f"Resumo:\n{r.resumo_executivo}\n\nO resumo afirma algo que NÃO está apoiado na fonte? "
+                         f"Resumo:\n{r.resumo_executivo.split(chr(10) + 'Status:')[0]}\n\nO resumo afirma algo que NÃO está apoiado na fonte? "
                          "Responda FIEL se tudo tem apoio, ou INVENTA: <trecho sem apoio>.")
     res.append({"identificacao": r.identificacao, "fiel": veredito.upper().startswith("FIEL"), "veredito": veredito,
                 "ementa": r.ementa, "situacao": r.situacao, "regime": r.regime, "resumo": r.resumo_executivo})

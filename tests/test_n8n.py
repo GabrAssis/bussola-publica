@@ -16,7 +16,7 @@ class N8n(unittest.TestCase):
     def test_banco_tem_nova_tentativa_e_saida_de_erro_ligada(self):
         for f in FLUXOS:
             for n in f["nodes"]:
-                if n["type"].endswith((".postgres", ".gmail")):
+                if n["type"].endswith((".postgres", ".gmail", ".httpRequest")):
                     self.assertTrue(n.get("retryOnFail"), n["name"])
                 if n["type"].endswith(".postgres"):
                     self.assertEqual(n["onError"], "continueErrorOutput", n["name"])
@@ -26,6 +26,14 @@ class N8n(unittest.TestCase):
         for f, no in ((FLUXOS[0], "Monta e-mail de alerta"), (FLUXOS[1], "Monta e-mail semanal")):
             self.assertEqual(next(n for n in f["nodes"] if n["name"] == no)["onError"], "continueErrorOutput")
             self.assertTrue(f["connections"][no]["main"][1][0]["node"].startswith("Avisa falha"))
+
+    def test_aviso_de_falha_diz_a_causa(self):                         # 5ª rodada: dizia só "erro" ou "[object Object]"
+        consulta = next(n["parameters"]["query"] for n in FLUXOS[0]["nodes"] if n["name"] == "Status deste disparo")
+        self.assertIn("as causa", consulta)
+        for f in FLUXOS:
+            aviso = next(n["parameters"]["message"] for n in f["nodes"] if n["name"].startswith("Avisa falha"))
+            self.assertLess(aviso.index("$json.message"), aviso.index("'erro sem detalhe'"))
+            self.assertIn("typeof $json.error === 'string'", aviso)
 
     def test_botao_de_teste_nao_conta_como_carga_automatica(self):     # o n8n chama o modo de 'test'; 'manual' não existia
         codigo = next(n["parameters"]["jsCode"] for n in FLUXOS[0]["nodes"] if n["name"] == "Gera id do disparo")

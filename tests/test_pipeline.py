@@ -87,6 +87,24 @@ class Main(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertEqual(banco.gravado[-1][1]["s"], "erro")
 
+    def test_erro_gravado_comeca_pela_causa_e_sem_cores(self):                               # 5ª rodada: execução 52
+        texto = pipeline.descrever_erro(ValueError("\x1b[31mrastro\x1b[39m\n\x1b[31mRateLimitError\x1b[39m: sem créditos\n"))
+        self.assertEqual(texto.splitlines()[0], "RateLimitError: sem créditos")
+        self.assertNotIn("\x1b", texto)
+        sql = pipeline.descrever_erro(ValueError("OperationalError: conexão caiu\n[SQL: insert]\n(Background on this error at: https://x)"))
+        self.assertEqual(sql.splitlines()[0], "OperationalError: conexão caiu")
+
+    def test_conexao_que_cai_tenta_mais_uma_vez_e_outro_erro_nao(self):                      # 5ª rodada: execução 54
+        queda = RuntimeError("OperationalError: server closed the connection unexpectedly")
+        with mock.patch.object(pipeline, "executar", side_effect=[queda, None]) as executar, mock.patch.object(pipeline.time, "sleep"), \
+                mock.patch("builtins.print"):
+            pipeline.executar_com_reserva("03.ipynb", Path("."))
+            self.assertEqual(executar.call_count, 2)
+        with mock.patch.object(pipeline, "executar", side_effect=ValueError("429 sem créditos")) as executar:
+            with self.assertRaises(ValueError):
+                pipeline.executar_com_reserva("04.ipynb", Path("."))
+            self.assertEqual(executar.call_count, 1)
+
     def test_tabela_ocupada_tenta_de_novo_e_nao_espera_para_sempre(self):                    # 4ª rodada: a senha pública podia travar a carga
         ocupada = pipeline.psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
         for efeito, vezes, passa in (([ocupada, None], 2, True), ([ocupada] * 3, 3, False)):

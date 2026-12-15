@@ -149,6 +149,44 @@ class Notebooks(unittest.TestCase):
         self.assertIsNone(f("Altera 3 leis", "Altera três leis"))
         self.assertIsNone(f("Concede duas folgas", "Passa a haver dois dias de folga"))
 
+    def test_linha_status_e_regra_fixa(self):                                                                        # 5ª rodada
+        f = funcao("04_camada_ia.ipynb", "linha_status", so_texto=funcao("04_camada_ia.ipynb", "so_texto"))
+        despacho = "Aguardando Despacho do Presidente da Câmara dos Deputados (Chancela)"
+        inicial = f("PLP", despacho, None, "MESA")                                              # o LLM dizia "acompanhar para sanção"
+        self.assertIn("recém-apresentada", inicial)
+        self.assertNotIn("sanção", inicial)
+        self.assertIn("Só produz efeito se for aprovada pela Câmara e pelo Senado", f("PDL", despacho, None, "MESA"))
+        self.assertIn("não informa o resultado", f("PEC", "Tramitação Finalizada", None, "MESA"))      # o LLM dava como aprovada
+        self.assertIn("medida provisória", f("MPV", None, "Urgência (Art. 62, CF)", "CN"))
+        self.assertIn("sanção ou o veto", f("PL", "Aprovada pela Câmara em 09/12/2026 e enviada à sanção", None, "MESA"))
+        self.assertIn("na comissão CTRAB", f("PL", "Aguardando Designação de Relator(a)", "Ordinário", "CTRAB"))
+        self.assertNotIn("CCP", f("PL", "Aguardando Designação de Relator(a)", "Ordinário", "CCP"))   # coordenação, não comissão
+        self.assertTrue(f("PL", "Pronta para Pauta", "Urgência (Art. 155, RICD)", "PLEN").endswith("Tramita em regime de urgência."))
+        self.assertIn("não segue em tramitação", f("PDL", "Arquivada", None, "MESA"))
+        self.assertNotIn("Só produz efeito", f("PDL", "Arquivada", None, "MESA"))
+        for situacao in ("Situação Nova da Câmara", None, "", float("nan")):                # nulo do banco chega como NaN (execução 53)
+            self.assertRegex(f("PL", situacao, float("nan"), float("nan")), r"^Status: .+\.$")
+
+    def test_status_troca_so_a_terceira_linha(self):
+        f = funcao("04_camada_ia.ipynb", "com_status")
+        duas = "O que muda: x.\nQuem é afetado: y."
+        self.assertEqual(f(duas, "Status: novo."), duas + "\nStatus: novo.")
+        self.assertEqual(f(duas + "\nStatus: velho.", "Status: novo."), duas + "\nStatus: novo.")
+
+    def test_regra_fixa_de_ia_e_censo(self):                                                                         # 5ª rodada: PL 5826 e PL 5698
+        celula = next(c for c in ("".join(x["source"]) for x in json.loads((NOTEBOOKS / "04_camada_ia.ipynb").read_text(encoding="utf-8"))["cells"])
+                      if "REGRA_IA = " in c)
+        ns = {"re": re}
+        exec(celula[:celula.index("atuais = ")], ns)
+        f, tec = ns["tema_por_regra"], "Tecnologia e Inovação"
+        publicidade = "Altera a Lei nº 8.078, para vedar a utilização de sistemas de inteligência artificial na publicidade de alimentos"
+        self.assertEqual((f(publicidade, "Economia"), f(publicidade, tec)), (tec, None))
+        self.assertEqual(f("Estabelece diretrizes para a cobertura universal do Censo Demográfico", tec), "outro")
+        self.assertIsNone(f("Cruza dados do Censo Escolar com as folhas de pagamento", "Educação"))
+        for ementa in ("Aumenta a pena do estelionato praticado com o uso de inteligência artificial",
+                       "Institui normas de proteção do trabalhador frente à vigilância por sistemas de inteligência artificial"):
+            self.assertIsNone(f(ementa, "Trabalho e Emprego"), ementa)
+
     def test_mesmo_ato_sustado(self):
         f = funcao("04_camada_ia.ipynb", "ato_sustado")
         a = f("Susta os efeitos da Portaria MJSP nº 2.272, de 28 de outubro de 2026, do Ministério da Justiça")

@@ -96,13 +96,20 @@ log = logging.getLogger("bussola")
 
 def engine():
     """Cria a conexão com o Postgres (Supabase) a partir da variável DATABASE_URL do .env."""
-    from sqlalchemy import create_engine
+    from sqlalchemy import create_engine, event
     url = os.getenv("DATABASE_URL", "")
     if not url:
         raise RuntimeError("DATABASE_URL não definido no .env")
     # o SQLAlchemy precisa saber qual driver usar: postgresql+psycopg
     url = url.replace("postgresql://", "postgresql+psycopg://", 1).replace("postgres://", "postgresql+psycopg://", 1)
-    return create_engine(url, pool_pre_ping=True)   # pre_ping: testa a conexão antes de usar
+    eng = create_engine(url, pool_pre_ping=True)   # pre_ping: testa a conexão antes de usar
+
+    @event.listens_for(eng, "connect")
+    def limite(conexao, _):                        # se a rede cair no meio, o banco solta a transação órfã em 1 min (e as tabelas com ela)
+        with conexao.cursor() as cur:
+            cur.execute("set idle_in_transaction_session_timeout = '60s'")
+        conexao.commit()
+    return eng
 '''),
 ])
 
@@ -991,11 +998,12 @@ dq if not dq.empty else "Nenhuma linha rejeitada"
 '''),
 ("code", '''
 eng = engine()
+# No pipeline o schema já foi aplicado por aplicar_schema (com limite de espera e novas tentativas); aqui só quando o notebook roda sozinho
 with eng.begin() as con:
     # Usamos a conexão "crua" do psycopg: ela executa o script inteiro de uma vez e não confunde
     # o '%' do SQL (ex.: format('%I')) com marcador de parâmetro, como o SQLAlchemy faria.
     driver = con.connection.driver_connection
-    for arq in sorted(SQL_DIR.glob("0*.sql")):
+    for arq in [] if EXEC_ID else sorted(SQL_DIR.glob("0*.sql")):
         driver.execute(arq.read_text(encoding="utf-8"))
         print("Schema aplicado:", arq.name)
 '''),
@@ -1656,6 +1664,35 @@ with eng.begin() as con:
 print(len(mudancas), "alinhadas ao tema do grupo:", [base.at[i, "identificacao"] for i, _ in mudancas])
 '''),
 ("md", '''
+## 4e. Regra fixa onde o LLM já errou contra o próprio critério
+O critério diz que regra sobre o uso de inteligência artificial é Tecnologia "em qualquer setor" e que censo fica no tema da matéria. Mesmo assim, o LLM
+mandou a proibição de IA na publicidade para Economia e o Censo Demográfico para Tecnologia. Esses dois casos viraram regra, com teste: `regra_fixa`.
+'''),
+("code", '''
+TECNOLOGIA = "Tecnologia e Inovação"
+REGRA_IA = re.compile(r"\\b(?:ved|pro[íi]b|limit|regul|disciplin)\\w*\\s+(?:[ao]\\s+)?(?:uso|utilização|emprego)\\s+d\\w+\\s+(?:\\w+\\s+d\\w+\\s+)?intelig[êe]ncia artificial", re.I)
+REGRA_CENSO = re.compile(r"\\bcenso\\s+(?:demogr|escolar|agropec|populacional)", re.I)
+
+
+def tema_por_regra(ementa, tema):
+    """Nome do tema certo, "outro" (o mais próximo fora Tecnologia) ou None quando nenhuma regra se aplica."""
+    if REGRA_IA.search(ementa or ""):
+        return None if tema == TECNOLOGIA else TECNOLOGIA
+    return "outro" if tema == TECNOLOGIA and REGRA_CENSO.search(ementa or "") else None
+
+
+atuais = pd.read_sql("select p.id_proposicao, p.identificacao, p.ementa, t.nome as tema from proposicoes p join temas t using (id_tema)", eng)
+for r in atuais.itertuples():
+    if certo := tema_por_regra(r.ementa, r.tema):
+        with eng.begin() as con:
+            con.execute(text("""update proposicoes p set id_tema = n.id_tema, tema_metodo = 'regra_fixa', tema_similaridade = round(n.sim::numeric, 4)
+                                from (select t.id_tema, 1 - (e.embedding <=> t.embedding) as sim from temas t, proposicao_embeddings e
+                                      where e.id_proposicao = :i and (t.nome = :certo or (:certo = 'outro' and t.nome <> :tec))
+                                      order by e.embedding <=> t.embedding limit 1) n
+                                where p.id_proposicao = :i"""), {"i": int(r.id_proposicao), "certo": certo, "tec": TECNOLOGIA})
+        print(f"{r.identificacao}: {r.tema} → {certo} (regra fixa)")
+'''),
+("md", '''
 ## 5. Score de relevância (regra transparente)
 Para o e-mail escolher "as 5 mais relevantes" precisamos de um critério **explicável para o cliente** (nada de caixa-preta):
 
@@ -1681,10 +1718,12 @@ print("Relevância recalculada")
 ## 6. Resumo executivo com LLM (Caminho B)
 O resumo cita a situação e o regime. Por isso guardamos `resumo_hash` = md5(ementa, situação, regime, tema) do momento em que
 ele foi escrito: se a proposição avançar (ex.: entrou em urgência), o hash muda e o resumo é refeito, para o "Status" não ficar velho.
-**Prompt** (versionado aqui e no README): papel de analista de RelGov, formato fixo de 3 linhas
-(*o que muda · quem é afetado · status*), proibição de inventar fatos, `temperature=0.2` para respostas estáveis e `max_tokens` para limitar custo.
+O LLM escreve **duas** linhas (*o que muda · quem é afetado*). A terceira, **Status**, é montada por regra fixa a partir do tipo, da situação, do regime e
+do órgão: quando o LLM a escrevia, dizia que um projeto recém-apresentado estava a caminho da sanção. Ela é recalculada em toda carga.
+**Prompt** (versionado aqui e no README): papel de analista de RelGov, formato fixo, proibição de inventar fatos, `temperature=0.2` para respostas
+estáveis e `max_tokens` para limitar custo.
 
-**Duas travas antes de publicar:** (1) formato: exatamente 3 linhas com os rótulos, nesta ordem; (2) **fidelidade**: um segundo
+**Duas travas antes de publicar:** (1) formato: exatamente as 2 linhas do LLM com os rótulos, nesta ordem; (2) **fidelidade**: um segundo
 chamado (temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão,
 efeito específico) ou público afetado sem relação com o assunto. Inferir quem é afetado a partir do assunto é o papel da 2ª linha. Barrado não é gravado:
 views e e-mails mostram a ementa, e a proposição volta na próxima execução. Só resumo com `resumo_verificado` aparece.
@@ -1693,10 +1732,9 @@ views e e-mails mostram a ementa, e a proposição volta na próxima execução.
 PROMPT_SISTEMA = ("Você é analista sênior de relações governamentais da consultoria Bússola Pública. "
                   "Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.")
 
-PROMPT_USUARIO = """Resuma a proposição legislativa abaixo em EXATAMENTE 3 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
+PROMPT_USUARIO = """Resuma a proposição legislativa abaixo em EXATAMENTE 2 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
 O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
-Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
 Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
 incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
@@ -1711,7 +1749,6 @@ Se a ementa for de sustação de ato, diga o que deixa de valer; não invente co
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
-Situação atual: {situacao} | Regime: {regime}
 Ementa: {ementa}
 Palavras-chave da Câmara: {keywords}"""
 
@@ -1724,8 +1761,7 @@ que a ementa deixa em aberto (ex.: a ementa diz "altera a lei X para excluir inc
 incentivos acabam; a ementa "dispõe sobre a acessibilidade de aplicativos" e o resumo diz que "obriga os aplicativos"); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
-da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
-a situação e o regime da fonte com uma orientação genérica do que acompanhar.
+da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores) e "não informado".
 Caso contrário responda FIEL. Responda numa linha só.
 
 FONTE
@@ -1735,12 +1771,71 @@ RESUMO
 {resumo}"""
 
 
+def so_texto(valor, vazio=""):
+    """O pandas devolve NaN (um número) onde o banco tem nulo, e `NaN or "x"` dá NaN."""
+    return valor if isinstance(valor, str) and valor.strip() else vazio
+
+
 def fonte_de(r):
-    return (f"Proposição: {r.identificacao}\\nTema: {r.tema}\\nSituação atual: {r.situacao or 'não informada'} | "
-            f"Regime: {r.regime or 'não informado'}\\nEmenta: {r.ementa}\\nPalavras-chave da Câmara: {r.keywords or 'não informadas'}")
+    return (f"Proposição: {r.identificacao}\\nTema: {r.tema}\\n"
+            f"Ementa: {r.ementa}\\nPalavras-chave da Câmara: {so_texto(r.keywords, 'não informadas')}")
 
 
-RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 4"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
+RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 5"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
+SO_O_STATUS_MUDOU = f"{CHAT_MODEL_FORTE} · prompt 4"      # do 4 para o 5 só a linha Status mudou: basta trocá-la, sem refazer o resumo
+
+
+def linha_status(tipo, situacao, regime, orgao):
+    """Linha "Status" por regra fixa. O LLM inventava o próximo passo ("acompanhar para sanção" num projeto que ainda nem foi distribuído)."""
+    situacao, regime, orgao = so_texto(situacao), so_texto(regime), so_texto(orgao)
+    s = " ".join(situacao.split())
+    b = s.casefold()
+    na_comissao = f" na comissão {orgao}" if orgao and orgao not in ("MESA", "PLEN", "CCP", "CN", "CMO") else ""
+    encerrada = re.match(r"transformad|arquivad|retirad|prejudicad|vetad|tramitação finalizada|perdeu", b)
+    if b.startswith("transformad"):
+        frase = "já virou norma jurídica; acompanhe a aplicação e a regulamentação."
+    elif b.startswith("tramitação finalizada"):
+        frase = "tramitação finalizada; a Câmara não informa o resultado."
+    elif encerrada:
+        frase = f"{s[0].lower()}{s[1:]}; não segue em tramitação."
+    elif b.startswith("aprovada pela câmara"):
+        fim = "acompanhe a sanção ou o veto do presidente da República." if "sanção" in b else "acompanhe a análise do Senado."
+        frase = f"{s[0].lower()}{s[1:]}; {fim}"
+    elif "senado" in b:
+        frase = "aprovada pela Câmara e em análise no Senado; acompanhe a votação por lá."
+    elif tipo == "MPV" and not s:
+        frase = "medida provisória em análise no Congresso; vale desde a publicação, mas só vira lei se a Câmara e o Senado aprovarem."
+    elif b.startswith("ag. análise"):
+        frase = "em análise de constitucionalidade na presidência da Câmara, antes da distribuição às comissões."
+    elif re.match(r"aguardando (despacho|autoriza|chancela)", b) and not regime:
+        frase = "recém-apresentada; aguarda o despacho que define quais comissões vão analisá-la. Ainda não há votação marcada."
+    elif b.startswith("aguardando encaminhamento"):
+        frase = "já despachada; aguarda o envio à primeira comissão."
+    elif b.startswith("aguardando designação de relator"):
+        frase = f"aguarda a escolha de quem vai relatar{na_comissao}; o parecer vem depois."
+    elif b.startswith("aguardando parecer"):
+        frase = f"aguarda o parecer de quem relata{na_comissao}; a votação vem depois."
+    elif b.startswith("tramitando em conjunto"):
+        frase = "tramita junto com outra proposição de assunto semelhante; acompanhe a principal na página da Câmara."
+    elif b.startswith("aguardando apensação"):
+        frase = "aguarda ser juntada a outra proposição de assunto semelhante."
+    elif b.startswith("pronta para pauta"):
+        frase = f"pronta para votação{na_comissao or (' no Plenário' if orgao == 'PLEN' else '')}; acompanhe a inclusão na pauta."
+    elif s:
+        frase = f"{s[0].lower()}{s[1:]}{na_comissao}; acompanhe a próxima movimentação."
+    else:
+        frase = "a Câmara ainda não informa a situação; acompanhe a próxima movimentação."
+    if not encerrada:
+        if "urgência" in regime.casefold() and tipo != "MPV":
+            frase += " Tramita em regime de urgência."
+        if tipo == "PDL":
+            frase += " Só produz efeito se for aprovada pela Câmara e pelo Senado."
+    return f"Status: {frase}"
+
+
+def com_status(resumo, status):
+    """As duas linhas do LLM + a linha Status da regra."""
+    return "\\n".join([l for l in resumo.split("\\n") if not l.startswith("Status:")][:2] + [status])
 
 
 EXTENSO = {"dois": 2, "duas": 2, "três": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10}
@@ -1777,7 +1872,7 @@ pendentes = pd.read_sql(text("""
     order by p.relevancia desc nulls last""" + (f" limit {AMOSTRA}" if AMOSTRA else "")), eng)   # amostra limita o custo também aqui
 reprovados = 0
 for r in pendentes.itertuples():
-    fiel, veredito = verificar(fonte_de(r), r.resumo_executivo)
+    fiel, veredito = verificar(fonte_de(r), r.resumo_executivo.split("\\nStatus:")[0])      # a linha Status é regra, não é do LLM
     with eng.begin() as con:
         if fiel:
             con.execute(text("update proposicoes set resumo_verificado = true where id_proposicao = :i"), {"i": int(r.id_proposicao)})
@@ -1787,6 +1882,22 @@ for r in pendentes.itertuples():
             con.execute(text("update proposicoes set resumo_executivo = null, resumo_hash = null where id_proposicao = :i"),
                         {"i": int(r.id_proposicao)})
 print(f"checagem dos resumos já publicados: {len(pendentes)} conferidos, {reprovados} reprovados (refeitos abaixo)")
+
+# A linha Status é recalculada em toda carga: acompanha o órgão e qualquer mudança da regra, sem chamar o LLM
+no_ar = pd.read_sql(text("""
+    select id_proposicao, sigla_tipo, situacao, regime, orgao_atual, resumo_executivo, resumo_modelo from proposicoes
+    where resumo_executivo is not null
+      and resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)"""), eng)
+trocados = 0
+with eng.begin() as con:
+    for r in no_ar.itertuples():
+        novo = com_status(r.resumo_executivo, linha_status(r.sigla_tipo, r.situacao, r.regime, r.orgao_atual))
+        modelo = RESUMO_VERSAO if r.resumo_modelo == SO_O_STATUS_MUDOU else r.resumo_modelo
+        if novo != r.resumo_executivo or modelo != r.resumo_modelo:
+            con.execute(text("update proposicoes set resumo_executivo = :r, resumo_modelo = :m where id_proposicao = :i"),
+                        {"r": novo, "m": modelo, "i": int(r.id_proposicao)})
+            trocados += 1
+print(f"linha Status: {len(no_ar)} resumos conferidos, {trocados} atualizados pela regra")
 '''),
 ("code", '''
 alvo = pd.read_sql(text("""
@@ -1794,7 +1905,7 @@ alvo = pd.read_sql(text("""
         select id_proposicao, row_number() over (order by relevancia desc nulls last) as posicao
         from proposicoes
         where data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1)
-    select p.id_proposicao, p.identificacao, t.nome as tema, p.situacao, p.regime, p.ementa, p.keywords
+    select p.id_proposicao, p.identificacao, p.sigla_tipo, p.orgao_atual, t.nome as tema, p.situacao, p.regime, p.ementa, p.keywords
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
              md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
@@ -1804,7 +1915,7 @@ alvo = pd.read_sql(text("""
 print(len(alvo), "proposições vão receber resumo")
 
 import re
-ROTULOS = ("O que muda:", "Quem é afetado:", "Status:")
+ROTULOS = ("O que muda:", "Quem é afetado:")          # a linha Status não é do LLM: entra depois, por linha_status
 
 
 def efeito_em_aberto(ementa):
@@ -1819,16 +1930,16 @@ AVISO_ABERTO = ("\\n\\nATENÇÃO: esta ementa deixa o efeito em aberto. Na linha
 
 
 def formato_ok(resumo):
-    """Exatamente 3 linhas, cada uma com o seu rótulo (nesta ordem) e algum texto depois dele."""
+    """Exatamente 2 linhas, cada uma com o seu rótulo (nesta ordem) e algum texto depois dele."""
     linhas = resumo.split("\\n")
-    return len(linhas) == 3 and all(l.startswith(r) and l[len(r):].strip() for l, r in zip(linhas, ROTULOS))
+    return len(linhas) == 2 and all(l.startswith(r) and l[len(r):].strip() for l, r in zip(linhas, ROTULOS))
 
 
 invalidos = infieis = 0
 tokens_in = tokens_out = 0
 for r in alvo.itertuples():
-    mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
-                                     regime=r.regime or "não informado", ementa=r.ementa, keywords=r.keywords or "não informadas")
+    mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, ementa=r.ementa,
+                                     keywords=so_texto(r.keywords, "não informadas"))
     aberto = efeito_em_aberto(r.ementa)
     if aberto:
         mensagem += AVISO_ABERTO
@@ -1852,12 +1963,12 @@ for r in alvo.itertuples():
         con.execute(text("""update proposicoes set resumo_executivo = :r, resumo_verificado = true,
                               resumo_modelo = :m, resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
-                    {"r": resumo, "m": RESUMO_VERSAO, "i": int(r.id_proposicao)})
+                    {"r": com_status(resumo, linha_status(r.sigla_tipo, r.situacao, r.regime, r.orgao_atual)), "m": RESUMO_VERSAO, "i": int(r.id_proposicao)})
 print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato · "
       f"{infieis} barrados na checagem de fidelidade (não publicados)")
 if EXEC_ID:
     with eng.begin() as con:
-        for regra, qtd in [("resumo da IA fora do formato de 3 linhas", invalidos),
+        for regra, qtd in [("resumo da IA fora do formato pedido", invalidos),
                            ("resumo da IA com afirmação fora da fonte (checagem de fidelidade)", infieis + reprovados)]:
             if qtd:
                 con.execute(text("insert into dq_rejeicoes (id_execucao, tabela, regra, qtd) values (:e, 'proposicoes', :r, :q)"),
@@ -1874,6 +1985,9 @@ O n8n envia tudo o que tem `enviado_em` nulo (inclusive de um dia em que o e-mai
 ("code", '''
 if EXEC_ID:
     with eng.begin() as con:
+        # ainda não enviada e deixou de ser crítica numa nova classificação: sai da fila (volta, se virar crítica de novo)
+        con.execute(text("""delete from alertas a using proposicoes p join temas t using (id_tema)
+                            where a.id_proposicao = p.id_proposicao and a.enviado_em is null and not t.critico"""))
         novos = con.execute(text("""
             insert into alertas (id_proposicao, id_execucao)
             select p.id_proposicao, :e

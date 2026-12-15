@@ -41,12 +41,15 @@ end $$;
 -- então um job do pg_cron, rodando como dono do banco, cancela a cada minuto consulta do leitor com mais de 30 s
 -- e encerra sessão dele parada há mais de 10 min ou com transação aberta há mais de 1 min, mesmo que ela continue recebendo
 -- consultas: transação aberta segura as tabelas e faria o pipeline esperar. Conta o início da TRANSAÇÃO, não o da última consulta.
+-- Também apaga objeto grande (lo_create, lo_put) criado pelo leitor: essas funções são do Supabase, liberadas para todos, e o
+-- dono do projeto não consegue revogá-las. Sem a limpeza, alguém com a senha pública poderia encher o disco do plano gratuito.
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'leitor') then
     return;
   end if;
   create extension if not exists pg_cron;
+  execute format('grant leitor to %I with inherit true, set true', current_user);   -- só o dono do objeto pode apagá-lo
   perform cron.unschedule(jobid) from cron.job where jobname = 'limita_leitor';
   perform cron.schedule('limita_leitor', '* * * * *', $job$
     select pg_cancel_backend(pid) from pg_stat_activity
@@ -54,6 +57,7 @@ begin
     select pg_terminate_backend(pid) from pg_stat_activity
      where usename = 'leitor' and ((state <> 'active' and now() - state_change > interval '10 minutes')
                                    or now() - xact_start > interval '1 minute');
+    select lo_unlink(oid) from pg_largeobject_metadata where lomowner = 'leitor'::regrole;
   $job$);
 exception when others then
   raise notice 'pg_cron indisponível (%): os limites do leitor ficam só nas configurações do role', sqlerrm;
