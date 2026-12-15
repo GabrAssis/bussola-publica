@@ -15,7 +15,7 @@
           ]
         }
       },
-      "id": "497c9ed9-4136-4638-807b-f3aaef27991f",
+      "id": "9c70ff45-7915-4e2c-9f80-d2a38359fbfe",
       "name": "Segunda 08:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -30,7 +30,7 @@
         "query": "select identificacao, tema, critico, round(relevancia) as relevancia,\n       coalesce(resumo_executivo, ementa) as texto, situacao, link\nfrom vw_top5_email order by relevancia desc nulls last;",
         "options": {}
       },
-      "id": "9cac5c4a-f253-44c0-9fd9-6f4c6c74a8a0",
+      "id": "834444f4-a15e-4f02-a21e-022bcc91ebcb",
       "name": "Top 5 da semana",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -53,10 +53,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "with carga as (\n  select max(finalizado_em at time zone 'America/Sao_Paulo') as em from pipeline_execucoes where status = 'sucesso'),\nvolume as (\n  select t.nome as tema, count(*) as qtd\n  from proposicoes p join temas t using (id_tema)\n  where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date\n  group by 1)\nselect v.tema, v.qtd, to_char(c.em, 'DD/MM \"às\" HH24:MI') as ultima_carga,\n       coalesce(c.em::date = (now() at time zone 'America/Sao_Paulo')::date, false) as carga_de_hoje\nfrom carga c left join volume v on true order by v.qtd desc nulls last;",
+        "query": "with carga as (\n  select max(em) as em, max(em) filter (where falhas = 0) as completa\n  from (select finalizado_em at time zone 'America/Sao_Paulo' as em, coalesce((linhas->>'falhas_api')::int, 0) as falhas\n        from pipeline_execucoes where status = 'sucesso') x),\nvolume as (\n  select t.nome as tema, count(*) as qtd\n  from proposicoes p join temas t using (id_tema)\n  where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date\n  group by 1)\nselect v.tema, v.qtd, to_char(c.em, 'DD/MM \"às\" HH24:MI') as ultima_carga,\n       to_char(c.completa, 'DD/MM \"às\" HH24:MI') as ultima_completa,\n       coalesce(c.em::date = (now() at time zone 'America/Sao_Paulo')::date, false) as carga_de_hoje,\n       coalesce(c.completa::date = (now() at time zone 'America/Sao_Paulo')::date, false) as completa_hoje\nfrom carga c left join volume v on true order by v.qtd desc nulls last;",
         "options": {}
       },
-      "id": "c02a789e-285f-4186-ba9b-ab5a60e27e49",
+      "id": "ff7a6f9c-fb15-4aa6-8e96-053fe31249ed",
       "name": "Volume por tema",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -79,9 +79,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Junta o top 5 com o volume por tema da semana num e-mail executivo\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\n// semana sem proposições: as consultas devolvem um item vazio (alwaysOutputData) e o e-mail diz isso, em vez de não sair\nconst top = $('Top 5 da semana').all().map(i => i.json).filter(r => r.identificacao);\nconst linhas = $('Volume por tema').all().map(i => i.json);\nconst kpi = linhas.filter(r => r.tema);\nconst carga = linhas[0] ?? {};\n// a carga das 6h falhou: o radar sai com o que há, mas diz isso\nconst aviso = carga.carga_de_hoje ? '' : `<p style=\"background:#fffbeb;border:1px solid #f6e05e;padding:10px;font-size:13px\">Atenção: a carga de hoje não terminou. Os dados são de ${esc(carga.ultima_carga ?? 'data desconhecida')}.</p>`;\nconst total = kpi.reduce((s, r) => s + Number(r.qtd), 0);\nconst cards = top.length ? top.map((r, i) => `\n  <tr><td style=\"padding:14px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold\">#${i + 1} · ${esc(String(r.tema ?? 'Sem tema').toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n  </td></tr>`).join('') : '<tr><td style=\"padding:14px\">Nenhuma proposição normativa nos últimos 7 dias.</td></tr>';\nconst barras = kpi.map(r => `<tr><td style=\"font-size:13px;padding:2px 8px 2px 0\">${esc(r.tema)}</td>\n  <td><div style=\"background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / Math.max(1, kpi[0].qtd))}px\"></div></td>\n  <td style=\"font-size:13px;padding-left:6px\">${r.qtd}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Radar semanal</h2>\n  <p style=\"color:#718096;margin-top:4px\">${total} proposições normativas entraram na Câmara nos últimos 7 dias. ${top.length ? 'Estas são as mais relevantes.' : ''}</p>\n  ${aviso}<table style=\"width:100%;border-collapse:collapse\">${cards}</table>\n  <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara · última carga: ${esc(carga.ultima_carga ?? 'não informada')}</p></div>`;\nreturn [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];"
+        "jsCode": "// Junta o top 5 com o volume por tema da semana num e-mail executivo\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\n// semana sem proposições: as consultas devolvem um item vazio (alwaysOutputData) e o e-mail diz isso, em vez de não sair\nconst top = $('Top 5 da semana').all().map(i => i.json).filter(r => r.identificacao);\nconst linhas = $('Volume por tema').all().map(i => i.json);\nconst kpi = linhas.filter(r => r.tema);\nconst carga = linhas[0] ?? {};\n// a carga das 6h falhou ou veio parcial: o radar sai com o que há, mas diz isso\nconst alerta = carga.completa_hoje ? '' : carga.carga_de_hoje\n  ? `a carga de hoje foi parcial: a API da Câmara não respondeu a tudo, e algum dado pode faltar. Última carga completa: ${esc(carga.ultima_completa ?? 'nenhuma até agora')}.`\n  : `a carga de hoje não terminou. Os dados são de ${esc(carga.ultima_carga ?? 'data desconhecida')}.`;\nconst aviso = alerta && `<p style=\"background:#fffbeb;border:1px solid #f6e05e;padding:10px;font-size:13px\">Atenção: ${alerta}</p>`;\nconst total = kpi.reduce((s, r) => s + Number(r.qtd), 0);\nconst cards = top.length ? top.map((r, i) => `\n  <tr><td style=\"padding:14px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:${r.critico ? '#c53030' : '#2b6cb0'};font-weight:bold\">#${i + 1} · ${esc(String(r.tema ?? 'Sem tema').toUpperCase())} · relevância ${r.relevancia}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n  </td></tr>`).join('') : '<tr><td style=\"padding:14px\">Nenhuma proposição normativa nos últimos 7 dias.</td></tr>';\nconst barras = kpi.map(r => `<tr><td style=\"font-size:13px;padding:2px 8px 2px 0\">${esc(r.tema)}</td>\n  <td><div style=\"background:#2b6cb0;height:10px;width:${Math.max(4, 300 * r.qtd / Math.max(1, kpi[0].qtd))}px\"></div></td>\n  <td style=\"font-size:13px;padding-left:6px\">${r.qtd}</td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Radar semanal</h2>\n  <p style=\"color:#718096;margin-top:4px\">${total} proposições normativas entraram na Câmara nos últimos 7 dias. ${top.length ? 'Estas são as mais relevantes.' : ''}</p>\n  ${aviso}<table style=\"width:100%;border-collapse:collapse\">${cards}</table>\n  <h3>Volume por tema (classificação por IA)</h3><table>${barras}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Relevância = tipo da norma + urgência + tema crítico + similaridade com o tema · fonte: API de Dados Abertos da Câmara · última carga: ${esc(carga.ultima_carga ?? 'não informada')}</p></div>`;\nreturn [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5 da semana`, html } }];"
       },
-      "id": "ab13ae9d-6897-4ee0-b40a-22cc3a54b62d",
+      "id": "d62301c6-6d1f-43c3-b507-703fc6c77d18",
       "name": "Monta e-mail semanal",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -101,7 +101,7 @@
           "appendAttribution": false
         }
       },
-      "id": "07ec5a4d-8057-42bc-a930-dc26f4a1796f",
+      "id": "1acfbe1d-9349-468b-b1df-03fa12effe3e",
       "name": "Envia radar semanal",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -128,7 +128,7 @@
           "appendAttribution": false
         }
       },
-      "id": "b803fa18-340a-4fcc-90cd-9f38672f64c0",
+      "id": "68168ad1-5f46-4ddd-92fa-7922058fb261",
       "name": "Avisa falha do radar",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

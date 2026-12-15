@@ -112,6 +112,11 @@ class Main(unittest.TestCase):
                 pipeline.executar_com_reserva("04.ipynb", Path("."))
             self.assertEqual(executar.call_count, 1)
 
+    def test_senha_do_leitor_so_vale_para_o_projeto_do_readme(self):                        # 10ª do Codex: um fork herdava a senha daqui
+        linha = "postgresql://leitor.abc123:publica-1@host:5432/postgres"
+        self.assertEqual(pipeline.senha_publicada("postgresql://postgres.abc123:x@host:5432/postgres", linha), "publica-1")
+        self.assertIsNone(pipeline.senha_publicada("postgresql://postgres.outro9:x@host:5432/postgres", linha))
+
     def test_tabela_ocupada_tenta_de_novo_e_nao_espera_para_sempre(self):                    # 4ª rodada: a senha pública podia travar a carga
         ocupada = pipeline.psycopg.errors.LockNotAvailable("canceling statement due to lock timeout")
         for efeito, vezes, passa in (([ocupada, None], 2, True), ([ocupada] * 3, 3, False)):

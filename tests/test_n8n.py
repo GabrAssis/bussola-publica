@@ -47,6 +47,12 @@ class N8n(unittest.TestCase):
         for sql in (consulta, (raiz / "sql" / "02_temas_e_views.sql").read_text(encoding="utf-8")):
             self.assertIn("::date - 7 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date\n", sql)
 
+    def test_radar_avisa_carga_parcial(self):                          # 10ª do Codex: só avisava quando não havia carga no dia
+        nos = {n["name"]: n["parameters"] for n in FLUXOS[1]["nodes"]}
+        self.assertIn("filter (where falhas = 0)", nos["Volume por tema"]["query"])
+        self.assertIn("carga.completa_hoje ? '' : carga.carga_de_hoje", nos["Monta e-mail semanal"]["jsCode"])
+        self.assertIn("foi parcial", nos["Monta e-mail semanal"]["jsCode"])
+
     def test_json_nao_leva_segredo_nem_email(self):
         texto = json.dumps(FLUXOS, ensure_ascii=False)
         self.assertEqual({p for p in texto.split('"') if "@" in p and "." in p.split("@")[-1] and " " not in p}, {"SEU_EMAIL@exemplo.com"})

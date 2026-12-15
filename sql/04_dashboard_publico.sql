@@ -252,7 +252,7 @@ select
   (select round(sum(custo_usd), 4) from ia_custos) as custo_ia_total_usd,
   (select round(sum(custo_usd) / nullif((select count(*) from proposicoes where id_tema is not null), 0), 6) from ia_custos) as custo_por_proposicao_usd,
   -- classificação da IA (dor: "posso confiar na classificação?")
-  (select round(100.0 * avg((p.tema_metodo like 'llm%')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as pct_desempate_llm,
+  (select round(100.0 * avg((p.tema_metodo <> 'embedding')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as pct_desempate_llm,
   (select round(avg(p.tema_margem), 3) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as margem_media,
   (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.tema_margem < 0.03) as margem_baixa,
   -- saúde da automação (dor: "não chegou alerta porque não houve nada ou porque quebrou?")

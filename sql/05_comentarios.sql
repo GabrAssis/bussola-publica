@@ -206,7 +206,7 @@ begin
       ('segundos', 'Duração em segundos.'), ('falhas_api', 'Consultas à API que falharam ou vieram vazias sem explicação (acima de 0: carga parcial).'),
       ('latencia_mediana_h', 'Mediana de horas entre a apresentação e a entrada no banco, só em cargas automáticas.'), ('latencia_amostra', 'Proposições na conta da latência.'),
       ('triadas', 'Proposições classificadas no período.'), ('minutos_por_leitura', 'Premissa: minutos de leitura por proposição.'), ('horas_poupadas', 'Estimativa: triadas × minutos por leitura.'),
-      ('pct_desempate_llm', 'Percentual de temas decididos por LLM (confirmação de tema crítico ou desempate).'), ('desempate_llm', 'Temas decididos por LLM.'),
+      ('pct_desempate_llm', 'Percentual de temas que não saíram direto do embedding: passaram por LLM (tema crítico ou desempate), grupo ou regra fixa.'), ('desempate_llm', 'Temas decididos por LLM.'),
       ('margem', 'Diferença de similaridade entre os dois temas mais próximos.'), ('margem_media', 'Margem média no período.'), ('margem_baixa', 'Proposições com margem abaixo de 0,03.'),
       ('metodo', 'Como o tema foi decidido (ver proposicoes.tema_metodo).'), ('similaridade_media', 'Similaridade média com o tema.'),
       ('execucoes', 'Execuções automáticas concluídas.'), ('pct_sucesso', 'Percentual de execuções automáticas completas.'), ('execucoes_parciais', 'Execuções automáticas com falha em parte da API.'),

@@ -203,15 +203,20 @@ SQL_TOP5 = """select identificacao, tema, critico, round(relevancia) as relevanc
        coalesce(resumo_executivo, ementa) as texto, situacao, link
 from vw_top5_email order by relevancia desc nulls last;"""
 # 7 dias fechados até ontem: na segunda, de segunda a domingo. Uma linha sai sempre (left join), com a data da última carga.
+# Carga com sucesso e falhas_api > 0 é PARCIAL: conta como carga de hoje, mas o e-mail avisa que pode faltar dado.
 SQL_KPI = """with carga as (
-  select max(finalizado_em at time zone 'America/Sao_Paulo') as em from pipeline_execucoes where status = 'sucesso'),
+  select max(em) as em, max(em) filter (where falhas = 0) as completa
+  from (select finalizado_em at time zone 'America/Sao_Paulo' as em, coalesce((linhas->>'falhas_api')::int, 0) as falhas
+        from pipeline_execucoes where status = 'sucesso') x),
 volume as (
   select t.nome as tema, count(*) as qtd
   from proposicoes p join temas t using (id_tema)
   where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 7 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date
   group by 1)
 select v.tema, v.qtd, to_char(c.em, 'DD/MM "às" HH24:MI') as ultima_carga,
-       coalesce(c.em::date = (now() at time zone 'America/Sao_Paulo')::date, false) as carga_de_hoje
+       to_char(c.completa, 'DD/MM "às" HH24:MI') as ultima_completa,
+       coalesce(c.em::date = (now() at time zone 'America/Sao_Paulo')::date, false) as carga_de_hoje,
+       coalesce(c.completa::date = (now() at time zone 'America/Sao_Paulo')::date, false) as completa_hoje
 from carga c left join volume v on true order by v.qtd desc nulls last;"""
 JS_SEMANAL = r"""// Junta o top 5 com o volume por tema da semana num e-mail executivo
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML
@@ -221,8 +226,11 @@ const top = $('Top 5 da semana').all().map(i => i.json).filter(r => r.identifica
 const linhas = $('Volume por tema').all().map(i => i.json);
 const kpi = linhas.filter(r => r.tema);
 const carga = linhas[0] ?? {};
-// a carga das 6h falhou: o radar sai com o que há, mas diz isso
-const aviso = carga.carga_de_hoje ? '' : `<p style="background:#fffbeb;border:1px solid #f6e05e;padding:10px;font-size:13px">Atenção: a carga de hoje não terminou. Os dados são de ${esc(carga.ultima_carga ?? 'data desconhecida')}.</p>`;
+// a carga das 6h falhou ou veio parcial: o radar sai com o que há, mas diz isso
+const alerta = carga.completa_hoje ? '' : carga.carga_de_hoje
+  ? `a carga de hoje foi parcial: a API da Câmara não respondeu a tudo, e algum dado pode faltar. Última carga completa: ${esc(carga.ultima_completa ?? 'nenhuma até agora')}.`
+  : `a carga de hoje não terminou. Os dados são de ${esc(carga.ultima_carga ?? 'data desconhecida')}.`;
+const aviso = alerta && `<p style="background:#fffbeb;border:1px solid #f6e05e;padding:10px;font-size:13px">Atenção: ${alerta}</p>`;
 const total = kpi.reduce((s, r) => s + Number(r.qtd), 0);
 const cards = top.length ? top.map((r, i) => `
   <tr><td style="padding:14px;border-bottom:1px solid #e2e8f0">

@@ -216,6 +216,7 @@ class Notebooks(unittest.TestCase):
         self.assertEqual((a, b), ("portaria 2272/2026",) * 2)
         self.assertNotEqual(a, f("Susta a Portaria nº 2.272, de 3 de maio de 2024"))
         self.assertIsNone(f("Altera a Lei nº 2.272, de 2026"))
+        self.assertIsNone(f("Susta os efeitos da Portaria nº 2.272, do Ministério da Justiça"))          # sem ano não identifica o ato
 
     def test_grupo_fica_com_o_tema_da_maioria(self):
         agrupar = funcao("04_camada_ia.ipynb", "agrupar", defaultdict=defaultdict)

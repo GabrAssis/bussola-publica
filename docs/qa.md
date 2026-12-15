@@ -4,7 +4,7 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 
 ## 1. Testes automáticos
 
-`python -m unittest discover -s tests`: 60 testes, sem API nem chaves. Rodam no GitHub a cada push ([`testes.yml`](../.github/workflows/testes.yml)) e usam o código dos notebooks versionados, não uma cópia. Como rodar: [`como-replicar.md`](como-replicar.md#b-rodar-os-testes).
+`python -m unittest discover -s tests`: 62 testes, sem API nem chaves. Rodam no GitHub a cada push ([`testes.yml`](../.github/workflows/testes.yml)) e usam o código dos notebooks versionados, não uma cópia. Como rodar: [`como-replicar.md`](como-replicar.md#b-rodar-os-testes).
 
 | Arquivo | O que garante |
 |---|---|
@@ -13,7 +13,7 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 | [`test_paginacao.py`](../tests/test_paginacao.py) | Todas as páginas são lidas; resposta vazia ou velha da API é conferida em outra URL |
 | [`test_notebooks.py`](../tests/test_notebooks.py) | Id estável das despesas, proteção contra apagar dado bom, máscara de CPF, meses de despesa, votação e autoria incompletas contam como falha, regras do tema por LLM, do grupo de matérias iguais e da linha Status dos resumos |
 | [`test_banco.py`](../tests/test_banco.py) | Num **PostgreSQL vazio**: o esquema nasce (e pode ser reaplicado), o notebook 03 grava, repetir a carga não duplica, correção na origem chega ao banco, resposta vazia não apaga nada, e todas as views respondem. Sobe no GitHub a cada push; na máquina, só com um banco local de teste |
-| [`test_n8n.py`](../tests/test_n8n.py) | Ligações dos fluxos, novas tentativas, aviso de erro, semana do radar e nenhum segredo nos JSON |
+| [`test_n8n.py`](../tests/test_n8n.py) | Ligações dos fluxos, novas tentativas, aviso de erro, semana do radar, aviso de carga parcial e nenhum segredo nos JSON |
 
 **Não cobrem:** o comportamento real da API da Câmara e a qualidade das respostas da IA, que é medida à parte (item 3). Nos testes, o dado bruto é inventado.
 
@@ -28,6 +28,8 @@ Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa dis
 ## 3. Qualidade da IA
 
 Um modelo mais forte que os do pipeline (`gpt-4.1`) confere 180 temas e 40 resumos. Em 15/12/2026: tema aceitável em 98% da amostra, 38 de 40 resumos fiéis e, nos temas críticos, precisão de 94% e cobertura de 74% (82% e 94% se o juiz não recebe as regras do projeto). Resultado e método em [`avaliacao_ia.md`](avaliacao_ia.md). O juiz é do mesmo fornecedor dos modelos avaliados, e não houve revisão por pessoas: a planilha para isso, [`revisao_resumos.csv`](revisao_resumos.csv), ainda não foi preenchida.
+
+Os prompts do resumo e do tema crítico foram reescritos depois dessa medição, com as mesmas regras, e comparados com os anteriores nas mesmas proposições: 97 de 100 resumos aprovados na primeira tentativa nos dois, e a mesma decisão de tema crítico em 117 de 120. Detalhe no [README](../README.md#6-prompts-da-camada-de-ia).
 
 ## 4. Auditorias
 
@@ -55,6 +57,9 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | Projetos sobre exercício de profissão e risco ocupacional não passavam pelo modelo mais forte | Entraram no sinal de matéria crítica, com teste |
 | Projeto já enviado à sanção aparecia como "em análise pelo Senado", porque a API da Câmara mantém a situação anterior | A situação passa a considerar também o último despacho registrado |
 | Deputado com despesa sem mês ou ano tinha os lançamentos do período substituídos sem conferência possível | Esse deputado não é mais substituído na carga; fica o que já estava gravado, com teste |
+| O radar semanal não avisava quando a carga do dia tinha sido parcial | O e-mail diz que pode faltar dado e mostra a data da última carga completa, com teste |
+| O portal dizia que a orientação da liderança "antecipa" os votos; o dado mede só o passado | Texto corrigido: coesão é retrato do período, não previsão |
+| Um fork que esquecesse de trocar o README recebia a senha pública deste projeto | A senha só é aplicada no projeto que o README cita, com teste |
 | Lista de votos ou de autores vazia passava como carga completa | O placar na descrição da votação diz quantos votos esperar; faltando, conta como falha |
 
 ## 5. Incidentes

@@ -57,7 +57,7 @@ python -m ipykernel install --user --name python3
 python -m unittest discover -s tests
 ```
 
-**Deve aparecer:** `Ran 60 tests` e `OK (skipped=1)`. Não precisa de banco, API nem chave. A instalação levou 1min35 num clone limpo.
+**Deve aparecer:** `Ran 62 tests` e `OK (skipped=1)`. Não precisa de banco, API nem chave. A instalação levou 1min35 num clone limpo.
 
 O teste pulado é o que cria o projeto num **banco vazio**. O GitHub roda esse também, a cada push. Para rodar na sua máquina, com Docker:
 
@@ -148,7 +148,7 @@ Só para dar acesso de consulta a outras pessoas:
 2. No README do seu fork, troque a linha `postgresql://leitor.…` pela do seu projeto, com essa senha.
 3. Rode o pipeline: ele aplica as permissões e os limites de [`sql/03_usuario_leitor.sql`](../sql/03_usuario_leitor.sql).
 
-O pipeline regrava, a cada carga, a senha que estiver no README. Se você pular o passo 2, o seu `leitor` fica com a senha deste projeto.
+O pipeline regrava, a cada carga, a senha que estiver no README, mas só se a linha for do seu projeto. Se você pular o passo 2, vale a senha que você criou no passo 1.
 
 ### C5. Portal próprio (opcional)
 

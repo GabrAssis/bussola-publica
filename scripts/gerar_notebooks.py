@@ -1472,21 +1472,28 @@ parecido e o caso é gravado como `desempate_invalido`. O método usado fica em 
 from concurrent.futures import ThreadPoolExecutor
 
 MARGEM_AMBIGUA = 0.03
-CRITERIOS = """Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
-não o meio usado nem um termo que aparece de passagem.
-Critérios:
-- Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
-  ou orçamento e dívida públicos. Abertura de crédito extraordinário, suplementar ou especial é orçamento: fica aqui, seja qual for o
-  ministério que recebe o dinheiro. Regra fiscal e gestão fiscal (LC 200, Lei de Responsabilidade Fiscal, metas e limites de despesa)
-  também ficam aqui. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
-- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições)
-  e piso salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor são Administração Pública e Política.
-- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra que permite, limita ou
-  proíbe o uso de inteligência artificial, em qualquer setor; telecomunicações (menos outorga de rádio e TV) ficam aqui. Uso acessório de meio digital não basta: venda, aposta, investimento,
-  correio, censo, sigilo bancário, acesso à informação e gasto com publicidade ficam no tema da matéria, mesmo que a norma cite
-  plataforma ou sistema.
-- Homenagens e Datas Comemorativas: homenagem, título, denominação ou criação de dia, semana ou mês, seja qual for o assunto da data;
-  norma que regula uma atividade não fica aqui."""
+CRITERIOS = """Você é especialista em processo legislativo e vai classificar proposições da Câmara por tema.
+Escolha sempre pelo assunto principal, ou seja, por aquilo que a norma passa a regular. Não se deixe levar pelo meio usado
+nem por uma palavra que só aparece de passagem.
+
+Estes são os temas que mais geram dúvida. Separe assim:
+
+Tributário e Fiscal: quando o centro é um tributo (alíquota, isenção, benefício de tributo), o Simples Nacional, o enquadramento de
+MEI, o orçamento ou a dívida pública. Abertura de crédito extraordinário, suplementar ou especial é orçamento e fica aqui, não importa
+qual ministério recebe o dinheiro. Regras fiscais e de gestão fiscal também (LC 200, Lei de Responsabilidade Fiscal, metas e limites de
+despesa). Não é tributário: taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação.
+
+Trabalho e Emprego: relações de trabalho em geral, regulamentação de profissão (quem pode exercer, registro, atribuições) e piso
+salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor vão para
+Administração Pública e Política.
+
+Tecnologia e Inovação: quando o centro é tecnologia, dados, internet, pesquisa ou uma regra que permite, limita ou proíbe o uso de
+inteligência artificial, em qualquer setor. Telecomunicações entram aqui, menos outorga de rádio e TV. Não basta a norma citar uma
+plataforma ou um sistema: venda, aposta, investimento, correio, censo, sigilo bancário, acesso à informação e gasto com publicidade
+ficam no tema da própria matéria.
+
+Homenagens e Datas Comemorativas: homenagem, título, nome de lugar ou criação de dia, semana ou mês, seja qual for o assunto da data.
+Norma que regula uma atividade não fica aqui."""
 
 
 SINAL_CRITICO = re.compile(r"cr[ée]dito (extraordin[áa]rio|suplementar|especial)\\b|regulament\\w+ (d?o exerc[íi]cio )?(d?as? )?profiss"
@@ -1515,7 +1522,7 @@ criticos = temas["critico"].to_numpy()
 tokens_in = tokens_out = 0
 
 
-SO_NUMERO = (5, "Responda APENAS com o número do tema.")
+SO_NUMERO = (5, "Responda só com o número do tema.")
 COM_MATERIA = (90, "Responda em duas linhas:\\nMATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras\\nTEMA: só o número do tema")
 
 
@@ -1635,14 +1642,15 @@ from collections import Counter, defaultdict
 
 
 def ato_sustado(ementa):
-    """'portaria 2272/2026' quando a ementa susta um ato numerado; None nos demais casos."""
+    """'portaria 2272/2026' quando a ementa susta um ato numerado. Sem o ano, devolve None: o número sozinho pode ser de outro ato.
+    O órgão fica de fora de propósito: a mesma portaria aparece com sigla, com o nome por extenso ou sem órgão nenhum."""
     if not re.match(r"\\s*susta", ementa or "", re.I):
         return None
     m = re.search(r"\\b(decreto|portaria|resolução|instrução normativa|deliberação|ato)\\b[^,;]{0,80}?\\bn[º°o.]*\\s*(\\d[\\d.]*)", ementa, re.I)
     if not m:
         return None
     ano = re.search(r"\\b(?:19|20)\\d\\d\\b", ementa[m.end():])
-    return f"{m[1].lower()} {m[2].replace('.', '')}/{ano[0] if ano else '?'}"
+    return f"{m[1].lower()} {m[2].replace('.', '')}/{ano[0]}" if ano else None
 
 
 def agrupar(ids, pares):
@@ -1760,26 +1768,30 @@ que sumiu (`limite_perdido`). Recusado, o resumo é escrito mais uma vez, com o 
 views e e-mails mostram a ementa, e a proposição volta na próxima execução. Só resumo com `resumo_verificado` aparece.
 '''),
 ("code", '''
-PROMPT_SISTEMA = ("Você é analista sênior de relações governamentais da consultoria Bússola Pública. "
-                  "Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.")
+PROMPT_SISTEMA = ("Você é analista sênior de relações governamentais na consultoria Bússola Pública. "
+                  "Quem vai ler o seu resumo é um executivo de empresa regulada, que tem 30 segundos para decidir se aquilo afeta o negócio dele.")
 
-PROMPT_USUARIO = """Resuma a proposição legislativa abaixo em EXATAMENTE 2 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
-O que muda: o efeito prático da proposta.
-Quem é afetado: setores, empresas ou públicos impactados.
-Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
-Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
-incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
-benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
-de uma regra."
-Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
-ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
-Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo, nas duas linhas.
-Diga certo quem recebe o benefício: crédito ou isenção na COMPRA de algo é de quem compra, não de quem vende.
-"Incluir na isenção" é passar a isentar. Lei que REGULAMENTA um artigo da Constituição não altera a Constituição.
-Termo técnico fica como está na ementa quando trocá-lo muda o sentido (ex.: "intervalo de tolerância" não é prazo).
-Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
-Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
-Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
+PROMPT_USUARIO = """Preciso que você resuma a proposição abaixo em 2 linhas curtas, em português simples, sem juridiquês.
+Comece cada linha com estes rótulos, nesta ordem, e não escreva mais nada:
+O que muda: o que a proposta faz na prática.
+Quem é afetado: os setores, empresas ou públicos atingidos.
+
+Tome estes cuidados, porque o cliente decide com base no que você escrever:
+- Use só o que está no texto. Se faltar informação, escreva "não informado". Em vez de contar ("três ministérios"), diga quais são.
+- Quando a ementa não deixar claro o efeito, diga isso e não escolha um lado. Por exemplo: "altera a Lei X para excluir benefícios do
+  setor Y" pode ser acabar com os benefícios ou protegê-los de um corte. Nesse caso, escreva "altera a Lei X quanto a benefícios do
+  setor Y; a ementa não diz se eles acabam ou se ficam fora de uma regra".
+- Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele. Não afirme que ela obriga, proíbe, cria
+  cobrança ou isenta. Por exemplo: "Dispõe sobre a incidência de imposto sobre X" vira "trata da incidência de imposto sobre X; a ementa
+  não diz se passa a cobrar".
+- Se a regra vale só para um grupo ou uma condição (só criança adotada, por exemplo), deixe isso claro nas duas linhas.
+- Preste atenção em quem recebe o benefício: crédito ou isenção na compra é de quem compra, não de quem vende. E "incluir na isenção"
+  quer dizer passar a isentar.
+- Regulamentar um artigo da Constituição não é alterar a Constituição.
+- Mantenha o termo técnico da ementa quando outra palavra mudaria o sentido ("intervalo de tolerância" não é prazo).
+- Em "Quem é afetado", fique nos públicos ligados ao que a ementa diz. Não acrescente órgão ou grupo que ela não cita nem dá a entender.
+- Se as palavras-chave mostrarem de que assunto é a lei alterada, diga qual é.
+- Se a proposta suspende um ato do governo, diga o que deixa de valer, sem supor as consequências.
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
@@ -1817,7 +1829,10 @@ def fonte_de(r):
             f"Ementa: {r.ementa}\\nPalavras-chave da Câmara: {so_texto(r.keywords, 'não informadas')}")
 
 
-RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 6"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
+RESUMO_VERSAO = f"{CHAT_MODEL_FORTE} · prompt 7"          # modelo + versão do prompt: se um dos dois muda, o resumo é refeito
+# O prompt 7 é o 6 reescrito em linguagem mais natural, com as mesmas regras. Comparados em 15/12/2026 nas mesmas 100 proposições, cada um
+# teve 97 resumos aprovados na primeira tentativa. Por isso o que o 6 escreveu continua valendo e só é refeito se a proposição mudar.
+RESUMO_ACEITOS = [RESUMO_VERSAO, f"{CHAT_MODEL_FORTE} · prompt 6"]
 
 
 def linha_status(tipo, situacao, regime, orgao, apresentada=None):
@@ -1957,9 +1972,9 @@ alvo = pd.read_sql(text("""
     from proposicoes p join temas t using (id_tema) left join semana s using (id_proposicao)
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
              md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
-           or p.resumo_modelo is distinct from :modelo)                    -- resumo de modelo ou prompt anterior é refeito
+           or not coalesce(p.resumo_modelo = any(:aceitos), false))        -- resumo de modelo ou prompt anterior é refeito
       and (t.critico or s.posicao <= 20 or p.resumo_executivo is not null)
-    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 400, "modelo": RESUMO_VERSAO})
+    order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 400, "aceitos": RESUMO_ACEITOS})
 print(len(alvo), "proposições vão receber resumo")
 
 import re

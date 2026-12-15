@@ -68,10 +68,12 @@ def executar_com_reserva(nome: str, saida: Path) -> None:
         executar(nome, saida)
 
 
-def senha_publicada() -> str | None:
-    """Senha do usuário público `leitor`, lida do README: é publicada de propósito e só permite SELECT."""
-    m = re.search(r"postgresql://leitor\.\w+:([\w-]+)@", (ROOT / "README.md").read_text(encoding="utf-8"))
-    return m.group(1) if m else None
+def senha_publicada(url_do_banco: str, readme: str) -> str | None:
+    """Senha do usuário público `leitor`, lida do README: é publicada de propósito e só permite SELECT.
+
+    Só vale se o README for DESTE projeto do Supabase: num fork que esqueceu de trocar a linha, a senha daqui não vai para o banco de lá."""
+    m = re.search(r"postgresql://leitor\.(\w+):([\w-]+)@", readme)
+    return m[2] if m and f".{m[1]}:" in url_do_banco else None
 
 
 def aplicar_schema(eng, tentativas: int = 3) -> None:
@@ -99,7 +101,7 @@ def _aplicar_sql(con) -> None:
         driver.execute(arq.read_text(encoding="utf-8"))
     # Qualquer usuário Postgres pode trocar a própria senha. Quem usasse a senha pública para isso trancaria os
     # avaliadores: a cada execução ela volta a ser a do README. (senha_publicada só aceita letras, números, _ e -)
-    senha = senha_publicada()
+    senha = senha_publicada(os.environ.get("DATABASE_URL", ""), (ROOT / "README.md").read_text(encoding="utf-8"))
     if senha and con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
         driver.execute(f"alter role leitor password '{senha}'")
 

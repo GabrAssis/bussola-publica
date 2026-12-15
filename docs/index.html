@@ -1380,27 +1380,36 @@ footer{font-size:12.5px}
         </ol>
         <h3>A+ · LLM onde o embedding não basta (híbrido)</h3>
         <p><b>Confirmação de tema crítico.</b> Errar aqui gera alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto e deixava de fora 48 que eram críticas, pela decisão do modelo mais forte (não há gabarito humano). Por isso, sempre que um tema crítico está entre os 3 primeiros, ou a ementa traz um sinal de matéria crítica (crédito no orçamento, regra fiscal, profissão, piso, telecomunicações), o <code>gpt-4.1-mini</code> dá duas opiniões entre os 15 temas, uma só com o número e outra descrevendo a matéria antes; se discordam, o <code>gpt-4o</code> decide. Todos recebem a descrição de cada tema e estes critérios:</p>
-<pre>[system] Você classifica proposições legislativas brasileiras pelo ASSUNTO PRINCIPAL: aquilo que a norma passa a regular,
-não o meio usado nem um termo que aparece de passagem.
-Critérios:
-- Tributário e Fiscal: só se o centro for tributo, alíquota, isenção ou benefício de TRIBUTO, Simples Nacional e enquadramento de MEI,
-  ou orçamento e dívida públicos. Abertura de crédito extraordinário, suplementar ou especial é orçamento: fica aqui, seja qual for o
-  ministério que recebe o dinheiro. Regra fiscal e gestão fiscal (LC 200, Lei de Responsabilidade Fiscal, metas e limites de despesa)
-  também ficam aqui. Taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação não são tributário.
-- Trabalho e Emprego: relações de trabalho em geral e regulamentação de profissão (quem pode exercer, registro, atribuições)
-  e piso salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor são Administração Pública e Política.
-- Tecnologia e Inovação: só se o centro for tecnologia, dados, internet, pesquisa ou regra que permite, limita ou
-  proíbe o uso de inteligência artificial, em qualquer setor; telecomunicações (menos outorga de rádio e TV) ficam aqui. Uso acessório de meio digital não basta: venda, aposta, investimento,
-  correio, censo, sigilo bancário, acesso à informação e gasto com publicidade ficam no tema da matéria, mesmo que a norma cite
-  plataforma ou sistema.
-- Homenagens e Datas Comemorativas: homenagem, título, denominação ou criação de dia, semana ou mês, seja qual for o assunto da data;
-  norma que regula uma atividade não fica aqui.
+<pre>[system] Você é especialista em processo legislativo e vai classificar proposições da Câmara por tema.
+Escolha sempre pelo assunto principal, ou seja, por aquilo que a norma passa a regular. Não se deixe levar pelo meio usado
+nem por uma palavra que só aparece de passagem.
 
-Temas: {os 15, numerados, com a descrição}
+Estes são os temas que mais geram dúvida. Separe assim:
+
+Tributário e Fiscal: quando o centro é um tributo (alíquota, isenção, benefício de tributo), o Simples Nacional, o enquadramento de
+MEI, o orçamento ou a dívida pública. Abertura de crédito extraordinário, suplementar ou especial é orçamento e fica aqui, não importa
+qual ministério recebe o dinheiro. Regras fiscais e de gestão fiscal também (LC 200, Lei de Responsabilidade Fiscal, metas e limites de
+despesa). Não é tributário: taxa de concurso, tarifa de serviço, emolumento de cartório e gratificação.
+
+Trabalho e Emprego: relações de trabalho em geral, regulamentação de profissão (quem pode exercer, registro, atribuições) e piso
+salarial ou de plantão, seja qual for a área da profissão. Concurso público, carreira, cargo e gratificação de servidor vão para
+Administração Pública e Política.
+
+Tecnologia e Inovação: quando o centro é tecnologia, dados, internet, pesquisa ou uma regra que permite, limita ou proíbe o uso de
+inteligência artificial, em qualquer setor. Telecomunicações entram aqui, menos outorga de rádio e TV. Não basta a norma citar uma
+plataforma ou um sistema: venda, aposta, investimento, correio, censo, sigilo bancário, acesso à informação e gasto com publicidade
+ficam no tema da própria matéria.
+
+Homenagens e Datas Comemorativas: homenagem, título, nome de lugar ou criação de dia, semana ou mês, seja qual for o assunto da data.
+Norma que regula uma atividade não fica aqui.
+
+Temas:
+{os 15, numerados, com a descrição}
 
 [user] Ementa: {ementa}
 Palavras-chave: {keywords}
-1ª opinião: Responda APENAS com o número do tema.
+
+1ª opinião: Responda só com o número do tema.
 2ª opinião: Responda em duas linhas:
 MATÉRIA: o que a norma passa a regular, obrigar ou proibir, em até 20 palavras
 TEMA: só o número do tema</pre>
@@ -1420,26 +1429,30 @@ Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o 
         </table>
         <h3>B · Resumo executivo</h3>
         <p><code>gpt-4.1-mini</code>, <code>temperature=0.2</code>, <code>max_tokens=220</code>. Roda só para tema crítico e para o top 20 da semana: é o que aparece no e-mail. Resumir homenagem a município seria "teatro de IA".</p>
-<pre>[system] Você é analista sênior de relações governamentais da consultoria Bússola Pública.
-Escreve para executivos de empresas reguladas que têm 30 segundos para decidir se aquilo os afeta.
+<pre>[system] Você é analista sênior de relações governamentais na consultoria Bússola Pública.
+Quem vai ler o seu resumo é um executivo de empresa regulada, que tem 30 segundos para decidir se aquilo afeta o negócio dele.
 
-[user] Resuma a proposição legislativa abaixo em EXATAMENTE 2 linhas curtas, em português claro, sem juridiquês, começando cada linha pelo rótulo indicado:
-O que muda: o efeito prático da proposta.
-Quem é afetado: setores, empresas ou públicos impactados.
-Não invente fatos que não estejam no texto nem conte itens ("três ministérios"): cite-os. Se algo não estiver claro, diga "não informado".
-Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
-incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
-benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
-de uma regra."
-Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele; não afirme que ela obriga, proíbe, cria cobrança
-ou isenta. Exemplo: "Dispõe sobre a incidência de imposto sobre X" → "trata da incidência de imposto sobre X; a ementa não diz se passa a cobrar".
-Mantenha o alcance da ementa: se ela limita o público ou a condição (ex.: só criança adotada), repita o limite no resumo, nas duas linhas.
-Diga certo quem recebe o benefício: crédito ou isenção na COMPRA de algo é de quem compra, não de quem vende.
-"Incluir na isenção" é passar a isentar. Lei que REGULAMENTA um artigo da Constituição não altera a Constituição.
-Termo técnico fica como está na ementa quando trocá-lo muda o sentido (ex.: "intervalo de tolerância" não é prazo).
-Na linha "Quem é afetado", cite só públicos ligados ao que a ementa diz; não acrescente um ente ou grupo que ela não menciona nem implica.
-Se as palavras-chave disserem de que assunto é a lei alterada, diga qual é.
-Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
+[user] Preciso que você resuma a proposição abaixo em 2 linhas curtas, em português simples, sem juridiquês.
+Comece cada linha com estes rótulos, nesta ordem, e não escreva mais nada:
+O que muda: o que a proposta faz na prática.
+Quem é afetado: os setores, empresas ou públicos atingidos.
+
+Tome estes cuidados, porque o cliente decide com base no que você escrever:
+- Use só o que está no texto. Se faltar informação, escreva "não informado". Em vez de contar ("três ministérios"), diga quais são.
+- Quando a ementa não deixar claro o efeito, diga isso e não escolha um lado. Por exemplo: "altera a Lei X para excluir benefícios do
+  setor Y" pode ser acabar com os benefícios ou protegê-los de um corte. Nesse caso, escreva "altera a Lei X quanto a benefícios do
+  setor Y; a ementa não diz se eles acabam ou se ficam fora de uma regra".
+- Se a ementa só "dispõe sobre" ou "trata de" um assunto, diga que a proposta trata dele. Não afirme que ela obriga, proíbe, cria
+  cobrança ou isenta. Por exemplo: "Dispõe sobre a incidência de imposto sobre X" vira "trata da incidência de imposto sobre X; a ementa
+  não diz se passa a cobrar".
+- Se a regra vale só para um grupo ou uma condição (só criança adotada, por exemplo), deixe isso claro nas duas linhas.
+- Preste atenção em quem recebe o benefício: crédito ou isenção na compra é de quem compra, não de quem vende. E "incluir na isenção"
+  quer dizer passar a isentar.
+- Regulamentar um artigo da Constituição não é alterar a Constituição.
+- Mantenha o termo técnico da ementa quando outra palavra mudaria o sentido ("intervalo de tolerância" não é prazo).
+- Em "Quem é afetado", fique nos públicos ligados ao que a ementa diz. Não acrescente órgão ou grupo que ela não cita nem dá a entender.
+- Se as palavras-chave mostrarem de que assunto é a lei alterada, diga qual é.
+- Se a proposta suspende um ato do governo, diga o que deixa de valer, sem supor as consequências.
 
 Proposição: {identificacao}
 Tema (classificado por IA): {tema}
@@ -1462,7 +1475,7 @@ Palavras-chave da Câmara: {keywords}</pre>
           <tr><td><b>GitHub Actions</b><br><small class="mono">.github/workflows/pipeline.yml</small></td><td>Disparo do n8n + cron 06:30, 09:07 e 10:30 (segurança)</td><td>Instala dependências, roda <code>pipeline.py</code> e guarda como artefato o JSON bruto e os notebooks executados (14 dias).</td></tr>
         </table>
         <p>Credenciais do n8n: Postgres com o usuário <code>n8n_bussola</code> nos dois fluxos (lê o necessário e só escreve <code>alertas.enviado_em</code>), Header Auth com um token fine-grained do GitHub (apenas <i>Actions: write</i> neste repositório) e Gmail OAuth.</p>
-        <p><b>Evidência:</b> o print do diário é de um teste manual de 15/12/2026, às 12h55; depois dele o fluxo só ganhou a causa do erro no aviso de falha e três tentativas no disparo do GitHub. O do radar é da execução pelo relógio das 16h50, com a versão atual. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta com 6 proposições críticas novas, numa carga sem falhas de API; o semanal enviou o radar.</p>
+        <p><b>Evidência:</b> o print do diário é de um teste manual de 15/12/2026, às 12h55; depois dele o fluxo só ganhou a causa do erro no aviso de falha e três tentativas no disparo do GitHub. O do radar é da execução pelo relógio das 16h50; depois dela o fluxo só ganhou o aviso de carga parcial, testado nó a nó no n8n, sem novo envio de e-mail. O diário disparou o Actions, confirmou <code>sucesso</code> e enviou o alerta com 6 proposições críticas novas, numa carga sem falhas de API; o semanal enviou o radar.</p>
         <p><b>Status da operação (15/12/2026, 17h):</b> os dois fluxos estão importados e ativos no n8n Cloud. Cargas pelo relógio do n8n até agora, todas em 15/12/2026:</p>
         <table><tr><th>Execução</th><th>Horário</th><th>Resultado</th></tr>
           <tr><td>42</td><td>6h</td><td>Sucesso <b>parcial</b>: 20 chamadas da API vieram vazias; a causa foi corrigida no mesmo dia.</td></tr>
@@ -1560,7 +1573,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
         <h2>Qualidade e auditorias (QA)</h2>
         <p>Como o projeto foi testado, o que quebrou de verdade e o que mudou por causa disso. A versão completa está em <a href="https://github.com/GabrAssis/bussola-publica/blob/main/docs/qa.md" target="_blank" rel="noopener">docs/qa.md</a>.</p>
         <h3>Testes automáticos</h3>
-        <p>São 60 testes. Rodam no GitHub a cada push, sem API nem chaves, e usam o código dos notebooks versionados, não uma cópia.</p>
+        <p>São 62 testes. Rodam no GitHub a cada push, sem API nem chaves, e usam o código dos notebooks versionados, não uma cópia.</p>
         <table><tr><th>O que é testado</th><th>O que garante</th></tr>
           <tr><td>Recuperação de cargas</td><td>Nenhum dia fica para trás depois de parada, falha ou carga parcial, inclusive em 300 históricos aleatórios.</td></tr>
           <tr><td>Execução do pipeline</td><td>Teste manual nunca conta como carga automática, e a carga de reserva só roda se precisar.</td></tr>
@@ -2154,10 +2167,10 @@ function indicadoresDe(V, todos){
     {rot:"Quem propõe", info:"i_origem", v: pctDep + "%", u:"de deputados", d:"o resto vem de comissões, do Executivo e de outros órgãos",
      dor:"Com quem a equipe de relações governamentais deve conversar?"},
     {rot:"Coesão partidária", info:"i_coesao", v: fmt(coesMed, 1) + "%", u:"média", d:`mais coeso: ${esc(maisCoeso.partido || "—")} (${fmt(maisCoeso.coesao, 1)}%)`,
-     dor:"Dá para prever o voto? Coesão alta indica voto em bloco, então a orientação da liderança ajuda a antecipar o resultado."},
+     dor:"Dá para prever o voto? A coesão mostra quanto cada partido votou unido até aqui. É um retrato do passado, não uma previsão."},
     {rot:"Escala (estimativa)", info:"i_escala", v: "~" + fmt(I.horas_poupadas), u:"h de leitura", d:`estimativa: ${fmt(I.triadas)} triadas × ${I.minutos_por_leitura} min por proposição (premissa, não medido) · US$ ${fmt(I.custo_por_proposicao_usd, 5)} de IA por proposição`,
      dor:"Cada cliente novo exigia mais horas de analista."},
-    {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% passaram por LLM: tema crítico em disputa ou quase empate`,
+    {rot:"Classificação da IA", info:"i_classificacao", v: fmt(100 - I.pct_desempate_llm, 1) + "%", u:"direto pelos embeddings", d:`${fmt(I.pct_desempate_llm, 1)}% passaram por LLM ou regra: tema crítico em disputa ou quase empate`,
      dor:"Posso confiar na classificação sem ler tudo de novo?"},
     {rot:"Saúde da automação", info:"i_saude", v: +I.execucoes ? fmt(I.pct_sucesso, 1) + "%" : "—", u: +I.execucoes ? "completas" : "aguardando 06h",
      d: +I.execucoes ? `${fmt(I.execucoes)} ${+I.execucoes === 1 ? "execução automática" : "execuções automáticas"} (pelo relógio) · última carga há ${fmt(I.horas_desde_ultima_carga, 1)} h` : "nenhuma execução automática no período ainda; testes manuais não entram na conta",
@@ -2284,9 +2297,9 @@ function manchetes(V){
       "O resto vem de comissões, do Executivo e de outros órgãos.");
   const coes = V.dash_coesao || [], vt = coes.reduce((s, c) => s + +c.votos, 0);
   const cm = vt ? coes.reduce((s, c) => s + c.coesao * c.votos, 0) / vt : 0;
-  set(4, cm >= 80 ? `Coesão média de <b>${fmt(cm, 1)}%</b>: a orientação da liderança antecipa a maior parte dos votos.`
+  set(4, cm >= 80 ? `Coesão média de <b>${fmt(cm, 1)}%</b>: os partidos votaram quase sempre em bloco no período.`
                   : `Coesão média de <b>${fmt(cm, 1)}%</b>: os partidos votam divididos, e cada voto precisa ser acompanhado.`,
-      "Partido que vota em bloco é previsível; partido dividido pede conversa individual.");
+      "É o retrato do que já foi votado, não uma previsão. Partido dividido pede conversa individual.");
   const desp = V.dash_despesas || [], totD = desp.reduce((s, d) => s + +d.total, 0), maior = [...desp].sort((a, b) => b.total - a.total)[0] || {};
   set(5, `A cota parlamentar somou <b>${brl(totD)}</b> no período. O maior gasto é com <b>${esc((maior.tipo_despesa || "—").toLowerCase())}</b>.`,
       "Valores líquidos: passagens canceladas entram como estorno e já estão descontadas.");
