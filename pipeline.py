@@ -19,13 +19,14 @@ import os
 import re
 import sys
 import traceback
-from datetime import timedelta
 from pathlib import Path
 
 import nbformat
 from dotenv import load_dotenv
 from nbclient import NotebookClient
 from sqlalchemy import create_engine, text
+
+from recuperacao import Carga, proxima_janela
 
 ROOT = Path(__file__).resolve().parent
 NOTEBOOKS = ROOT / "notebooks"
@@ -57,7 +58,6 @@ def aplicar_schema(eng) -> None:
 
 AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo AGENDADO do n8n (teste = 'n8nteste-')
 COMPLETA = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0"     # nenhuma chamada da API falhou
-PARCIAL = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) > 0"
 
 
 def main() -> int:
@@ -119,53 +119,16 @@ def main() -> int:
             if ja_rodou:
                 print("A carga automática de hoje já rodou completa (n8n ou cron). Nada a fazer.")
                 return 0
-        # Recuperação automática (só nas execuções automáticas; um teste manual respeita o --dias pedido):
-        #  - cobertura = fim da última carga COMPLETA de qualquer origem (um teste manual completo também cobre o período);
-        #  - dia sem nenhuma carga completa entre a mais antiga e a mais recente (lacuna na união das janelas) volta a ser buscado;
-        #  - o trecho de uma carga PARCIAL que nenhuma carga completa posterior cobriu (união das janelas) volta a ser buscado;
-        #  - a janela começa no ponto mais antigo pendente. Se passar de 90 dias, processa os 90 mais antigos primeiro e as
-        #    execuções seguintes continuam de onde esta parou (janelas sucessivas, nada fica para trás).
+        # Recuperação automática (a regra está em recuperacao.py). Só nas execuções automáticas: teste manual respeita o --dias
         if a.origem in ("n8n", "agendado"):
-            hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date")).scalar()
-            completas = con.execute(text("select id, janela_inicio, janela_fim from pipeline_execucoes where " + COMPLETA
-                                         + " and janela_inicio is not null and janela_fim is not null")).all()
-            parciais = con.execute(text("select id, janela_inicio, janela_fim from pipeline_execucoes where " + PARCIAL
-                                        + " and janela_inicio is not null and janela_fim is not null")).all()
-            cobertura = max((c.janela_fim for c in completas), default=None)
-            pendentes = [cobertura] if cobertura else []
-            # Lacuna ENTRE cargas completas (ex.: parada longa e depois um teste manual curto, que empurra o fim máximo
-            # para hoje): percorre a união de TODAS as janelas completas, desde a mais antiga, e o 1º dia não coberto
-            # volta a ser buscado. Sem lacuna, a cobertura contínua vai até `cobertura` e nada muda.
-            d = None
-            for ci, cf in sorted((c.janela_inicio, c.janela_fim) for c in completas):
-                if d is not None and ci > d:
-                    pendentes.append(d)
-                    break
-                d = cf + timedelta(days=1) if d is None else max(d, cf + timedelta(days=1))
-            for p in parciais:
-                # 1ª data da janela parcial que NENHUMA carga completa posterior cobriu. Usa a UNIÃO das janelas completas
-                # (não exige uma única janela que contenha a parcial inteira): duas cargas de 90 dias seguidas fecham uma
-                # parcial que cruza a divisa entre elas, e a recuperação não repete a mesma janela para sempre.
-                d = p.janela_inicio
-                for ci, cf in sorted((c.janela_inicio, c.janela_fim) for c in completas if c.id > p.id):
-                    if ci > d:
-                        break
-                    d = max(d, cf + timedelta(days=1))
-                if d <= p.janela_fim:
-                    pendentes.append(d)
-            inicio = min(pendentes, default=None)
-            if inicio:
-                pedidos = a.dias or 3
-                necessarios = (hoje - inicio).days + 1
-                if necessarios > 90:
-                    fim = inicio + timedelta(days=89)
-                    print(f"Lacuna longa desde {inicio}: esta execução cobre {inicio} a {fim}; as próximas seguem até hoje")
-                    a.dias = 90
-                    os.environ["DIAS"], os.environ["DATA_FIM"] = "90", fim.isoformat()
-                elif necessarios > pedidos:
-                    print(f"Pendente desde {inicio}: janela ampliada de {pedidos} para {necessarios} dias")
-                    a.dias = necessarios
-                    os.environ["DIAS"] = str(necessarios)
+            hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date as hoje")).scalar()
+            historico = con.execute(text("select janela_inicio, janela_fim, (iniciado_em at time zone 'America/Sao_Paulo')::date, "
+                                         + COMPLETA + """ from pipeline_execucoes
+                where status = 'sucesso' and janela_inicio is not null and janela_fim is not null order by id""")).all()
+            janela = proxima_janela([Carga(*linha) for linha in historico], hoje, a.dias or 3)
+            if janela.motivo:
+                print(janela.motivo)
+            os.environ["DIAS"], os.environ["DATA_FIM"] = str(janela.dias), janela.fim.isoformat()
         os.environ["ORIGEM"] = a.origem
         exec_id = con.execute(text("insert into pipeline_execucoes (disparo, origem) values (:d, :o) returning id"),
                               {"d": a.disparo, "o": a.origem}).scalar()

@@ -127,7 +127,7 @@ md = [f"# Avaliação da camada de IA\n",
       f"temperatura 0. Custo da avaliação: US$ {custo:.4f} ({tokens[0]} tokens de entrada, {tokens[1]} de saída).\n",
       "**Como ler:** é uma avaliação automática (LLM como juiz), feita sobre uma amostra estratificada. Ela não substitui uma "
       "rodada humana, mas mostra onde a classificação erra mais e se a margem é um bom sinal de dúvida. *Concordância* = o juiz, "
-      "sem ver a resposta, escolheu o mesmo tema. *Aceitável* = o juiz considera o tema atribuído correto, mesmo que outro também sirva.\n",
+      "sem ver a resposta, escolheu o mesmo tema. *Aceitável* = o juiz considera o tema atribuído correto, mesmo que outro também sirva; se ele próprio escolheu o mesmo tema, conta como aceitável.\n",
       f"## Classificação de tema ({len(cls)} proposições)\n",
       f"- **Estimativa para a base inteira** ({len(props)} proposições classificadas, ponderada pelo tamanho real de cada faixa): "
       f"concordância **{pct(ponderada['igual'])}** · tema aceitável **{pct(ponderada['aceitavel'])}**. "
@@ -156,8 +156,7 @@ if len(inv):
     md += ["| Proposição | O que o juiz apontou |", "|---|---|"] + [f"| {r.identificacao} | {" ".join(r.veredito.split()).replace('|', '/')[:220]} |" for r in inv.itertuples()]
 md += ["", "## Como isso entra na operação",
        "- A margem é usada como sinal de dúvida: quase empates vão para o desempate do LLM e os de tema crítico com menor margem "
-       "ficam listados no dashboard para conferência por amostragem. Compare as faixas: o desempate por LLM levanta os quase empates; "
-       "se a faixa média (sem desempate) ficar abaixo deles, é sinal para ampliar o limite do desempate.",
+       "ficam listados no dashboard para conferência por amostragem. O juiz oscila mesmo com temperatura 0: em três rodadas de 14/12/2026 sobre a mesma amostra, a concordância por faixa variou até 12 pontos, então diferenças entre a faixa média e a dos quase empates não são conclusivas.",
        "- Os resumos só são publicados depois de duas travas: formato (3 linhas: o que muda · quem é afetado · status) e fidelidade "
        "(um segundo LLM confere com a ementa). Este juiz, mais rígido, mede o que ainda escapa.",
        "- Revisão humana: a mesma amostra está em [`docs/revisao_resumos.csv`](revisao_resumos.csv), com o veredito do juiz ao lado e as "
