@@ -269,20 +269,31 @@ def get_json(url, params=None, ausente_ok=False):
 A API devolve no máximo 100 itens por página. O `while` segue o link `rel="next"` até ele não existir mais.
 O link `next` já traz todos os parâmetros, por isso zeramos `params` depois da primeira página.
 
-**Lista vazia só vale depois de confirmada.** Em 15/12/2026, às 6h, a API respondeu 200 com lista vazia para 20 deputados que tinham despesas.
-A resposta errada fica presa ao **endereço exato** da consulta: repetir a mesma URL devolvia vazio de novo, e pedir `itens=99` trazia os dados.
-Por isso uma lista vazia é conferida com outros dois tamanhos de página (outra URL, mesmos dados) antes de ser aceita.
+**Lista menor que o esperado só vale depois de confirmada.** Em 15/12/2026 a API respondeu 200 com lista vazia para 20 deputados que tinham
+despesas e, para outros 3, com uma lista **velha**, sem os últimos lançamentos. A resposta errada fica presa ao **endereço exato** da consulta:
+repetir a mesma URL trazia o erro de novo, e pedir outro tamanho de página trazia os dados certos. Duas defesas:
+- `minimo`: quantos registros esperamos no mínimo (1, ou o que o banco já tem). Se vier menos, a lista é pedida de novo com outros dois
+  tamanhos de página, e fica a **maior** das três;
+- o tamanho de página muda a cada execução, então uma resposta velha guardada ontem não é lida hoje.
 '''),
 ("code", '''
-def get_paginado(path, params=None, itens=100):
-    """Lista completa, com a resposta vazia confirmada por outras duas URLs (itens=99 e itens=98)."""
+ITENS = 100 - int(EXEC_ID or 0) % 30            # 71 a 100: cada execução consulta endereços diferentes dos da anterior
+
+
+def get_paginado(path, params=None, itens=None, minimo=1):
+    """Lista completa. Se vier com menos que `minimo`, confirma por outras duas URLs e fica com a maior resposta."""
+    itens = itens or ITENS
+    melhor = primeira = None
     for tamanho in (itens, itens - 1, itens - 2):
         registros = listar_paginas(path, params, tamanho)
-        if registros:
-            if tamanho != itens:
-                log.warning(f"{path} {params or ''}: veio vazio com itens={itens} e com {len(registros)} registros com itens={tamanho}")
-            return registros
-    return []
+        primeira = len(registros) if primeira is None else primeira
+        if melhor is None or len(registros) > len(melhor):
+            melhor = registros
+        if len(melhor) >= minimo:
+            break
+    if len(melhor) > primeira:
+        log.warning(f"{path} {params or ''}: {primeira} registros com itens={itens} e {len(melhor)} em outra URL; ficou a maior lista")
+    return melhor
 
 
 def listar_paginas(path, params, itens):
@@ -541,10 +552,21 @@ def meses_de_despesa(inicio, fim):
     return meses_entre(primeiro, fim)
 
 
+def despesas_no_banco():
+    """{(deputado, ano, mês): lançamentos que já temos}: uma lista menor que isso é conferida por outras URLs antes de valer."""
+    if ENG is None:
+        return {}
+    with ENG.connect() as con:
+        return {(d, a, m): n for d, a, m, n in con.execute(text("select id_deputado, ano, mes, count(*) from despesas group by 1, 2, 3"))}
+
+
 def buscar_despesas():
-    # legislatura inteira (não só quem está em exercício hoje): cobre suplentes e licenciados que gastaram na janela
-    tarefas = [(d["id"], ano, mes) for d in deputados for ano, mes in meses_de_despesa(INICIO, FIM)]
-    despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}),
+    # legislatura inteira (não só quem está em exercício hoje): cobre suplentes e licenciados que gastaram na janela.
+    # A lista de deputados traz uma linha por mandato: sem tirar os repetidos, 35% das chamadas seriam em dobro.
+    ids = list(dict.fromkeys(d["id"] for d in deputados))
+    tarefas = [(i, ano, mes) for i in ids for ano, mes in meses_de_despesa(INICIO, FIM)]
+    temos = despesas_no_banco()
+    despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}, minimo=temos.get(t, 1)),
                            tarefas, "despesas")
     # deputado × mês que vieram com TODAS as páginas: só esses podem substituir o que está no banco (notebook 03)
     salvar("despesas_particoes", sorted([list(t) for t in despesas]))

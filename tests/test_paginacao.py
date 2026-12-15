@@ -13,7 +13,7 @@ def carregar(paginas=None, get_json=None):
     celulas = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
     codigo = next("".join(c["source"]) for c in celulas if c["cell_type"] == "code" and "def get_paginado" in "".join(c["source"]))
     funcoes = [n for n in ast.parse(codigo).body if isinstance(n, ast.FunctionDef) and n.name in ("get_paginado", "listar_paginas", "get_todas_paginas")]
-    ns = {"API_BASE": "", "log": logging.getLogger("teste"),
+    ns = {"API_BASE": "", "log": logging.getLogger("teste"), "ITENS": 100,
           "get_json": get_json or (lambda url, params=None, ausente_ok=False: paginas[url])}
     exec(compile(ast.Module(funcoes, []), str(NOTEBOOK), "exec"), ns)
     return ns["get_paginado"], ns["get_todas_paginas"]
@@ -43,6 +43,25 @@ class Paginacao(unittest.TestCase):
         with self.assertLogs("teste", "WARNING"):
             self.assertEqual(buscar("/a", {"mes": 11}), [1, 2])
         self.assertEqual(pedidos, [100, 99])
+
+    def test_lista_velha_menor_que_o_banco_e_conferida(self):          # 3ª rodada: 9 lançamentos numa URL, 11 em outra
+        tamanhos = {100: 9, 99: 11, 98: 11}
+
+        def api(url, params=None, ausente_ok=False):
+            return pagina(list(range(tamanhos[params["itens"]])))
+        buscar, _ = carregar(get_json=api)
+        with self.assertLogs("teste", "WARNING"):
+            self.assertEqual(len(buscar("/a", minimo=11)), 11)
+
+    def test_remocao_de_verdade_confirmada_em_tres_urls_vale(self):
+        pedidos = []
+
+        def api(url, params=None, ausente_ok=False):
+            pedidos.append(params["itens"])
+            return pagina([1, 2])
+        buscar, _ = carregar(get_json=api)
+        self.assertEqual(buscar("/a", minimo=3), [1, 2])
+        self.assertEqual(len(pedidos), 3)
 
     def test_vazio_de_verdade_e_confirmado_tres_vezes(self):
         pedidos = []
