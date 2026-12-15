@@ -47,7 +47,7 @@ comment on column proposicoes.keywords is 'Palavras-chave da indexação oficial
 comment on column proposicoes.id_tema is 'IA · Tema atribuído (FK para temas): maior similaridade de cosseno, ou escolha do LLM no desempate.';
 comment on column proposicoes.tema_similaridade is 'IA · Similaridade de cosseno entre a ementa e o tema escolhido (0 a 1).';
 comment on column proposicoes.tema_margem is 'IA · Diferença de similaridade entre o 1º e o 2º tema. Abaixo de 0,03 = ambígua.';
-comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding; llm_confirmacao (havia tema crítico entre os 3 mais próximos: um modelo mais forte decide entre os 15); llm_desempate (quase empate, margem < 0,03); ou desempate_invalido (o LLM não escolheu uma das opções em 2 tentativas; fica o tema mais parecido).';
+comment on column proposicoes.tema_metodo is 'IA · Como o tema foi decidido: embedding; llm_confirmacao (havia tema crítico entre os 3 mais próximos: um modelo mais forte decide entre os 15); llm_gemea (texto quase igual ao de outra que ficou em tema crítico); llm_desempate (quase empate, margem < 0,03); ou desempate_invalido (o LLM não escolheu uma das opções em 2 tentativas; fica o tema mais parecido).';
 comment on column proposicoes.resumo_executivo is 'IA · Resumo em 3 linhas (o que muda · quem é afetado · status), só para tema crítico e top da semana.';
 comment on column proposicoes.relevancia is 'Score 0–100: peso do tipo + urgência (+20) + tema crítico (+25) + confiança da IA (até +15).';
 comment on column proposicoes.atualizado_em is 'Quando a linha foi gravada/atualizada pela última vez pelo pipeline.';

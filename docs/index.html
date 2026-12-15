@@ -1394,7 +1394,7 @@ Temas: {os 15, numerados, com a descrição}
 [user] Ementa: {ementa}
 Palavras-chave: {keywords}
 Responda APENAS com o número do tema.</pre>
-        <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>.</p>
+        <p><b>Desempate nos demais casos.</b> Quando não há tema crítico em disputa e a margem é menor que 0,03, o <code>gpt-4o-mini</code> escolhe entre os 3 mais próximos ou, se nenhum servir, entre os 15. Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. Por fim, proposições quase idênticas (cosseno de 0,95 ou mais) em que só uma ficou em tema crítico são alinhadas a ela.</p>
 <pre>Ementa de uma proposição legislativa brasileira:
 {ementa}
 
@@ -1418,8 +1418,10 @@ O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
-Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer de quê, NÃO conclua o efeito (excluir pode
-significar proteger): escreva que a proposta altera a lei tal quanto ao assunto tal e que a ementa não detalha o efeito.
+Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
+incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
+benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
+de uma regra."
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao}
@@ -2183,7 +2185,7 @@ function renderDashExtra(V){
   // revisão da IA
   tabela($("#tblRevisar"), [{t:"Proposição", f:x => `<a href="${url(x.link)}" target="_blank" rel="noopener">${esc(x.identificacao)}</a>`},
     {t:"Tema atribuído", f:x => esc(x.tema)}, {t:"Margem", num:1, f:x => fmt(x.margem, 3)},
-    {t:"Decidido por", f:x => x.metodo === "llm_confirmacao" ? "LLM (confirmação)" : x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
+    {t:"Decidido por", f:x => ["llm_confirmacao", "llm_gemea"].includes(x.metodo) ? "LLM (confirmação)" : x.metodo === "llm_desempate" ? "LLM (desempate)" : "embedding"}], V.dash_revisar || []);
 
   // saúde
   const I = (V.dash_indicadores || [])[0] || {};

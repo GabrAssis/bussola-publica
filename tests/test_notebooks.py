@@ -100,6 +100,13 @@ class Notebooks(unittest.TestCase):
         self.assertEqual(f([senado, depois]), ("2026-11-25", "enviada ao Senado"))
         self.assertIsNone(f([depois, {"dataHora": "2026-12-01", "despacho": "Aprovado o requerimento de urgência."}]))
 
+    def test_consulta_sem_text_nao_tem_porcento(self):               # a execução 39 caiu assim: o psycopg lê '%' como parâmetro
+        for nb in sorted(NOTEBOOKS.glob("0*.ipynb")):
+            for c in json.loads(nb.read_text(encoding="utf-8"))["cells"]:
+                fonte = "".join(c["source"]) if c["cell_type"] == "code" else ""
+                for sql in re.findall(r'read_sql\(\s*f?("""(?:.|\n)*?"""|"[^"\n]*")', fonte):
+                    self.assertNotIn("%", sql, f"{nb.name}: use text(...) nesta consulta")
+
     def test_celula_do_llm_de_ponta_a_ponta(self):                    # a execução 38 caiu aqui: faltava a descrição dos temas
         celulas = ["".join(c["source"]) for c in json.loads((NOTEBOOKS / "04_camada_ia.ipynb").read_text(encoding="utf-8"))["cells"]]
         consulta = re.findall(r'temas = pd\.read_sql\("select (.+?) from temas', "\n".join(celulas))[-1]

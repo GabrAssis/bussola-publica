@@ -276,8 +276,10 @@ O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
-Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer de quê, NÃO conclua o efeito (excluir pode
-significar proteger): escreva que a proposta altera a lei tal quanto ao assunto tal e que a ementa não detalha o efeito.
+Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
+incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
+benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
+de uma regra."
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao} | Tema (classificado por IA): {tema}
@@ -301,6 +303,8 @@ Temas: {os 15, numerados, com a descrição}
 Palavras-chave: {keywords}
 Responda APENAS com o número do tema.
 ```
+
+Depois, proposições quase idênticas (cosseno de 0,95 ou mais) em que só uma ficou em tema crítico são alinhadas a ela.
 
 **Desempate de tema**, com `gpt-4o-mini`, `temperature=0` e `max_tokens=20`, quando não há tema crítico em disputa e a margem é menor que 0,03:
 ```text

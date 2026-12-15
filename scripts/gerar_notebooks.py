@@ -1329,7 +1329,8 @@ if len(novas):
 **Tema crítico (confirmação).** Um erro aqui vira alerta falso ou, pior, alerta que não sai. Num teste com 547 proposições que tinham
 tema crítico entre os 3 mais próximos, o embedding sozinho marcava 21 fora do assunto (taxa de concurso, carreira de servidor) e
 deixava de fora 48 que eram críticas. Por isso, sempre que um tema crítico está entre os 3 primeiros, o `CHAT_MODEL_FORTE` decide
-entre os 15 temas, com a descrição de cada um e critérios explícitos. Método gravado: `llm_confirmacao`.
+entre os 15 temas, com a descrição de cada um e critérios explícitos. Método gravado: `llm_confirmacao`. Depois, proposições quase
+idênticas em que só uma ficou em tema crítico são alinhadas a ela (`llm_gemea`).
 
 **Quase empate (desempate), nos demais casos.**
 No teste com 10 proposições, um acordo internacional sobre serviços aéreos caiu em "Trabalho e Emprego" com **margem de 0,003**:
@@ -1448,6 +1449,20 @@ if len(novas):
                         {"t": int(r.id_tema), "s": round(float(r.similaridade), 4), "mg": round(float(r.margem), 4),
                          "me": r.metodo, "tx": TAXONOMIA, "i": int(r.id_proposicao)})
 
+# Gêmeas: textos quase iguais (cosseno ≥ 0,95) em que só uma ficou em tema crítico, como dois projetos que sustam a mesma
+# portaria. As duas ficam no tema crítico: na dúvida, o alerta sai, e o cliente não vê o mesmo assunto com dois nomes.
+with eng.begin() as con:
+    gemeas = con.execute(text("""
+        with par as (
+          select distinct on (a.id_proposicao) a.id_proposicao, pb.id_tema, 1 - (a.embedding <=> tb.embedding) as sim
+          from proposicao_embeddings a join proposicoes pa using (id_proposicao) join temas ta on ta.id_tema = pa.id_tema and not ta.critico
+          join proposicao_embeddings b on b.id_proposicao <> a.id_proposicao and a.embedding <=> b.embedding <= 0.05
+          join proposicoes pb on pb.id_proposicao = b.id_proposicao join temas tb on tb.id_tema = pb.id_tema and tb.critico
+          order by a.id_proposicao, a.embedding <=> b.embedding)
+        update proposicoes p set id_tema = par.id_tema, tema_similaridade = round(par.sim::numeric, 4), tema_metodo = 'llm_gemea'
+        from par where par.id_proposicao = p.id_proposicao returning p.identificacao""")).scalars().all()
+print("gêmeas alinhadas ao tema crítico:", gemeas)
+if len(novas):
     amostra = novas.merge(temas[["id_tema", "nome"]], on="id_tema")
     display(amostra[["ementa", "nome", "similaridade", "margem", "metodo"]].head(10))
 '''),
@@ -1494,8 +1509,10 @@ O que muda: o efeito prático da proposta.
 Quem é afetado: setores, empresas ou públicos impactados.
 Status: em que pé está e o que observar a seguir.
 Não invente fatos que não estejam no texto. Se algo não estiver claro, diga "não informado".
-Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer de quê, NÃO conclua o efeito (excluir pode
-significar proteger): escreva que a proposta altera a lei tal quanto ao assunto tal e que a ementa não detalha o efeito.
+Se a ementa só diz que altera uma lei para excluir, incluir ou revogar algo, sem dizer DE QUÊ, o efeito está em aberto: "excluir
+incentivos" pode ser acabar com eles ou protegê-los de um corte. Não escolha um lado. Exemplo: ementa "Altera a Lei X para excluir
+benefícios do setor Y" → "O que muda: altera a Lei X quanto a benefícios do setor Y; a ementa não diz se eles acabam ou se ficam fora
+de uma regra."
 Se a ementa for de sustação de ato, diga o que deixa de valer; não invente consequências.
 
 Proposição: {identificacao}
@@ -1568,7 +1585,7 @@ alvo = pd.read_sql(text("""
     where (p.resumo_executivo is null or p.resumo_hash is distinct from
              md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
            or p.resumo_modelo is distinct from :modelo)                    -- resumo de modelo anterior é refeito
-      and (t.critico or s.posicao <= 20)
+      and (t.critico or s.posicao <= 20 or p.resumo_executivo is not null)
     order by p.relevancia desc nulls last limit :limite"""), eng, params={"limite": AMOSTRA or 400, "modelo": CHAT_MODEL_FORTE})
 print(len(alvo), "proposições vão receber resumo")
 
@@ -1647,7 +1664,7 @@ if EXEC_ID:
 ("code", '''
 pd.read_sql("""select t.nome as tema, t.critico, count(*) as proposicoes,
                       round(avg(p.tema_similaridade), 3) as similaridade_media,
-                      sum((p.tema_metodo like 'llm%')::int) as decididas_llm
+                      sum((left(p.tema_metodo, 3) = 'llm')::int) as decididas_llm
                from proposicoes p join temas t using (id_tema) group by 1, 2 order by 3 desc""", eng)
 '''),
 ("code", '''

@@ -54,7 +54,7 @@ create table if not exists proposicoes (
     id_tema           integer references temas (id_tema),
     tema_similaridade numeric(5,4),
     tema_margem       numeric(5,4),     -- distância para o 2º tema: baixa = classificação ambígua
-    tema_metodo       text,             -- 'embedding', 'llm_confirmacao', 'llm_desempate' ou 'desempate_invalido'
+    tema_metodo       text,             -- 'embedding', 'llm_confirmacao', 'llm_gemea', 'llm_desempate' ou 'desempate_invalido'
     resumo_executivo  text,
     relevancia        numeric(6,2),
     atualizado_em     timestamptz not null default now()
