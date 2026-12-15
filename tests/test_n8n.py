@@ -22,6 +22,12 @@ class N8n(unittest.TestCase):
                     self.assertEqual(n["onError"], "continueErrorOutput", n["name"])
                     self.assertTrue(f["connections"][n["name"]]["main"][1], n["name"])
 
+    def test_botao_de_teste_nao_conta_como_carga_automatica(self):     # o n8n chama o modo de 'test'; 'manual' não existia
+        codigo = next(n["parameters"]["jsCode"] for n in FLUXOS[0]["nodes"] if n["name"] == "Gera id do disparo")
+        self.assertIn("['test', 'manual'].includes($execution.mode) ? 'n8nteste' : 'n8n'", codigo)
+        yml = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "pipeline.yml").read_text(encoding="utf-8")
+        self.assertIn('"$DISPARO" == n8n-*', yml)
+
     def test_json_nao_leva_segredo_nem_email(self):
         texto = json.dumps(FLUXOS, ensure_ascii=False)
         self.assertEqual({p for p in texto.split('"') if "@" in p and "." in p.split("@")[-1] and " " not in p}, {"SEU_EMAIL@exemplo.com"})

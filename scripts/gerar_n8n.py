@@ -56,7 +56,8 @@ CSS = ("font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c")
 JS_ID = r"""// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo.
 // Só o agendamento gera "n8n-..." (conta como carga automática do dia). Execução pelo botão de teste gera
 // "n8nteste-...": roda igual, mas não impede o cron de segurança das 6h30 nem conta como a carga diária.
-const prefixo = $execution.mode === 'manual' ? 'n8nteste' : 'n8n';
+// No n8n, $execution.mode vale 'test' no botão de teste e 'production' no agendamento.
+const prefixo = ['test', 'manual'].includes($execution.mode) ? 'n8nteste' : 'n8n';
 return [{ json: { disparo: `${prefixo}-${$execution.id}-${Date.now()}` } }];"""
 
 SQL_STATUS = """select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao,
@@ -93,7 +94,7 @@ const link = v => /^https:\/\/www\.camara\.leg\.br\//.test(String(v)) ? esc(v) :
 const itens = $input.all().map(i => i.json).filter(r => r.identificacao);
 const falhas = Number($('Decide').last().json.falhas_api || 0);   // carga parcial: algumas chamadas da API falharam
 if (itens.length === 0 && falhas === 0) return [];   // nada crítico novo e carga completa → não envia e-mail
-const aviso = falhas ? `<p style="background:#fffbea;border:1px solid #f6e05e;padding:8px;font-size:13px">⚠️ Carga parcial: ${falhas} chamada(s) à API da Câmara falharam hoje. O que faltou é buscado de novo na próxima execução; esta lista pode estar incompleta.</p>` : '';
+const aviso = falhas ? `<p style="background:#fffbea;border:1px solid #f6e05e;padding:8px;font-size:13px">⚠️ Carga parcial: ${falhas} consulta(s) à API da Câmara falharam ou vieram vazias hoje. O que faltou é buscado de novo na próxima execução; esta lista pode estar incompleta.</p>` : '';
 const linhas = itens.map(r => `
   <tr><td style="padding:12px;border-bottom:1px solid #e2e8f0">
     <div style="font-size:12px;color:#c53030;font-weight:bold">${esc(String(r.tema).toUpperCase())} · relevância ${esc(r.relevancia)}</div>

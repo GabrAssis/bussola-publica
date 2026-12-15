@@ -41,6 +41,11 @@ class Notebooks(unittest.TestCase):
         f = funcao("03_transformacao_carga.ipynb", "votacoes_integras")
         self.assertEqual(f({"completa": 3, "com_rejeicao": 3, "vazia": 0}, {"completa": 3, "com_rejeicao": 2}), ["completa"])
 
+    def test_resposta_vazia_da_api_nao_apaga_despesas(self):           # perda real de 15/12/2026 (execução 34)
+        f = funcao("03_transformacao_carga.ipynb", "suspeita")
+        self.assertTrue(f(0, 19) and f(0, 1) and f(4, 20))
+        self.assertFalse(f(0, 0) or f(5, 0) or f(18, 19) or f(1, 3) or f(30, 20))
+
     def test_rejeicao_que_pede_revisao(self):
         f = funcao("03_transformacao_carga.ipynb", "para_revisar")
         self.assertTrue(f("obrigatório nulo: ementa") and f("data fora do intervalo") and f("deputado fora da dimensão"))

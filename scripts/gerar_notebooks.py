@@ -430,6 +430,8 @@ Deputados da **legislatura inteira** (inclui licenciados e suplentes que assumir
 ("code", '''
 partidos = etapa("partidos", lambda: get_paginado("/partidos"))
 deputados = etapa("deputados", lambda: get_paginado("/deputados", {"idLegislatura": ID_LEGISLATURA}))
+if len({d["id"] for d in deputados}) < 513 or not partidos:          # a API às vezes responde 200 com lista vazia ou cortada
+    raise RuntimeError(f"cadastro incompleto na API: {len(deputados)} deputados e {len(partidos)} partidos; carga interrompida")
 '''),
 ("md", '''
 ## 5. Fato proposições (+ detalhe + autores)
@@ -943,9 +945,10 @@ CARGA["proposicoes"] = (upsert("proposicoes", proposicoes[~sem])
 CARGA["proposicoes_sem_detalhe"] = int(sem.sum())
 # Autorias: para cada proposição cuja consulta de autores veio COMPLETA e sem linha barrada, o que está no banco e não
 # veio mais (autor retirado, ordem ou nome corrigidos) sai. Consulta que falhou não aparece aqui: a autoria antiga fica.
+# Lista vazia também não apaga: toda proposição tem autor, então vazio é resposta ruim da API.
 recebidos = {int(k): len(v) for k, v in (ler("proposicoes_autores") or {}).items()}
 finais = autores.groupby("id_proposicao").size().to_dict()
-reconciliar = [k for k, n in recebidos.items() if finais.get(k, 0) == n and k in set(proposicoes["id_proposicao"])]
+reconciliar = [k for k, n in recebidos.items() if n and finais.get(k, 0) == n and k in set(proposicoes["id_proposicao"])]
 with eng.begin() as con:
     removidas_aut = 0
     if reconciliar:
@@ -1020,18 +1023,34 @@ if EXEC_ID:
 #   1. a extração trouxe todas as páginas daquele deputado × mês (lista despesas_particoes do notebook 02);
 #   2. nenhuma linha daquele mês foi barrada nas validações (senão apagaríamos a versão antiga de uma linha
 #      que só não entrou agora por um problema de dado).
-# Mês incompleto só recebe upsert: nada é apagado. Upsert e substituição rodam na MESMA transação.
+#   3. o que veio é plausível perto do que já temos. Em 15/12/2026 a API respondeu 200 com lista VAZIA para centenas de
+#      deputados que tinham despesas; sem esta regra, a carga apagou 5.675 lançamentos bons (restaurados do bruto).
+# Mês incompleto ou suspeito só recebe upsert: nada é apagado. Upsert e substituição rodam na MESMA transação.
 def por_mes(df):
     """{(deputado, ano, mês): quantidade de linhas}, com chaves inteiras."""
     return {tuple(int(x) for x in k): int(n) for k, n in df.groupby(["id_deputado", "ano", "mes"]).size().items()}
 
 
+def suspeita(recebidas, no_banco):
+    """A API devolveu muito menos do que já temos (nada, ou menos da metade com mais de 3 a menos)?"""
+    return no_banco > 0 and (recebidas == 0 or (recebidas < no_banco / 2 and no_banco - recebidas > 3))
+
+
 completas = {tuple(int(x) for x in p) for p in ler("despesas_particoes")}
 recebidas = {tuple(int(x) for x in k): int(n) for k, n in RECEBIDAS_POR_MES.items()}
 carregadas = por_mes(despesas)
-# toda partição COMPLETA entra, inclusive as que vieram vazias (a Câmara removeu tudo daquele mês): nelas o que estava
-# no banco sai. Recebido e carregado precisam bater (nenhuma linha barrada na validação).
-integras = sorted(k for k in completas if carregadas.get(k, 0) == recebidas.get(k, 0))
+with eng.connect() as con:
+    no_banco = {(d, a, m): n for d, a, m, n in con.execute(text("select id_deputado, ano, mes, count(*) from despesas group by 1, 2, 3"))}
+suspeitas = sorted(k for k in completas if suspeita(recebidas.get(k, 0), no_banco.get(k, 0)))
+# recebido e carregado precisam bater (nenhuma linha barrada na validação)
+integras = sorted(k for k in completas if carregadas.get(k, 0) == recebidas.get(k, 0) and k not in set(suspeitas))
+CARGA["meses_suspeitos"] = len(suspeitas)
+if suspeitas:
+    log.warning(f"despesas: {len(suspeitas)} deputado×mês vieram vazios ou muito menores que o banco; nada foi apagado neles")
+if len(suspeitas) > 5:                  # caso isolado pode ser remoção real; vários juntos são falha da API: a carga fica parcial
+    CARGA["falhas_api"] += len(suspeitas)
+    REJEICOES.append({"tabela": "extracao", "regra": "API devolveu despesas vazias ou muito menores que o banco (mantido o que havia)",
+                      "qtd": len(suspeitas), "exemplos": ", ".join(f"{d}:{a}-{m:02d}" for d, a, m in suspeitas[:20])})
 with eng.begin() as con:
     CARGA["despesas"] = upsert("despesas", despesas, con=con)
     removidas = 0

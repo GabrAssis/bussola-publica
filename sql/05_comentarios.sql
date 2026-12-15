@@ -193,7 +193,7 @@ begin
       ('custo_ia_usd', 'Custo total da IA, em US$.'), ('custo_ia_total_usd', 'Custo total da IA, em US$.'), ('custo_por_proposicao_usd', 'Custo da IA por proposição classificada, em US$.'),
       ('ultima_execucao_status', 'Resultado da última execução do pipeline.'), ('ultima_execucao_em', 'Quando a última execução terminou.'),
       ('ordem', 'Etapa da tramitação, de 1 a 6.'), ('etapa', 'Etapa (da tramitação ou da camada de IA).'), ('origem', 'De onde vem: tipo de autor ou forma de disparo.'),
-      ('segundos', 'Duração em segundos.'), ('falhas_api', 'Chamadas da API que falharam (acima de 0: carga parcial).'),
+      ('segundos', 'Duração em segundos.'), ('falhas_api', 'Consultas à API que falharam ou vieram vazias sem explicação (acima de 0: carga parcial).'),
       ('latencia_mediana_h', 'Mediana de horas entre a apresentação e a entrada no banco, só em cargas automáticas.'), ('latencia_amostra', 'Proposições na conta da latência.'),
       ('triadas', 'Proposições classificadas no período.'), ('minutos_por_leitura', 'Premissa: minutos de leitura por proposição.'), ('horas_poupadas', 'Estimativa: triadas × minutos por leitura.'),
       ('pct_desempate_llm', 'Percentual de temas decididos no desempate por LLM.'), ('desempate_llm', 'Temas decididos no desempate por LLM.'),
