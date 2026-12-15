@@ -201,7 +201,7 @@ pd.json_normalize(desp["dados"])[["tipoDespesa", "dataDocumento", "valorDocument
 | `/deputados/{id}/despesas` | Fato `despesas` | tipo, data, valores, fornecedor, CNPJ, url do documento | `codLote`, `numRessarcimento` (controle interno) |
 
 **Armadilhas encontradas (e documentadas):**
-1. **~93% das proposições não são normas novas**: são pareceres, substitutivos, requerimentos, emendas e documentos → filtramos 5 tipos normativos (551 de 7.813 entre 15/11 e 14/12/2026).
+1. **~93% das proposições não são normas novas**: são pareceres, substitutivos, requerimentos, emendas e documentos → filtramos 5 tipos normativos (551 de 7.813 entre 16/11 e 15/12/2026).
 2. **A maioria das votações é simbólica** → `/votos` responde **404**; isso é esperado, não é erro.
 3. **`valorLiquido` vem negativo em ~98% das linhas**: a API usa sinal invertido (despesa = saída) → normalizamos para valor absoluto e guardamos o original.
 4. **`regime = "."`** significa "não informado" → vira nulo.
@@ -1720,6 +1720,17 @@ import re
 ROTULOS = ("O que muda:", "Quem é afetado:", "Status:")
 
 
+def efeito_em_aberto(ementa):
+    """Ementa que manda excluir ou incluir benefício fiscal sem dizer DE QUÊ: pode ser acabar com ele ou protegê-lo de um corte.
+    Só a instrução no prompt não bastou (o modelo escolhia um lado), então esses casos têm uma regra fixa."""
+    m = re.search(r"para (?:excluir|incluir|retirar|suprimir)\\b([^.;]*(?:incentivo|benefício|isenç|subsídio)[^.;]*)", ementa or "", re.I)
+    return bool(m) and not re.search(r"\\bd[aeo]s?\\s+(?:reduç|limite|incidência|base|rol|lista|regra|meta|corte|vedaç|cálculo)", m[1], re.I)
+
+
+AVISO_ABERTO = ("\\n\\nATENÇÃO: esta ementa deixa o efeito em aberto. Na linha \\"O que muda\\", diga que a proposta altera a lei quanto ao assunto "
+                "e inclua exatamente: a ementa não diz se eles acabam ou se ficam fora de uma regra.")
+
+
 def formato_ok(resumo):
     """Exatamente 3 linhas, cada uma com o seu rótulo (nesta ordem) e algum texto depois dele."""
     linhas = resumo.split("\\n")
@@ -1731,6 +1742,9 @@ tokens_in = tokens_out = 0
 for r in alvo.itertuples():
     mensagem = PROMPT_USUARIO.format(identificacao=r.identificacao, tema=r.tema, situacao=r.situacao or "não informada",
                                      regime=r.regime or "não informado", ementa=r.ementa, keywords=r.keywords or "não informadas")
+    aberto = efeito_em_aberto(r.ementa)
+    if aberto:
+        mensagem += AVISO_ABERTO
     resp = cliente.chat.completions.create(model=CHAT_MODEL_FORTE, temperature=0.2, max_tokens=220,
                                            messages=[{"role": "system", "content": PROMPT_SISTEMA},
                                                      {"role": "user", "content": mensagem}])
@@ -1739,7 +1753,7 @@ for r in alvo.itertuples():
     tokens_in += resp.usage.prompt_tokens
     tokens_out += resp.usage.completion_tokens
     resumo = "\\n".join(l.strip() for l in (resp.choices[0].message.content or "").strip().splitlines() if l.strip())
-    if not formato_ok(resumo):                 # fora do formato: não publica, fica para a próxima execução
+    if not formato_ok(resumo) or (aberto and "ementa não diz" not in resumo):                 # fora do formato: não publica, fica para a próxima execução
         invalidos += 1
         continue
     fiel, veredito = verificar(fonte_de(r), resumo)

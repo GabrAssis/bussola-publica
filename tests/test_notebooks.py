@@ -106,6 +106,12 @@ class Notebooks(unittest.TestCase):
         self.assertEqual(f(nomes).fillna("-").tolist(),
                          ["FULANO ***456789**", "FULANO - ***456789**", "LOJA 12.345.678/0001-90", "LOJA 12345678000190", "-"])
 
+    def test_ementa_que_deixa_o_efeito_em_aberto(self):
+        f = funcao("04_camada_ia.ipynb", "efeito_em_aberto")
+        self.assertTrue(f("Altera a Lei nº 224, para excluir determinados incentivos e benefícios fiscais destinados ao esporte"))
+        self.assertFalse(f("Altera a Lei nº 224, para excluir determinados incentivos fiscais das reduções lineares previstas"))
+        self.assertFalse(f("Altera a Lei nº 87, para excluir da incidência do ICMS a energia elétrica"))
+
     def test_mesmo_ato_sustado(self):
         f = funcao("04_camada_ia.ipynb", "ato_sustado")
         a = f("Susta os efeitos da Portaria MJSP nº 2.272, de 28 de outubro de 2026, do Ministério da Justiça")
