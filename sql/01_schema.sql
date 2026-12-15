@@ -166,12 +166,12 @@ create table if not exists raw_api (
     data_carga    date not null,
     etapa         text not null,           -- partidos, deputados, proposicoes, votos, despesas...
     id_execucao   bigint references pipeline_execucoes (id),
-    janela_inicio date,
+    janela_inicio date not null,
     janela_fim    date,
     registros     integer not null,
     conteudo      jsonb not null,
     gravado_em    timestamptz not null default now(),
-    primary key (data_carga, etapa)
+    primary key (data_carga, etapa, janela_inicio)
 );
 
 -- Supabase expõe o schema public via API REST: RLS ligado e sem policy = nada sai pela chave anon.
@@ -188,6 +188,24 @@ end $$;
 -- migrações idempotentes (bancos criados antes da coluna existir)
 alter table proposicoes add column if not exists tema_metodo text;
 alter table dq_rejeicoes add column if not exists exemplos text;
+alter table votacoes add column if not exists id_proposicao_votada bigint;      -- sem FK: a maioria é de anos anteriores, fora do escopo
+alter table proposicoes add column if not exists situacao_api text;
+alter table proposicoes add column if not exists saida_camara_em date;
+alter table proposicoes add column if not exists saida_camara_destino text;
+update proposicoes set situacao_api = situacao where situacao_api is null and situacao is not null and saida_camara_em is null;
+update votacoes set id_proposicao_votada = substring(id_votacao from '^(\d+)-')::bigint where id_proposicao_votada is null and id_votacao ~ '^\d+-';
+-- CPF de fornecedor pessoa física: mascarado (o leitor tem senha pública)
+update despesas set cnpj_cpf_fornecedor = '***' || substr(cnpj_cpf_fornecedor, 4, 6) || '**' where cnpj_cpf_fornecedor ~ '^\d{11}$';
+-- bruto: a janela entra na chave, para a carga diária não substituir o bruto de uma carga longa do mesmo dia
+do $$
+begin
+  if (select count(*) from information_schema.key_column_usage where table_schema = 'public' and table_name = 'raw_api'
+        and constraint_name = 'raw_api_pkey') = 2 then
+    update raw_api set janela_inicio = data_carga where janela_inicio is null;
+    alter table raw_api drop constraint raw_api_pkey;
+    alter table raw_api add primary key (data_carga, etapa, janela_inicio);
+  end if;
+end $$;
 -- despesas: estornos (passagens canceladas) entram com valor negativo
 alter table despesas add column if not exists tipo_lancamento text not null default 'despesa';
 alter table despesas drop constraint if exists despesas_valor_liquido_check;

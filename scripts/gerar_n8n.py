@@ -17,6 +17,21 @@ def node(name, type_, pos, params, version=1, creds=None):
     return n
 
 
+def resistente(n, saida_de_erro=True):
+    """Banco ou Gmail instável: tenta 3 vezes, com 5 s de intervalo; persistindo, segue pela saída de erro (2ª saída)."""
+    n.update(retryOnFail=True, maxTries=3, waitBetweenTries=5000)
+    if saida_de_erro:
+        n["onError"] = "continueErrorOutput"
+    return n
+
+
+def liga_erro(con, origem, destino):
+    saidas = con[origem]["main"]
+    while len(saidas) < 2:
+        saidas.append([])
+    saidas[1].append({"node": destino, "type": "main", "index": 0})
+
+
 def liga(*pares):
     con = {}
     for a, b in pares:
@@ -24,9 +39,8 @@ def liga(*pares):
     return con
 
 
-PG = {"postgres": {"id": "SUBSTITUIR", "name": "Supabase Bússola"}}
 GMAIL = {"gmailOAuth2": {"id": "SUBSTITUIR", "name": "Gmail"}}
-PG_N8N = {"postgres": {"id": "SUBSTITUIR", "name": "Supabase Bússola (n8n)"}}   # usuário n8n_bussola: lê e marca envio
+PG_N8N = {"postgres": {"id": "SUBSTITUIR", "name": "Supabase Bússola (n8n)"}}   # usuário n8n_bussola (senha secreta), nos dois fluxos
 GH = {"httpHeaderAuth": {"id": "SUBSTITUIR", "name": "GitHub token (Actions)"}}
 
 VIG = """case when p.resumo_hash = md5(p.ementa || '|' || coalesce(p.situacao, '') || '|' || coalesce(p.regime, '') || '|' || p.id_tema)
@@ -52,7 +66,9 @@ left join lateral (select id, status, linhas from pipeline_execucoes where dispa
 
 JS_DECIDE = r"""// Decide o próximo passo olhando o status da execução deste disparo
 const MAX = 15;                                   // 15 consultas × 3 min = 45 min (timeout do job no Actions)
-const r = $input.first().json;
+const entrada = $input.first().json;
+// banco fora do ar: a consulta de status cai aqui pela saída de erro e conta como "ainda sem resposta" (tenta de novo em 3 min)
+const r = entrada.status ? entrada : { status: 'banco indisponível: ' + (entrada.error?.message ?? entrada.error ?? 'sem detalhe') };
 const tentativa = $runIndex + 1;
 let decisao = 'esperar';
 if (r.status === 'sucesso') decisao = 'ok';
@@ -93,7 +109,7 @@ const html = `<div style="CSS">
   <p style="font-size:12px;color:#a0aec0">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;
 const assunto = itens.length ? `🚨 ${itens.length} proposição(ões) em tema crítico` : '⚠️ Carga parcial, sem proposição crítica nova';
 return [{ json: { assunto: `${assunto} — ${new Date().toLocaleDateString('pt-BR')}`, html,
-                  ids: itens.map(r => String(r.id_proposicao)).join(' ') } }];   // separador espaço: o n8n quebra parâmetros de consulta na vírgula""".replace("CSS", CSS)
+                  ids: itens.map(r => String(r.id_proposicao)).join(' ') || '0' } }];   // separador espaço: o n8n quebra parâmetros de consulta na vírgula; '0' = nenhuma, porque ele descarta parâmetro vazio""".replace("CSS", CSS)
 
 SQL_MARCA = """-- E-mail enviado: marca como entregues exatamente as proposições que foram nele
 update alertas set enviado_em = now()
@@ -147,8 +163,8 @@ n_marca = node("Marca alertas como enviados", "n8n-nodes-base.postgres", [2240, 
     "options": {"queryReplacement": "={{ $('Monta e-mail de alerta').first().json.ids }}"}}, 2.5, PG_N8N)
 n_falha = node("Avisa falha do pipeline", "n8n-nodes-base.gmail", [1640, 520], {
     "sendTo": "SEU_EMAIL@exemplo.com",
-    "subject": "⚠️ Bússola Pública — pipeline das 06h não terminou com sucesso",
-    "message": "=Motivo: {{ String($json.status ?? '').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}<br>Os alertas desta manhã não foram enviados; eles ficam na fila e saem no próximo envio com sucesso.<br>Logs: https://github.com/" + REPO + "/actions",
+    "subject": "⚠️ Bússola Pública — a rotina das 06h teve um problema",
+    "message": "=Motivo: {{ String($json.status ?? $json.error?.message ?? $json.error ?? 'erro sem detalhe').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}<br>Alerta que não foi enviado fica na fila e sai no próximo envio com sucesso. Se o problema foi só ao marcar o envio, os mesmos alertas podem chegar de novo amanhã.<br>Logs: https://github.com/" + REPO + "/actions",
     "options": {"appendAttribution": False}}, 2.1, GMAIL)
 
 con = liga(("Todo dia 06:00", "Gera id do disparo"),
@@ -166,6 +182,13 @@ con["Pipeline OK?"] = {"main": [[{"node": "Busca alertas pendentes", "type": "ma
                                 [{"node": "Ainda rodando?", "type": "main", "index": 0}]]}
 con["Ainda rodando?"] = {"main": [[{"node": "Espera 3 min", "type": "main", "index": 0}],
                                   [{"node": "Avisa falha do pipeline", "type": "main", "index": 0}]]}
+for n in (n_status, n_busca, n_mail, n_marca):
+    resistente(n)
+resistente(n_falha, saida_de_erro=False)
+con["Marca alertas como enviados"] = {"main": [[]]}
+liga_erro(con, "Status deste disparo", "Decide")
+for origem in ("Busca alertas pendentes", "Envia alerta", "Marca alertas como enviados"):
+    liga_erro(con, origem, "Avisa falha do pipeline")
 wf1 = {"name": "Bússola Pública — Pipeline diário 06h + alerta crítico",
        "nodes": [n_cron, n_id, n_dispara, n_falha_disp, n_espera, n_status, n_decide, n_ok, n_rodando,
                  n_busca, n_monta, n_mail, n_marca, n_falha],
@@ -174,7 +197,7 @@ wf1 = {"name": "Bússola Pública — Pipeline diário 06h + alerta crítico",
 # ── 2. E-mail semanal: top 5 da semana ───────────────────────────────────────
 SQL_TOP5 = """select identificacao, tema, critico, round(relevancia) as relevancia,
        coalesce(resumo_executivo, ementa) as texto, situacao, link
-from vw_top5_email;"""
+from vw_top5_email order by relevancia desc nulls last;"""
 SQL_KPI = """select t.nome as tema, count(*) as qtd
 from proposicoes p join temas t using (id_tema)
 where p.data_apresentacao >= (now() at time zone 'America/Sao_Paulo')::date - 6 and p.data_apresentacao < (now() at time zone 'America/Sao_Paulo')::date + 1   -- 7 datas civis: hoje e os 6 dias anteriores
@@ -206,9 +229,9 @@ return [{ json: { assunto: `🧭 Radar semanal — ${total} proposições, top 5
 s_cron = node("Segunda 08:00", "n8n-nodes-base.scheduleTrigger", [0, 300],
               {"rule": {"interval": [{"field": "weeks", "triggerAtDay": [1], "triggerAtHour": 8}]}}, 1.2)
 s_top = node("Top 5 da semana", "n8n-nodes-base.postgres", [240, 300],
-             {"operation": "executeQuery", "query": SQL_TOP5, "options": {}}, 2.5, PG)
+             {"operation": "executeQuery", "query": SQL_TOP5, "options": {}}, 2.5, PG_N8N)
 s_kpi = node("Volume por tema", "n8n-nodes-base.postgres", [480, 300],
-             {"operation": "executeQuery", "query": SQL_KPI, "options": {}}, 2.5, PG)
+             {"operation": "executeQuery", "query": SQL_KPI, "options": {}}, 2.5, PG_N8N)
 s_kpi["executeOnce"] = True
 s_top["alwaysOutputData"] = True
 s_kpi["alwaysOutputData"] = True
@@ -217,10 +240,20 @@ s_monta["executeOnce"] = True
 s_mail = node("Envia radar semanal", "n8n-nodes-base.gmail", [960, 300], {
     "sendTo": "SEU_EMAIL@exemplo.com", "subject": "={{ $json.assunto }}",
     "message": "={{ $json.html }}", "options": {"appendAttribution": False}}, 2.1, GMAIL)
+s_falha = node("Avisa falha do radar", "n8n-nodes-base.gmail", [720, 520], {
+    "sendTo": "SEU_EMAIL@exemplo.com", "subject": "⚠️ Bússola Pública — o radar semanal não saiu",
+    "message": "=Motivo: {{ String($json.error?.message ?? $json.error ?? 'erro sem detalhe').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}",
+    "options": {"appendAttribution": False}}, 2.1, GMAIL)
+con2 = liga(("Segunda 08:00", "Top 5 da semana"), ("Top 5 da semana", "Volume por tema"),
+            ("Volume por tema", "Monta e-mail semanal"), ("Monta e-mail semanal", "Envia radar semanal"))
+for n in (s_top, s_kpi):
+    resistente(n)
+    liga_erro(con2, n["name"], "Avisa falha do radar")
+resistente(s_mail, saida_de_erro=False)               # se o próprio Gmail cair, não há outro canal: a execução fica com erro no n8n
+resistente(s_falha, saida_de_erro=False)
 wf2 = {"name": "Bússola Pública — Radar semanal (top 5 por e-mail)",
-       "nodes": [s_cron, s_top, s_kpi, s_monta, s_mail],
-       "connections": liga(("Segunda 08:00", "Top 5 da semana"), ("Top 5 da semana", "Volume por tema"),
-                           ("Volume por tema", "Monta e-mail semanal"), ("Monta e-mail semanal", "Envia radar semanal")),
+       "nodes": [s_cron, s_top, s_kpi, s_monta, s_mail, s_falha],
+       "connections": con2,
        "settings": {"executionOrder": "v1", "timezone": "America/Sao_Paulo"}, "active": False}
 
 for nome, wf in [("01_pipeline_diario_alerta.json", wf1), ("02_radar_semanal_email.json", wf2)]:

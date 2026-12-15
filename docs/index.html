@@ -751,8 +751,8 @@ header .pill .ico{width:13px;height:13px}
 /* ── topo escuro das abas ── */
 .pagina-topo{padding:86px 0 70px}
 .pagina-topo .wrap{padding-top:0;padding-bottom:0;position:relative;z-index:1}
-.pagina-topo h2{font:200 clamp(40px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.04em;color:#fff;margin:16px 0 18px;max-width:960px}
-.pagina-topo h2 b{font-weight:700}
+.pagina-topo h1{font:200 clamp(40px,5.2vw,76px)/1.02 var(--serif);letter-spacing:-.04em;color:#fff;margin:16px 0 18px;max-width:960px}
+.pagina-topo h1 b{font-weight:700}
 .pagina-topo p{color:var(--texto-noite-2);max-width:720px;font-size:17px}
 .pagina-topo p code{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16);color:#fff}
 .pagina-topo .status-line{color:var(--texto-noite-2);font-size:13.5px}
@@ -861,7 +861,7 @@ footer{font-size:12.5px}
 @media print{
   .pagina-topo{background:none!important;padding:0 0 10px;color:#000}
   .pagina-topo .formas,.topo-ctrl,.tema-btn{display:none!important}
-  .pagina-topo h2{color:#0b2f63;font-size:26px;margin:4px 0}
+  .pagina-topo h1{color:#0b2f63;font-size:26px;margin:4px 0}
   .pagina-topo .rotulo-sec,.pagina-topo .status-line{color:#46566e}
   .ato{padding-top:24px;break-inside:auto}
   .ato-cab h2{font-size:20px}
@@ -982,7 +982,7 @@ footer{font-size:12.5px}
         <h2 class="title dividido reveal">Não falta dado. <span class="grad">Falta engenharia de dados.</span></h2>
         <p class="lead reveal d2">Votos, proposições e cada centavo da cota parlamentar estão numa API aberta e gratuita. Mesmo assim, o processo da consultoria depende de leitura manual e planilhas pessoais.</p>
         <div class="stats">
-          <div class="stat reveal d1"><div class="n" data-count="7561">0</div><div class="l">proposições apresentadas em 30 dias (todos os tipos)</div></div>
+          <div class="stat reveal d1"><div class="n" data-count="7813">0</div><div class="l">proposições apresentadas em 30 dias, de todos os tipos (15/11 a 14/12/2026)</div></div>
           <div class="stat reveal d2"><div class="n" data-count="513">0</div><div class="l">deputados votando pautas que afetam empresas</div></div>
           <div class="stat reveal d3"><div class="n" data-count="2">0</div><div class="l">analistas e planilhas. Não escala.</div></div>
         </div>
@@ -1020,13 +1020,13 @@ footer{font-size:12.5px}
           <div class="etapa-num" aria-hidden="true"><span id="etapaNum">01</span><small>de 07</small></div>
           <div class="trilha" id="pipeSvg" role="list" aria-label="Etapas do pipeline">
             <span class="linha"></span><span class="linha-viva" id="pipeVivo"></span>
-            <div class="no" data-no="0"><i></i><small>01</small><span>API de Dados Abertos da Câmara</span></div>
-            <div class="no" data-no="1"><i></i><small>02</small><span>Extração com paginação e novas tentativas</span></div>
-            <div class="no" data-no="2"><i></i><small>03</small><span>Bruto salvo em arquivo e em raw_api</span></div>
-            <div class="no" data-no="3"><i></i><small>04</small><span>Regras de qualidade com Pandas</span></div>
-            <div class="no" data-no="4"><i></i><small>05</small><span>Postgres + pgvector no Supabase</span></div>
-            <div class="no" data-no="5"><i></i><small>06</small><span>IA: tema, relevância e resumo</span></div>
-            <div class="no" data-no="6"><i></i><small>07</small><span>n8n: alerta e radar por e-mail</span></div>
+            <div class="no" role="listitem" data-no="0"><i></i><small>01</small><span>API de Dados Abertos da Câmara</span></div>
+            <div class="no" role="listitem" data-no="1"><i></i><small>02</small><span>Extração com paginação e novas tentativas</span></div>
+            <div class="no" role="listitem" data-no="2"><i></i><small>03</small><span>Bruto salvo em arquivo e em raw_api</span></div>
+            <div class="no" role="listitem" data-no="3"><i></i><small>04</small><span>Regras de qualidade com Pandas</span></div>
+            <div class="no" role="listitem" data-no="4"><i></i><small>05</small><span>Postgres + pgvector no Supabase</span></div>
+            <div class="no" role="listitem" data-no="5"><i></i><small>06</small><span>IA: tema, relevância e resumo</span></div>
+            <div class="no" role="listitem" data-no="6"><i></i><small>07</small><span>n8n: alerta e radar por e-mail</span></div>
           </div>
         </div>
         <div class="passos">
@@ -1052,7 +1052,7 @@ footer{font-size:12.5px}
       </div>
       <div class="trilho" id="trilhoIA">
         <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 01 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Tema por embeddings</h3><p>A ementa vira um vetor de 1.536 números e é comparada aos 15 temas oficiais por similaridade de cosseno. A classificação é igual para todos os analistas e pode ser auditada.</p><div class="dado"><span data-ind="triadas">—</span> proposições classificadas <button class="info" type="button" data-info="m_triadas" aria-label="Como é calculado">i</button></div></article>
-        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros. Ele não pode inventar tema fora da lista.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM <button class="info" type="button" data-info="m_desempate" aria-label="Como é calculado">i</button></div></article>
+        <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 02 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Desempate híbrido</h3><p>Quando os dois temas mais próximos quase empatam (margem &lt; 0,03), um LLM escolhe entre os 3 primeiros ou, se nenhum servir, entre os 15. Ele não pode inventar tema.</p><div class="dado"><span data-ind="pct_desempate_llm">—</span>% decididas pelo LLM <button class="info" type="button" data-info="m_desempate" aria-label="Como é calculado">i</button></div></article>
         <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 03 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Resumo executivo</h3><p>Três linhas (o que muda · quem é afetado · status), só para tema crítico e para o top 20 da semana. É o que vai no e-mail.</p><div class="dado"><span data-key="resumos_ia">—</span> resumos no período <button class="info" type="button" data-info="m_resumos" aria-label="Como é calculado">i</button></div></article>
         <article class="ia-card"><div class="vidro-topo"><span class="rotulo">IA · 04 / 04</span><span class="seta-c"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg></span></div><h3>Custo medido</h3><p>Cada chamada grava tokens e custo em <code>ia_custos</code>. Testei com 10 proposições antes de liberar para todas.</p><div class="dado">US$ <span data-ind="custo_ia_total_usd">—</span> em todas as cargas <button class="info" type="button" data-info="k_custo" aria-label="Como é calculado">i</button></div></article>
         <article class="ia-card mail-card" data-zoom="img/email-radar.png" data-leg="Modelo do e-mail: radar semanal recebido de verdade" tabindex="0" role="button" aria-label="Ampliar o e-mail real do radar semanal"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver o e-mail real</span><div class="mail"><div class="bar"><span class="pt-am"></span>Radar semanal · top 3 do período</div><div class="body" id="mailBody"></div></div></article>
@@ -1119,7 +1119,7 @@ footer{font-size:12.5px}
     <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
     <div class="wrap">
       <span class="rotulo-sec">Radar legislativo</span>
-      <h2>O que mudou na Câmara <b>e o que fazer com isso.</b></h2>
+      <h1>O que mudou na Câmara <b>e o que fazer com isso.</b></h1>
       <div class="status-line" id="statusLine"></div>
       <div class="topo-ctrl">
         <div class="ctrl" id="periodoCtrl" role="group" aria-label="Período">
@@ -1157,8 +1157,8 @@ footer{font-size:12.5px}
     <section class="ato">
       <div class="ato-cab"><span class="ato-n">02 · O que exige ação</span><h2 id="m2">&nbsp;</h2><p id="p2"></p></div>
       <div class="box">
-        <h3>Em urgência, nos temas críticos <button class="info" type="button" data-info="g_urgentes" aria-label="Como é calculado">i</button></h3>
-        <div class="sub">Regime de urgência ou prioridade: pode ser votado a qualquer momento</div>
+        <h3>Em urgência ou prioridade, nos temas críticos <button class="info" type="button" data-info="g_urgentes" aria-label="Como é calculado">i</button></h3>
+        <div class="sub">Regime de urgência ou prioridade, ainda em tramitação na Câmara</div>
         <div class="lista-urg" id="urgentes"></div>
       </div>
       <div class="box">
@@ -1246,7 +1246,7 @@ footer{font-size:12.5px}
     <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
     <div class="wrap">
       <span class="rotulo-sec">Documentação técnica</span>
-      <h2>Como funciona, <b>e por que foi feito assim.</b></h2>
+      <h1>Como funciona, <b>e por que foi feito assim.</b></h1>
       <p>Arquitetura, etapas, qualidade de dados, IA, automação, segurança e as decisões por trás de cada escolha.</p>
     </div>
   </div>
@@ -1306,13 +1306,13 @@ footer{font-size:12.5px}
       <section id="d-etapas">
         <h2>Etapas do pipeline</h2>
         <h3>1 · Exploração da API <small class="mono">01_exploracao_api.ipynb</small></h3>
-        <p>"Curiosidade primeiro, código depois." Contamos o volume por tipo antes de codar: em 30 dias foram 7.561 proposições, <b>~90% requerimentos e indicações</b>. Decidimos os campos usados e ignorados e encontramos as armadilhas documentadas na seção de qualidade.</p>
+        <p>"Curiosidade primeiro, código depois." Contamos o volume por tipo antes de codar: de 15/11 a 14/12/2026 foram 7.813 proposições, e <b>93% não são normas novas (pareceres, substitutivos, requerimentos, emendas)</b>. Decidimos os campos usados e ignorados e encontramos as armadilhas documentadas na seção de qualidade.</p>
         <h3>2 · Extração <small class="mono">02_extracao.ipynb</small></h3>
         <ul>
           <li><b>Paginação</b>: um <code>while</code> segue o link <code>rel="next"</code> até ele acabar (100 itens por página).</li>
           <li><b>Erros</b>: timeout, erro de conexão, HTTP 429 e 5xx → até 5 tentativas com espera exponencial (2, 4, 8, 16 s). HTTP 404 → "sem dados" (votação simbólica não tem lista de votos).</li>
           <li><b>Paralelismo educado</b>: 6 chamadas simultâneas para detalhes, autores, votos e despesas. Uma falha isolada é registrada e não derruba a execução.</li>
-          <li><b>JSON bruto salvo antes de transformar</b> em <code>data/raw/AAAA-MM-DD/</code>. Para reprocessar sem chamar a API: <code>python pipeline.py --pular-extracao</code>.</li>
+          <li><b>JSON bruto salvo antes de transformar</b> em <code>data/raw/&lt;início&gt;_&lt;fim&gt;/</code> (uma pasta por janela) e na tabela <code>raw_api</code>. Para reprocessar sem chamar a API: <code>python pipeline.py --pular-extracao</code>.</li>
         </ul>
         <h3>3 · Transformação e carga <small class="mono">03_transformacao_carga.ipynb</small></h3>
         <ul>
@@ -1359,7 +1359,7 @@ footer{font-size:12.5px}
           <li>A <b>margem</b> (1º − 2º colocado) mede a dúvida da classificação.</li>
         </ol>
         <h3>A+ · Desempate por LLM (híbrido)</h3>
-        <p>O teste com 10 proposições mostrou um acordo internacional de serviços aéreos caindo em "Trabalho" com margem 0,003. Quando a <b>margem é menor que 0,03</b>, um LLM escolhe <b>entre os 3 temas mais próximos</b> (temperatura 0). Se a resposta não for uma das opções, ele tenta de novo com as opções numeradas; falhando outra vez, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. O teste também revelou dois temas que faltavam: <i>Relações Exteriores e Acordos</i> e <i>Radiodifusão</i>. Este último sozinho reúne 19% das proposições, que são renovações de rádio e TV.</p>
+        <p>O teste com 10 proposições mostrou um acordo internacional de serviços aéreos caindo em "Trabalho" com margem 0,003. Quando a <b>margem é menor que 0,03</b>, um LLM escolhe <b>entre os 3 temas mais próximos</b> ou, se nenhum servir, entre os 15 (temperatura 0). Se nem assim a resposta for uma das opções, fica o tema mais parecido, marcado como <code>desempate_invalido</code>. O método fica gravado em <code>tema_metodo</code>. O teste também revelou dois temas que faltavam: <i>Relações Exteriores e Acordos</i> e <i>Radiodifusão</i>. Este último sozinho reúne 19% das proposições, que são renovações de rádio e TV.</p>
 <pre>Ementa de uma proposição legislativa brasileira:
 {ementa}
 
@@ -1432,7 +1432,7 @@ Ementa: {ementa}</pre>
         <h2>Decisões e por quê</h2>
         <table>
           <tr><th>Decisão</th><th>Por quê</th></tr>
-          <tr><td>Filtrar PL, PLP, PEC, MPV, PDL</td><td>~90% do volume são requerimentos sem efeito regulatório. O filtro corta ruído e custo de IA.</td></tr>
+          <tr><td>Filtrar PL, PLP, PEC, MPV, PDL</td><td>~93% do volume não é norma nova: pareceres, substitutivos, requerimentos e emendas. O filtro corta ruído e custo de IA.</td></tr>
           <tr><td>Só votações do Plenário</td><td>É onde se decide. Votações de comissão são numerosas e quase nunca nominais.</td></tr>
           <tr><td>Partido na data do voto em <code>votos</code></td><td>Para "como o partido votou", vale o partido no dia, não o atual. A dimensão guarda o atual.</td></tr>
           <tr><td>Dimensão com a legislatura inteira</td><td>Licenciados e suplentes votam e gastam; sem eles, voto e despesa ficariam órfãos.</td></tr>
@@ -1494,10 +1494,10 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
         <h2>Limitações conhecidas</h2>
         <ul>
           <li>A IA lê a <b>ementa</b>, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.</li>
-          <li>A classificação não foi auditada manualmente em amostra grande. As de margem baixa, já decididas pelo LLM, são o ponto de partida para uma conferência por amostragem.</li>
+          <li>A classificação foi avaliada por um LLM juiz em 72 proposições (<code>docs/avaliacao_ia.md</code>), mas não por pessoas em amostra grande. As de margem baixa, já decididas pelo LLM, são o ponto de partida para uma conferência por amostragem.</li>
           <li>A execução diária reprocessa 3 dias: mudanças de situação em proposições mais antigas só entram numa recarga maior.</li>
-          <li>A API não liga cada votação do Plenário a uma proposição de forma simples. Por isso <code>votacoes</code> não tem chave para <code>proposicoes</code>.</li>
-          <li>As despesas seguem o mês de competência da cota, e não a data do documento.</li>
+          <li>A proposição votada sai do prefixo do id da votação (<code>id_proposicao_votada</code>), sem chave estrangeira: a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.</li>
+          <li>As despesas seguem o mês de competência da cota, e não a data do documento. Notas chegam até 90 dias depois: a carga diária refaz o mês anterior e a de segunda-feira, os três anteriores. Os meses recentes sempre crescem um pouco.</li>
         </ul>
       </section>
     </div>
@@ -1510,7 +1510,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
     <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
     <div class="wrap">
       <span class="rotulo-sec">Dicionário de dados</span>
-      <h2>Todas as tabelas <b>e colunas.</b></h2>
+      <h1>Todas as tabelas <b>e colunas.</b></h1>
       <p>Gerado a partir dos comentários do próprio banco (<code>COMMENT ON</code> em <code>sql/05_comentarios.sql</code>), então a documentação e o banco nunca se desencontram. Modelo estrela: <b>fatos</b> registram eventos (com IDs e números) e <b>dimensões</b> guardam o cadastro.</p>
     </div>
   </div>
@@ -1531,7 +1531,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
           <rect x="560" y="225" width="120" height="50" rx="10" fill="#e9f1fb" stroke="#1b5fb8"/><text x="620" y="255" fill="#134a91" text-anchor="middle">despesas</text>
           <rect x="560" y="65" width="120" height="50" rx="10" fill="#e9f1fb" stroke="#1b5fb8"/><text x="620" y="95" fill="#134a91" text-anchor="middle">votacoes</text>
           <rect x="790" y="135" width="170" height="50" rx="10" fill="#e6f6ec" stroke="#00953a"/><text x="875" y="165" fill="#00702b" text-anchor="middle">proposicao_embeddings</text>
-          <rect x="790" y="222" width="170" height="90" rx="10" fill="#f4f6f9" stroke="#9aa8bd"/><text x="875" y="245" fill="#46566e" text-anchor="middle">pipeline_execucoes</text><text x="875" y="262" fill="#46566e" text-anchor="middle">dq_rejeicoes</text><text x="875" y="279" fill="#46566e" text-anchor="middle">ia_custos</text><text x="875" y="296" fill="#46566e" text-anchor="middle">raw_api (bruto)</text>
+          <rect x="790" y="212" width="170" height="100" rx="10" fill="#f4f6f9" stroke="#9aa8bd"/><text x="875" y="229" fill="#46566e" text-anchor="middle">alertas (fila)</text><text x="875" y="246" fill="#46566e" text-anchor="middle">pipeline_execucoes</text><text x="875" y="262" fill="#46566e" text-anchor="middle">dq_rejeicoes</text><text x="875" y="279" fill="#46566e" text-anchor="middle">ia_custos</text><text x="875" y="296" fill="#46566e" text-anchor="middle">raw_api (bruto)</text>
         </g>
         <g fill="#6b7a90" font-size="10.5" font-family="Inter,sans-serif">
           <text x="240" y="63" text-anchor="middle">id_partido</text><text x="240" y="243" text-anchor="middle">id_tema</text>
@@ -1554,7 +1554,7 @@ python scripts/exportar_portal.py          # atualiza a fotografia e o dicionár
     <svg class="formas" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="1080" cy="-60" r="420"/><circle cx="1080" cy="-60" r="300"/><circle cx="-40" cy="860" r="360" class="am"/><path d="M-80 520 Q 600 260 1280 620"/></svg>
     <div class="wrap">
       <span class="rotulo-sec">Para quem não é da área</span>
-      <h2>Os termos do projeto, <b>sem jargão.</b></h2>
+      <h1>Os termos do projeto, <b>sem jargão.</b></h1>
       <p>Os termos técnicos e legislativos deste projeto, explicados sem jargão e com o exemplo de onde aparecem aqui.</p>
     </div>
   </div>
@@ -1740,7 +1740,7 @@ function render(){
     {t:"Origem", f:x => ({n8n:"n8n · 06h", agendado:"cron de segurança", manual:"teste manual"})[x.origem] || "—"}], V.dash_execucoes.slice(0, 8));
 
   // custos
-  const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", resumo_executivo:"Resumo executivo (LLM)"};
+  const nomes = {embedding_temas:"Embeddings dos temas", embedding_proposicoes:"Embeddings das proposições", desempate_tema:"Desempate de tema (LLM)", resumo_executivo:"Resumo executivo (LLM)", verificacao_resumo:"Checagem dos resumos (LLM)"};
   const cs = V.dash_custos;
   tabela($("#tblCustos"), [{t:"Etapa", f:x => x.total ? "<b>Total</b>" : (nomes[x.etapa] || esc(x.etapa))}, {t:"Modelo", f:x => `<span class="mono">${esc(x.modelo)}</span>`}, {t:"Itens", num:1, f:x => fmt(x.itens)}, {t:"US$", num:1, f:x => fmt(x.custo_usd, 4)}],
     [...cs, {total:true, etapa:"", modelo:"", itens: cs.reduce((s, x) => s + +x.itens, 0), custo_usd: cs.reduce((s, x) => s + +x.custo_usd, 0)}]);
@@ -1753,7 +1753,7 @@ function render(){
 
 /* ───────── Banco de dados (dicionário) ───────── */
 function renderBanco(){
-  const D = window.DICIONARIO, ordem = {"DIMENSÃO":1, "FATO":2, "PONTE":3, "APOIO":4, "OPERAÇÃO":5, "VIEW":6};
+  const D = window.DICIONARIO, ordem = {"DIMENSÃO":1, "FATO":2, "PONTE":3, "APOIO":4, "OPERAÇÃO":5, "BRUTO":6, "VIEW":7};
   const tipoDe = o => o.tipo === "view" ? "VIEW" : (o.descricao || "").split(" ")[0].replace("·", "").trim() || "OPERAÇÃO";
   const objs = D.objetos.map(o => ({...o, k: tipoDe(o), cols: D.colunas.filter(c => c.objeto === o.nome)}))
                         .sort((a, b) => (ordem[a.k] || 9) - (ordem[b.k] || 9) || a.nome.localeCompare(b.nome));
@@ -1980,16 +1980,24 @@ if (!SEM_MOVIMENTO && matchMedia("(pointer:fine)").matches) {
 }
 
 /* ───────── Indicadores de negócio: um cartão por dor ───────── */
+// Críticas por semana COMPLETA (segunda a domingo), sempre sobre os 90 dias: a comparação não muda com o período escolhido.
+// Só sai a semana cortada pelo início da janela e a que ainda está em curso; semana sem nenhuma crítica conta como zero.
+function semanasCriticas(todos){
+  const crit = new Set((todos.dash_temas || []).filter(t => t.critico).map(t => t.tema)), soma = {};
+  (todos.dash_tema_semana || []).filter(r => +r.periodo === 90 && crit.has(r.tema)).forEach(r => soma[r.semana] = (soma[r.semana] || 0) + +r.qtd);
+  const dia = d => d.toISOString().slice(0, 10), mais = (d, n) => new Date(d.getTime() + n * 864e5);
+  const r90 = (todos.dash_resumo || []).find(r => +r.periodo === 90) || {};
+  if (!r90.janela_inicio) return {n: 0, varPct: null};
+  let seg = new Date(r90.janela_inicio.slice(0, 10) + "T00:00Z"); const hoje = mais(seg, 89), ks = [];
+  while (seg.getUTCDay() !== 1) seg = mais(seg, 1);
+  for (; mais(seg, 6) < hoje; seg = mais(seg, 7)) ks.push(dia(seg));
+  const ult = ks[ks.length - 1], ant = ks.slice(0, -1), qtd = soma[ult] || 0;
+  const media = ant.length ? ant.reduce((s, k) => s + (soma[k] || 0), 0) / ant.length : 0;
+  return {ult, qtd, n: ant.length, varPct: media && ult ? Math.round(100 * (qtd / media - 1)) : null};
+}
 function indicadoresDe(V, todos){
   const I = (V.dash_indicadores || [])[0] || {};
-  const temasCrit = new Set((todos.dash_temas || []).filter(t => t.critico).map(t => t.tema));
-  const semanas = {};
-  (V.dash_tema_semana || []).forEach(r => { if (temasCrit.has(r.tema)) semanas[r.semana] = (semanas[r.semana] || 0) + +r.qtd; });
-  // a 1ª semana do período e a semana corrente são parciais: ficam fora da comparação
-  const ord = Object.keys(semanas).sort(), completas = ord.slice(1, -1);
-  const ult = completas[completas.length - 1], anteriores = completas.slice(0, -1);
-  const media = anteriores.length ? anteriores.reduce((s, k) => s + semanas[k], 0) / anteriores.length : 0;
-  const varPct = media ? Math.round(100 * ((semanas[ult] || 0) / media - 1)) : null;
+  const S = semanasCriticas(todos);
   const funil = V.dash_funil || [], pronta = funil.find(f => +f.ordem === 3) || {};
   const origem = V.dash_origem || [], totOrig = origem.reduce((s, o) => s + +o.qtd, 0);
   const pctDep = totOrig ? Math.round(100 * (+(origem.find(o => o.origem === "Deputados") || {}).qtd || 0) / totOrig) : 0;
@@ -2000,10 +2008,10 @@ function indicadoresDe(V, todos){
     {rot:"Velocidade", v: I.latencia_mediana_h != null ? fmt(I.latencia_mediana_h, 1) : "—", u:"h", d:"mediana da apresentação na Câmara até a entrada no banco",
      dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.",
      info: "i_velocidade", nota: +I.latencia_amostra
-       ? `Amostra pequena: ${fmt(I.latencia_amostra)} proposições que entraram por cargas no formato diário (janela de 3 dias). As cargas históricas de 30 e 90 dias ficam fora. O número ganha peso a cada dia de operação.`
-       : "Ainda sem amostra: o indicador conta só proposições que entraram por cargas no formato diário (janela de 3 dias), e não as cargas históricas de 30 e 90 dias. Ele se preenche com a operação diária."},
-    {rot:"Volume crítico", info:"i_volume", v: ult ? fmt(semanas[ult] || 0) : "—", u:"na última semana completa",
-     d: varPct == null ? "poucas semanas completas para comparar" : `${varPct >= 0 ? "+" : ""}${varPct}% contra a média das ${anteriores.length} semanas completas anteriores`,
+       ? `Amostra: ${fmt(I.latencia_amostra)} proposições que entraram pela carga automática diária. Cargas históricas e testes manuais ficam fora. O número ganha peso a cada dia de operação.`
+       : "Ainda sem amostra: o indicador conta só proposições que entraram pela carga automática diária, e não testes manuais nem cargas históricas. Com a carga às 6h, a espera esperada é de cerca de 14 h (mediana)."},
+    {rot:"Volume crítico", info:"i_volume", v: S.ult ? fmt(S.qtd) : "—", u:"na última semana completa",
+     d: S.varPct == null ? "poucas semanas completas para comparar" : `${S.varPct >= 0 ? "+" : ""}${S.varPct}% contra a média das ${S.n} semanas completas anteriores (3 meses)`,
      dor:"Ninguém sabia quantas proposições por tema entram por semana."},
     {rot:"Urgência", info:"i_urgencia", v: fmt((V.dash_urgentes || []).length), u:"em tema crítico", d:"em regime de urgência ou prioridade",
      dor:"O que pode ser votado rápido e precisa ser lido primeiro?"},
@@ -2126,17 +2134,13 @@ function manchetes(V){
   const temas = V.dash_temas || [], crit = temas.filter(t => t.critico);
   const totCrit = crit.reduce((s, t) => s + +t.qtd, 0), topCrit = [...crit].sort((a, b) => b.qtd - a.qtd)[0] || {};
   const urg = V.dash_urgentes || [], I = (V.dash_indicadores || [])[0] || {};
-  set(0, `${rotulo}, <b>${fmt(totCrit)} proposições</b> tocaram temas críticos. <b>${fmt(urg.length)}</b> delas podem ser votadas a qualquer momento.`);
-  // semanas completas (a primeira e a corrente são parciais)
-  const nomesCrit = new Set((DATA.dash_temas || []).filter(t => t.critico).map(t => t.tema)), sem = {};
-  (V.dash_tema_semana || []).forEach(r => { if (nomesCrit.has(r.tema)) sem[r.semana] = (sem[r.semana] || 0) + +r.qtd; });
-  const ks = Object.keys(sem).sort().slice(1, -1), ult = ks[ks.length - 1], ant = ks.slice(0, -1);
-  const media = ant.length ? ant.reduce((s, k) => s + sem[k], 0) / ant.length : 0, v = media && ult ? Math.round(100 * (sem[ult] / media - 1)) : null;
-  set(1, ult ? `A última semana completa trouxe <b>${fmt(sem[ult])} proposições críticas</b>${v == null ? "." : `, ${v >= 0 ? `<b>${v}% acima</b>` : `<b>${-v}% abaixo</b>`} da média das semanas anteriores.`}`
+  set(0, `${rotulo}, <b>${fmt(totCrit)} proposições</b> tocaram temas críticos. <b>${fmt(urg.length)}</b> delas tramitam em urgência ou prioridade.`);
+  const S = semanasCriticas(DATA), v = S.varPct;
+  set(1, S.ult ? `A última semana completa trouxe <b>${fmt(S.qtd)} proposições críticas</b>${v == null ? "." : `, ${v >= 0 ? `<b>${v}% acima</b>` : `<b>${-v}% abaixo</b>`} da média das ${S.n} semanas anteriores.`}`
              : `<b>${fmt(totCrit)} proposições críticas</b> no período.`,
       `O tema crítico mais movimentado foi <b>${esc(topCrit.tema || "—")}</b>, com ${fmt(topCrit.qtd || 0)} proposições.`);
   const pronta = (V.dash_funil || []).find(f => +f.ordem === 3) || {};
-  set(2, `<b>${fmt(urg.length)} em urgência</b> e <b>${fmt(pronta.criticas || 0)} prontas para votar</b>: é por elas que a leitura começa.`,
+  set(2, `<b>${fmt(urg.length)} em urgência ou prioridade</b> e <b>${fmt(pronta.criticas || 0)} prontas para votar</b>: é por elas que a leitura começa.`,
       "Abaixo, a fila em ordem de relevância, com o resumo que vai para o cliente.");
   const org = V.dash_origem || [], totO = org.reduce((s, o) => s + +o.qtd, 0);
   const pctDep = totO ? Math.round(100 * (+(org.find(o => o.origem === "Deputados") || {}).qtd || 0) / totO) : 0;
@@ -2282,14 +2286,14 @@ if (window.CENA_DADOS) iniciar(); else addEventListener("dados-prontos", iniciar
 /* ───────── O "i" de cada indicador, gráfico e métrica: uma fonte só, usada no popover e na documentação ───────── */
 const INFO = {
   // indicadores (Relatório)
-  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos.", f:"dash_indicadores.latencia_mediana_h"},
-  i_volume:{g:"Indicadores", t:"Volume crítico", c:"Soma das proposições dos temas críticos (Tributário, Tecnologia e Trabalho) na última semana completa, comparada com a média das semanas completas anteriores. A primeira semana do período e a semana em curso ficam fora porque estão incompletas.", f:"dash_tema_semana"},
-  i_urgencia:{g:"Indicadores", t:"Urgência", c:"Quantas proposições dos temas críticos estão em regime de urgência ou prioridade, ou seja, podem ser votadas a qualquer momento.", f:"dash_urgentes"},
+  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos. Só entram proposições trazidas pela carga automática diária.", f:"dash_indicadores.latencia_mediana_h"},
+  i_volume:{g:"Indicadores", t:"Volume crítico", c:"Soma das proposições dos temas críticos (Tributário, Tecnologia e Trabalho) na última semana completa (segunda a domingo), comparada com a média das semanas completas anteriores dos últimos 3 meses. A base é sempre a mesma, qualquer que seja o período escolhido.", f:"dash_tema_semana"},
+  i_urgencia:{g:"Indicadores", t:"Urgência", c:"Quantas proposições dos temas críticos estão em regime de urgência ou prioridade e ainda tramitam na Câmara. As já aprovadas, encerradas ou arquivadas ficam fora.", f:"dash_urgentes"},
   i_tramitacao:{g:"Indicadores", t:"Tramitação", c:"A situação informada pela Câmara é agrupada em 6 etapas. \"Pronta para votar\" reúne \"Pronta para Pauta\" e \"Aguardando Deliberação\". O número mostra quantas proposições críticas estão nessa etapa.", f:"dash_funil"},
   i_origem:{g:"Indicadores", t:"Quem propõe", c:"Percentual de proposições cujo primeiro autor é um deputado. O restante vem de comissões, do Poder Executivo e de outros órgãos.", f:"dash_origem"},
   i_coesao:{g:"Indicadores", t:"Coesão partidária", c:"Em cada votação nominal, vemos qual foi o voto da maioria do partido (Sim ou Não) e contamos quantos deputados votaram igual. A média é ponderada pelo número de votos. Partidos com menos de 100 votos ficam fora.", f:"dash_coesao"},
   i_escala:{g:"Indicadores", t:"Escala (estimativa)", c:"Estimativa, não medição: proposições classificadas pela IA × 6 minutos de leitura que um analista gastaria, divididos por 60. O custo de IA por proposição vem dos tokens reais.", f:"dash_indicadores.horas_poupadas"},
-  i_classificacao:{g:"Indicadores", t:"Classificação da IA", c:"Percentual de proposições cujo tema saiu direto da comparação por embeddings (similaridade de cosseno entre a ementa e a descrição de cada tema). Quando os dois temas mais próximos ficam a menos de 0,03 um do outro, um LLM escolhe entre os 3 mais próximos e a classificação segue, sem depender de ninguém. Os de tema crítico com menor margem aparecem no dashboard só para conferência por amostragem.", f:"dash_indicadores.pct_desempate_llm"},
+  i_classificacao:{g:"Indicadores", t:"Classificação da IA", c:"Percentual de proposições cujo tema saiu direto da comparação por embeddings (similaridade de cosseno entre a ementa e a descrição de cada tema). Quando os dois temas mais próximos ficam a menos de 0,03 um do outro, um LLM escolhe entre os 3 mais próximos (ou entre os 15, se nenhum servir) e a classificação segue, sem depender de ninguém. Os de tema crítico com menor margem aparecem no dashboard só para conferência por amostragem.", f:"dash_indicadores.pct_desempate_llm"},
   i_saude:{g:"Indicadores", t:"Saúde da automação", c:"Percentual das execuções automáticas do período (n8n às 6h e cron de segurança do GitHub Actions) que terminaram completas: sucesso sem nenhuma chamada da API com falha. Carga parcial (sucesso com falhas da API, refeita pelo cron e pela recuperação) aparece à parte e não conta como sucesso. Testes manuais não entram na conta.", f:"dash_indicadores.pct_sucesso, execucoes_parciais"},
   // KPIs do resumo executivo
   k_proposicoes:{g:"Resumo executivo", t:"Proposições normativas", c:"Proposições apresentadas no período dos 5 tipos que podem virar norma: PEC, MPV, PLP, PL e PDL.", f:"dash_resumo.proposicoes"},
@@ -2306,7 +2310,7 @@ const INFO = {
   g_semanas:{g:"Gráficos do dashboard", t:"Proposições críticas por semana", c:"Cada coluna soma as proposições dos temas críticos apresentadas naquela semana (segunda a domingo). A última coluna, em cinza, é a semana em curso, ainda incompleta.", f:"dash_tema_semana"},
   g_temas:{g:"Gráficos do dashboard", t:"Proposições por tema", c:"Quantas proposições do período caíram em cada tema. O tema é o de maior similaridade de cosseno entre a ementa e a descrição do tema; em quase empate, o LLM decide.", f:"dash_temas"},
   g_urgentes:{g:"Gráficos do dashboard", t:"Em urgência, nos temas críticos", c:"Proposições dos temas críticos em regime de urgência ou prioridade, da mais para a menos relevante.", f:"dash_urgentes"},
-  g_funil:{g:"Gráficos do dashboard", t:"Em que etapa estão", c:"A situação de cada proposição é agrupada em 6 etapas: protocolo e despacho, comissões, pronta para votar, aprovada ou enviada ao Senado, encerrada sem aprovação, e finalizada sem resultado informado pela Câmara. Azul mostra todas; verde, só as críticas.", f:"dash_funil"},
+  g_funil:{g:"Gráficos do dashboard", t:"Em que etapa estão", c:"A situação de cada proposição é agrupada em 6 etapas: protocolo e despacho, comissões, pronta para votar, aprovada pela Câmara, encerrada sem aprovação, e finalizada sem resultado informado pela Câmara. Azul mostra todas; verde, só as críticas.", f:"dash_funil"},
   g_top:{g:"Gráficos do dashboard", t:"As mais relevantes", c:"Relevância = pontos pelo tipo (PEC 40, MPV 35, PLP 30, PL 20, PDL 10) + 20 se está em urgência + 25 se o tema é crítico + similaridade com o tema × 15. A lista vai da maior para a menor nota.", f:"dash_top"},
   g_autores:{g:"Gráficos do dashboard", t:"Quem propõe nos temas críticos", c:"Para cada tema crítico, os 3 deputados que mais aparecem como autores de proposições do período.", f:"dash_autores_criticos"},
   g_origem:{g:"Gráficos do dashboard", t:"De onde vêm as proposições", c:"Cada proposição é contada uma vez, pelo tipo do primeiro autor: deputados, comissões, Poder Executivo ou outros órgãos.", f:"dash_origem"},
@@ -2334,7 +2338,7 @@ function renderCalculos(){
     const it = INFO[b.dataset.info]; if (!it) return;
     if (dono) dono.setAttribute("aria-expanded", "false");
     dono = b; b.setAttribute("aria-expanded", "true");
-    pop.innerHTML = `<b>${it.t}</b><p>${it.c}</p>${it.extra ? `<p>${it.extra}</p>` : ""}`;
+    pop.setAttribute("aria-label", it.t); pop.innerHTML = `<b>${it.t}</b><p>${it.c}</p>${it.extra ? `<p>${it.extra}</p>` : ""}`;
     const w = Math.min(340, innerWidth - 24); pop.style.width = w + "px";
     const r = b.getBoundingClientRect();
     pop.style.left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), innerWidth - w - 12) + "px";

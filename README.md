@@ -131,7 +131,7 @@ No DBeaver: *Nova conexão → PostgreSQL*, preencha a tabela acima e clique em 
 O usuário `leitor` **só tem permissão de SELECT** nas tabelas do modelo e nas views (a camada bruta `raw_api` fica de fora): não pode inserir, alterar nem apagar dados, nem criar tabelas no banco.
 A sessão começa em modo somente leitura, com limite padrão de 15 segundos por consulta e no máximo 3 conexões ao mesmo tempo.
 Para ser exato sobre o que ele *consegue* fazer: como qualquer usuário Postgres, ele pode mudar o limite de tempo da própria sessão e criar
-tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Nenhum dos dois altera os dados do projeto; o limite de
+tabelas **temporárias**, que só existem na conexão dele e somem ao desconectar. Ele também pode trocar a própria senha; por isso o pipeline regrava a senha publicada acima a cada execução, e os fluxos do n8n não usam este usuário. Nada disso altera os dados do projeto; o limite de
 3 conexões, o encerramento de sessão parada (10 min) e de transação esquecida aberta (30 s) e uma tarefa do `pg_cron` (a cada minuto, cancela consulta do `leitor` com mais de 30 s) seguram abuso, mas **não garantem
 disponibilidade**: alguém com a senha ainda pode ocupar as 3 conexões com consultas pesadas. A senha é tratada como pública e
 pode ser trocada a qualquer momento (`ALTER ROLE leitor PASSWORD '...'` e atualização deste README). É um risco aceito para uma base de dados públicos.
@@ -178,10 +178,10 @@ O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca d
 
 ![Proposições por tema](docs/img/kpi_tema_semana.png)
 
-**19% das proposições normativas dos últimos 30 dias (102 de 543) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
+**19% das proposições normativas dos últimos 30 dias (103 de 551, em 15/12/2026) são renovações de outorga de rádio e TV.** A IA as separa automaticamente como ruído.
 Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
-**O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA):
+**O produto: o top 5 da semana, como chega no e-mail do cliente** (tema e resumo gerados por IA; exemplo de 14/12/2026, o ranking muda a cada carga):
 
 | # | Proposição | Tema | Relevância | Resumo executivo (IA) |
 |---|---|---|---:|---|
@@ -216,6 +216,7 @@ erDiagram
     proposicoes ||--|| proposicao_embeddings : "vector(1536)"
     temas ||--o{ proposicoes : "id_tema (IA)"
     votacoes ||--o{ votos : "id_votacao"
+    proposicoes ||--o| alertas : "fila de envio"
 ```
 
 | Tabela | Tipo | Grão | Colunas principais |
@@ -226,10 +227,11 @@ erDiagram
 | `proposicoes` | fato | 1 proposição (PL, PLP, PEC, MPV, PDL) | `id_proposicao` PK, `sigla_tipo`, `ementa`, `data_apresentacao`, `situacao`, `regime`, **`id_tema` FK, `tema_similaridade`, `tema_margem`, `tema_metodo`, `relevancia`, `resumo_executivo`** |
 | `proposicao_autores` | ponte N:N | 1 autor × proposição | `id_proposicao` FK, `ordem`, `nome_autor`, `tipo_autor`, `id_deputado` FK |
 | `proposicao_embeddings` | apoio IA | 1 proposição | `id_proposicao` PK/FK, `modelo`, `embedding vector(1536)` |
-| `votacoes` | fato | 1 votação do Plenário | `id_votacao` PK, `data`, `descricao`, `aprovacao`, `id_proposicao_objeto` |
+| `votacoes` | fato | 1 votação do Plenário | `id_votacao` PK, `data`, `descricao`, `aprovacao`, `id_proposicao_votada` |
 | `votos` | fato | 1 deputado × votação nominal | (`id_votacao`, `id_deputado`) PK, `tipo_voto`, `sigla_partido` (na data do voto) |
 | `despesas` | fato | 1 documento da cota parlamentar | `id_despesa` PK (hash), `id_deputado` FK, `ano`, `mes`, `tipo_despesa`, `valor_documento`, `valor_liquido`, `valor_liquido_api`, `tipo_lancamento` (despesa ou estorno) |
-| `raw_api` | bruto | 1 etapa da extração × dia | (`data_carga`, `etapa`) PK, `id_execucao`, janela, `registros`, `conteudo jsonb` (os registros como a API devolveu, com as páginas juntadas) |
+| `raw_api` | bruto | 1 etapa da extração × dia | (`data_carga`, `etapa`, `janela_inicio`) PK, `id_execucao`, janela, `registros`, `conteudo jsonb` (os registros como a API devolveu, com as páginas juntadas) |
+| `alertas` | operação | 1 proposição crítica na fila de envio | `id_proposicao` PK/FK, `id_execucao` FK, `criado_em`, `enviado_em` |
 | `pipeline_execucoes` · `dq_rejeicoes` · `ia_custos` | operação | 1 execução / regra / chamada | status, linhas carregadas, rejeições de qualidade, tokens e custo em US$ |
 
 **Views de negócio:** `vw_proposicoes_semana`, `vw_top5_email`, `vw_kpi_tema_semana`, `vw_partido_votacoes`, `vw_deputado_atividade`.
@@ -240,7 +242,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 
 | Decisão | Por quê |
 |---|---|
-| **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~90% das proposições eram requerimentos e indicações, sem efeito regulatório. O filtro corta ruído e custo de IA |
+| **Filtrar 5 tipos normativos** (PL, PLP, PEC, MPV, PDL) | Na exploração, ~93% das proposições não eram normas novas: pareceres, substitutivos, requerimentos, emendas (551 normativas de 7.813 entre 15/11 e 14/12/2026). O filtro corta ruído e custo de IA |
 | **Votações só do Plenário** | É onde se decide. Das 322 votações em 30 dias, só ~11% são nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
 | **Bruto salvo antes do tratamento, etapa por etapa** | Cada etapa da extração grava os registros sem transformação (páginas consolidadas, sem os envelopes de paginação) assim que termina, em arquivo (`data/raw/<data>/`, que vira artefato do Actions mesmo se a execução falhar) e na tabela **`raw_api`** do Supabase (camada bruta permanente). Se der erro no meio, as etapas concluídas são preservadas e só a que estava em andamento é refeita: `pipeline.py --retomar` continua de onde parou e `--pular-extracao` refaz o tratamento sem chamar a API |
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
@@ -281,7 +283,36 @@ Situação atual: {situacao} | Regime: {regime} | Ementa: {ementa}
 ```text
 Ementa de uma proposição legislativa brasileira: {ementa}
 Qual destes temas descreve melhor a proposição? Opções: {tema1}; {tema2}; {tema3}.
-Responda APENAS com o nome exato de uma das opções.
+Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o assunto, NENHUMA.
+```
+
+Se nenhuma das três servir, a segunda pergunta traz os 15 temas:
+```text
+Ementa de uma proposição legislativa brasileira: {ementa}
+Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um:
+1. {tema1}
+...
+15. {tema15}
+Responda APENAS com o número.
+```
+
+**Checagem de fidelidade do resumo**, com `temperature=0` e `max_tokens=60`, antes de publicar:
+```text
+Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
+Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
+nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); ou se apontar como afetado um público
+sem relação com o assunto da ementa.
+São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
+da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",
+a situação e o regime da fonte com uma orientação genérica do que acompanhar.
+Caso contrário responda FIEL. Responda numa linha só.
+
+FONTE
+{fonte}
+
+RESUMO
+{resumo}
 ```
 
 **Embeddings:** `text-embedding-3-small` sobre `ementa + keywords` (proposições) e `"nome: descrição"` (temas).
@@ -290,10 +321,11 @@ Responda APENAS com o nome exato de uma das opções.
 
 ```bash
 git clone https://github.com/GabrAssis/bussola-publica.git && cd bussola-publica
-python -m venv .venv && .venv/Scripts/activate        # Linux/Mac: source .venv/bin/activate
+python -m venv .venv
+source .venv/Scripts/activate                          # Git Bash · PowerShell: .venv\Scripts\Activate.ps1 · Linux/Mac: source .venv/bin/activate
 pip install -r requirements.txt -c requirements.lock
 python -m ipykernel install --user --name python3
-cp .env.example .env                                   # preencha DATABASE_URL e OPENAI_API_KEY
+cp .env.example .env                                   # (no cmd: copy) preencha DATABASE_URL e OPENAI_API_KEY
 ```
 
 | Comando | O que faz |
@@ -303,7 +335,7 @@ cp .env.example .env                                   # preencha DATABASE_URL e
 | `python pipeline.py --pular-extracao` | Reprocessa o último JSON bruto sem chamar a API |
 | `python pipeline.py --retomar` | A extração caiu no meio? Reaproveita as etapas já salvas no dia e só busca o que falta |
 | `python pipeline.py --reclassificar` | Reclassifica o tema de todas as proposições contra a taxonomia atual |
-| `jupyter notebook notebooks/` | Roda etapa por etapa, lendo as explicações |
+| `pip install notebook && jupyter notebook notebooks/` | Roda etapa por etapa, lendo as explicações (também abre no VS Code) |
 
 O banco nasce do repositório: o `pipeline.py` aplica `sql/*.sql` antes de registrar a execução (por isso até a primeira fica em `pipeline_execucoes`), e todos os scripts são idempotentes.
 
@@ -325,8 +357,9 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
 - **Qualidade da IA:** avaliada por um LLM juiz (`gpt-4.1-mini`) numa amostra estratificada por faixa de margem e tema crítico (72 proposições), com resultado ponderado pelo peso real de cada faixa na base e intervalo de confiança de 95% ([`docs/avaliacao_ia.md`](docs/avaliacao_ia.md), `python scripts/avaliar_ia.py`). Em 14/12/2026: tema aceitável em 99% da base (concordância exata de 81%: 92% na margem alta e 71% tanto na média quanto nos quase empates; o juiz oscila até 12 pontos por faixa entre rodadas) e 90% dos 40 resumos publicados sem afirmação fora da fonte (IC 95%: 77% a 96%), por um juiz mais rígido que a checagem do pipeline. É avaliação automática, não rodada humana (a planilha para revisão por pessoas está em [`docs/revisao_resumos.csv`](docs/revisao_resumos.csv), ainda não preenchida); a margem baixa (`tema_margem`) segue como ponto de partida para conferência por amostragem.
 - A execução diária reprocessa 3 dias: mudança de situação em proposição mais antiga só entra numa recarga maior.
-- **Votações × proposições:** a tabela `votacoes` guarda as votações do Plenário no período, mas a API não liga cada votação a uma proposição de forma simples. Por isso não há chave estrangeira entre as duas e o projeto não responde "como cada partido votou na proposição X".
-- As despesas seguem o mês de competência da cota, e não a data do documento.
+- **Votações × proposições:** a proposição votada sai do prefixo do id da votação (`votacoes.id_proposicao_votada`). Não há chave estrangeira porque a maioria das votações é de proposições de anos anteriores, fora do escopo do banco.
+- **Situação mostrada:** a API informa o último ato administrativo, que pode ser "Pronta para Pauta" mesmo depois da aprovação. Quando a tramitação diz que a matéria saiu da Câmara, `situacao` mostra isso e `situacao_api` guarda o texto original. Se a matéria voltar do Senado, a situação só muda quando houver nova votação em Plenário.
+- As despesas seguem o mês de competência da cota, e não a data do documento. Notas chegam até 90 dias depois: a carga diária refaz o mês anterior e a de segunda-feira, os três anteriores. Os meses recentes sempre crescem um pouco.
 - **Substituição do mês de despesas:** só acontece quando o deputado × mês veio com todas as páginas e nenhuma linha foi barrada na validação (inclusive o mês que veio vazio: o que estava no banco sai). Caso contrário o mês só recebe upsert e nada é apagado. As despesas são buscadas para todos os deputados da legislatura, não só os em exercício hoje.
 - **Detalhe da proposição que falha:** situação, regime e palavras-chave já gravados são preservados (a carga não grava nulo por cima) e o detalhe é buscado de novo na execução seguinte.
 - **Resumo desatualizado:** quando situação, regime, ementa ou tema mudam depois do resumo, as views e os e-mails mostram a ementa no lugar dele até o resumo ser refeito.

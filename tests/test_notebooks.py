@@ -2,7 +2,9 @@
 import ast
 import hashlib
 import json
+import re
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +18,7 @@ def funcao(notebook, nome, **nomes):
         fonte = "".join(c["source"])
         if c["cell_type"] == "code" and f"def {nome}(" in fonte:
             no = next(n for n in ast.parse(fonte).body if isinstance(n, ast.FunctionDef) and n.name == nome)
-            ns = {"np": np, "pd": pd, "hashlib": hashlib, **nomes}
+            ns = {"np": np, "pd": pd, "hashlib": hashlib, "re": re, "date": date, "timedelta": timedelta, **nomes}
             exec(compile(ast.Module([no], []), notebook, "exec"), ns)
             return ns[nome]
     raise AssertionError(f"{nome} não encontrada em {notebook}")
@@ -58,6 +60,21 @@ class Notebooks(unittest.TestCase):
         self.assertEqual(len(set(ids({}, {}))), 2)
         sem_codigo = {"codDocumento": None}
         self.assertNotEqual(ids(sem_codigo), ids({**sem_codigo, "numDocumento": "B2"}))
+
+    def test_meses_de_despesa_buscam_notas_atrasadas(self):
+        nb = "02_extracao.ipynb"
+        f = funcao(nb, "meses_de_despesa", meses_entre=funcao(nb, "meses_entre"))
+        self.assertEqual(f(date(2026, 12, 13), date(2026, 12, 15)), [(2026, 11), (2026, 12)])                        # terça
+        self.assertEqual(f(date(2027, 1, 2), date(2027, 1, 4)), [(2026, 10), (2026, 11), (2026, 12), (2027, 1)])     # segunda, virada
+
+    def test_saida_da_camara_usa_o_ultimo_despacho(self):
+        f = funcao("03_transformacao_carga.ipynb", "saida_da_camara")
+        senado = {"dataHora": "2026-11-25T13:55", "sequencia": 9, "despacho": "A matéria vai ao Senado Federal (PL 5.542-A/2026)."}
+        sancao = {"dataHora": "2026-12-09T13:55", "sequencia": 3, "despacho": "A matéria vai à Sanção (PL 5.756/2026)."}
+        depois = {"dataHora": "2026-12-10T18:23", "sequencia": 1, "despacho": None}
+        self.assertEqual(f([sancao, depois, senado]), ("2026-12-09", "enviada à sanção"))
+        self.assertEqual(f([senado, depois]), ("2026-11-25", "enviada ao Senado"))
+        self.assertIsNone(f([depois, {"dataHora": "2026-12-01", "despacho": "Aprovado o requerimento de urgência."}]))
 
     def test_desempate_so_aceita_uma_das_opcoes(self):
         f, temas = funcao("04_camada_ia.ipynb", "interpretar_desempate"), ["Saúde", "Educação", "Trabalho e Emprego"]

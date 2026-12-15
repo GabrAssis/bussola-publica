@@ -127,7 +127,8 @@ select p.id_proposicao,
          when p.situacao is null or p.situacao ilike 'Aguardando Despacho%' or p.situacao ilike 'Aguardando Encaminhamento%'
               or p.situacao ilike 'Aguardando Autoriza%' or p.situacao ilike 'Aguardando Chancela%' then 1
          when p.situacao ilike 'Pronta para Pauta%' or p.situacao ilike 'Aguardando Delibera%' then 3
-         when p.situacao ilike 'Transformad%' or p.situacao ilike 'Aguardando Envio%' or p.situacao ilike 'Aguardando Sanção%' then 4
+         when p.situacao ilike 'Aprovada pela Câmara%' or p.situacao ilike 'Aguardando Aprecia%Senado%' or p.situacao ilike 'Aguardando Autógrafos%'
+              or p.situacao ilike 'Transformad%' or p.situacao ilike 'Aguardando Envio%' or p.situacao ilike 'Aguardando Sanção%' then 4
          when p.situacao ilike 'Prejudicialidade%' or p.situacao ilike 'Retirad%' or p.situacao ilike 'Arquivad%' then 5
          when p.situacao ilike 'Tramitação Finalizada%' then 6      -- a Câmara não informa o desfecho: não dá para dizer que foi aprovada
          else 2
@@ -138,7 +139,7 @@ revoke all on dash_etapa from anon, authenticated;
 -- Dor "em que pé está?": funil de tramitação (todas × temas críticos)
 create view dash_funil as
 select j.periodo, e.ordem,
-       (array['Protocolo e despacho','Nas comissões','Pronta para votar','Aprovada ou enviada ao Senado','Encerrada sem aprovação','Finalizada, resultado não informado'])[e.ordem] as etapa,
+       (array['Protocolo e despacho','Nas comissões','Pronta para votar','Aprovada pela Câmara','Encerrada sem aprovação','Finalizada, resultado não informado'])[e.ordem] as etapa,
        count(*) as todas,
        count(*) filter (where t.critico) as criticas
 from dash_janelas j
@@ -147,7 +148,7 @@ join dash_etapa e using (id_proposicao)
 left join temas t using (id_tema)
 group by 1, 2, 3;
 
--- Dor "o que pode ser votado rápido?": tema crítico em regime de urgência ou prioridade
+-- Dor "o que pode ser votado rápido?": tema crítico em regime de urgência ou prioridade e ainda em tramitação na Câmara
 create view dash_urgentes as
 select j.periodo, p.identificacao, t.nome as tema, p.regime, p.situacao, p.data_apresentacao::date as data,
        round(p.relevancia) as relevancia,
@@ -155,7 +156,8 @@ select j.periodo, p.identificacao, t.nome as tema, p.regime, p.situacao, p.data_
 from dash_janelas j
 join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join temas t using (id_tema)
-where t.critico and (p.regime ilike '%urg%' or p.regime ilike '%priorid%');
+join dash_etapa e using (id_proposicao)
+where t.critico and e.ordem < 4 and (p.regime ilike '%urg%' or p.regime ilike '%priorid%');
 
 -- Dor "com quem conversar?": quem propõe em cada tema crítico (top 3 deputados por tema)
 create view dash_autores_criticos as
@@ -223,18 +225,18 @@ create view dash_indicadores as
 select
   j.periodo,
   -- velocidade (dor: "o alerta chega pelo jornal de segunda"): horas da apresentação na Câmara até a entrada no banco.
-  -- População: proposições cuja 1ª carga (id_execucao_criacao) foi uma execução de janela curta (até 4 datas civis:
-  -- o formato diário). Cargas históricas e automáticas ampliadas por lacuna ficam fora: nelas a "demora" é a idade do dado.
+  -- População: proposições cuja 1ª carga (id_execucao_criacao) foi uma execução AUTOMÁTICA de janela curta (até 4 datas
+  -- civis). Testes manuais ficam fora: rodados logo depois da apresentação, dariam uma demora menor que a real. Cargas históricas e automáticas ampliadas por lacuna ficam fora: nelas a "demora" é a idade do dado.
   (select round(percentile_cont(0.5) within group (order by
           extract(epoch from p.criado_em - (p.data_apresentacao at time zone 'America/Sao_Paulo')) / 3600)::numeric, 1)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
-      and e.janela_fim - e.janela_inicio <= 3
+      and e.janela_fim - e.janela_inicio <= 3 and (e.origem = 'agendado' or (e.origem = 'n8n' and e.disparo like 'n8n-%'))
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_mediana_h,
   (select count(*)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
     where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
-      and e.janela_fim - e.janela_inicio <= 3
+      and e.janela_fim - e.janela_inicio <= 3 and (e.origem = 'agendado' or (e.origem = 'n8n' and e.disparo like 'n8n-%'))
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_amostra,
   -- escala (dor: "cada cliente novo exige mais horas de analista"): ESTIMATIVA com a premissa de 6 min de leitura
   -- por proposição; não é tempo medido
@@ -250,9 +252,9 @@ select
   -- saúde da automação (dor: "não chegou alerta porque não houve nada ou porque quebrou?")
   -- conta só as execuções automáticas: cron de segurança ou disparo com o id que o n8n gera (n8n-...).
   -- Testes manuais, inclusive os disparados à mão pelo caminho do Actions, ficam fora
-  (select count(*) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
+  (select count(*) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and status <> 'rodando' and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as execucoes,
   -- sucesso = carga COMPLETA (nenhuma chamada da API falhou); carga parcial (sucesso com falhas_api > 0) é contada à parte
-  (select round(100.0 * avg((status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, -1) = 0)::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
+  (select round(100.0 * avg((status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, -1) = 0)::int), 1) from pipeline_execucoes where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and status <> 'rodando' and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo')) as pct_sucesso,
   (select round(avg(extract(epoch from finalizado_em - iniciado_em))) from pipeline_execucoes
     where (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%')) and iniciado_em >= (j.desde at time zone 'America/Sao_Paulo') and status = 'sucesso') as duracao_media_s,
   (select round(extract(epoch from now() - max(finalizado_em)) / 3600, 1) from pipeline_execucoes where status = 'sucesso') as horas_desde_ultima_carga,

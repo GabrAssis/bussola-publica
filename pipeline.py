@@ -48,12 +48,23 @@ def executar(nome: str, saida: Path) -> None:
         nbformat.write(nb, saida / nome)   # grava mesmo se falhar: o notebook com o erro é a evidência
 
 
+def senha_publicada() -> str | None:
+    """Senha do usuário público `leitor`, lida do README: é publicada de propósito e só permite SELECT."""
+    m = re.search(r"postgresql://leitor\.\w+:([\w-]+)@", (ROOT / "README.md").read_text(encoding="utf-8"))
+    return m.group(1) if m else None
+
+
 def aplicar_schema(eng) -> None:
     """Cria/atualiza o schema ANTES de registrar a execução: assim até a 1ª execução fica em pipeline_execucoes."""
     with eng.begin() as con:
         driver = con.connection.driver_connection
         for arq in sorted(SQL_DIR.glob("0*.sql")):
             driver.execute(arq.read_text(encoding="utf-8"))
+        # Qualquer usuário Postgres pode trocar a própria senha. Quem usasse a senha pública para isso trancaria os
+        # avaliadores: a cada execução ela volta a ser a do README. (senha_publicada só aceita letras, números, _ e -)
+        senha = senha_publicada()
+        if senha and con.execute(text("select 1 from pg_roles where rolname = 'leitor'")).scalar():
+            driver.execute(f"alter role leitor password '{senha}'")
 
 
 AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo AGENDADO do n8n (teste = 'n8nteste-')

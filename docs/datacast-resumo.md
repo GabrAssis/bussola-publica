@@ -27,7 +27,7 @@ Resumo do DataCast oficial do Projeto Integrador (Fase 1, "Radar Legislativo"), 
    Ao aplicar a regra, 98% das despesas caíram. Investigando, vimos que a API publica `valorLiquido = -valorDocumento`.
    Essa é uma convenção de sinal da API, e não um erro no dado. Normalizamos o sinal, guardamos o original da API e ficamos com duas regras: documento de valor 0 é inválido; documento de valor negativo é **estorno** (passagem cancelada) e entra como estorno, descontando do total.
    *Moral: validação sem investigação apagaria a base inteira.*
-2. **90% das proposições são requerimentos.** Filtrar 5 tipos normativos (PL, PLP, PEC, MPV e PDL) reduz o custo de IA e o ruído para o cliente.
+2. **93% das proposições não são normas novas** (pareceres, substitutivos, requerimentos, emendas). Filtrar 5 tipos normativos (PL, PLP, PEC, MPV e PDL) reduz o custo de IA e o ruído para o cliente.
 3. **Votação simbólica não tem votos nominais.** A API responde 404, e tratamos isso como "sem dados", não como falha.
 4. **Partido na data do voto.** O áudio diz que a troca de partido se resolve na dimensão.
    Para análise de votação, porém, o correto é o partido **no momento do voto**, que gravamos no fato `votos`. A dimensão guarda o partido atual.

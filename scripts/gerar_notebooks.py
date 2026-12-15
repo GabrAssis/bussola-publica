@@ -55,14 +55,14 @@ print("Raiz do projeto:", ROOT)
 ## 2. Parâmetros de negócio
 Decisões que tomei na exploração (notebook 01):
 - **`DIAS`**: janela de ingestão. Carga inicial = 30 dias; a execução diária usa uma janela curta (ex.: 3 dias), porque a carga é idempotente (rodar de novo não duplica).
-- **`TIPOS_PROPOSICAO`**: só os tipos que **mudam regra para empresas** (PL, PLP, PEC, MPV, PDL). Requerimentos e indicações são ~90% do volume e quase nunca afetam o cliente.
+- **`TIPOS_PROPOSICAO`**: só os tipos que **mudam regra para empresas** (PL, PLP, PEC, MPV, PDL). Os outros ~93% do volume (pareceres, substitutivos, requerimentos, emendas) não criam norma nova.
 - **`ID_ORGAO_PLENARIO = 180`**: votações do Plenário são as que decidem; votações de comissão são numerosas e quase nunca nominais.
 - **`AMOSTRA`**: se definida, a camada de IA roda só para N proposições em cada passo pago (embeddings novos, reclassificação, checagem de resumos antigos e resumos novos) — é como medimos custo antes de rodar para tudo.
 '''),
 ("code", '''
 DIAS = int(os.getenv("DIAS", "30"))
 FIM = date.fromisoformat(os.getenv("DATA_FIM")) if os.getenv("DATA_FIM") else date.today()
-INICIO = FIM - timedelta(days=DIAS - 1)          # DIAS datas civis, com início e fim incluídos (a API trata os dois limites como inclusivos)
+INICIO = FIM - timedelta(days=DIAS - 1)          # DIAS datas civis, com início e fim incluídos (em /votacoes a API não devolve o último dia pedido: o notebook 02 compensa)
 
 TIPOS_PROPOSICAO = ["PL", "PLP", "PEC", "MPV", "PDL"]
 ID_ORGAO_PLENARIO = 180
@@ -142,10 +142,14 @@ sem perder o que importa.
 '''),
 ("code", '''
 volume = {}
-for tipo in ["PL", "PLP", "PEC", "MPV", "PDL", "REQ", "INC", "RIC"]:
+for tipo in ["PL", "PLP", "PEC", "MPV", "PDL", "PRL", "REQ", "SBT", "RIC", "EMP", "INC"]:
     _, n = espiar("/proposicoes", siglaTipo=tipo, dataApresentacaoInicio=INICIO.isoformat(),
                   dataApresentacaoFim=FIM.isoformat(), itens=1)
     volume[tipo] = int(n or 0)
+_, total = espiar("/proposicoes", dataApresentacaoInicio=INICIO.isoformat(), dataApresentacaoFim=FIM.isoformat(), itens=1)
+total = int(total or 0)
+normativos = sum(volume[t] for t in TIPOS_PROPOSICAO)
+print(f"{normativos} normativas de {total} proposições de todos os tipos ({normativos / total:.0%})")
 pd.Series(volume, name="qtd").sort_values(ascending=False).to_frame()
 '''),
 ("md", '''
@@ -174,7 +178,12 @@ display(pd.json_normalize(deps["dados"]))
 pd.json_normalize(parts["dados"])
 '''),
 ("code", '''
-desp, _ = espiar(f"/deputados/{deps['dados'][0]['id']}/despesas", ano=FIM.year, mes=FIM.month, itens=5)
+mes_passado = FIM.replace(day=1) - timedelta(days=1)                 # o mês corrente ainda tem poucas notas
+todos, _ = espiar("/deputados", itens=20)                            # em exercício
+for d in todos["dados"]:
+    desp, _ = espiar(f"/deputados/{d['id']}/despesas", ano=mes_passado.year, mes=mes_passado.month, itens=5)
+    if desp["dados"]:                                                # nem todo deputado apresentou nota no mês
+        break
 pd.json_normalize(desp["dados"])[["tipoDespesa", "dataDocumento", "valorDocumento", "valorLiquido", "nomeFornecedor"]]
 '''),
 ("md", '''
@@ -191,7 +200,7 @@ pd.json_normalize(desp["dados"])[["tipoDespesa", "dataDocumento", "valorDocument
 | `/deputados/{id}/despesas` | Fato `despesas` | tipo, data, valores, fornecedor, CNPJ, url do documento | `codLote`, `numRessarcimento` (controle interno) |
 
 **Armadilhas encontradas (e documentadas):**
-1. **~90% das proposições são requerimentos** → filtramos 5 tipos normativos.
+1. **~93% das proposições não são normas novas**: são pareceres, substitutivos, requerimentos, emendas e documentos → filtramos 5 tipos normativos (551 de 7.813 entre 15/11 e 14/12/2026).
 2. **A maioria das votações é simbólica** → `/votos` responde **404**; isso é esperado, não é erro.
 3. **`valorLiquido` vem negativo em ~98% das linhas**: a API usa sinal invertido (despesa = saída) → normalizamos para valor absoluto e guardamos o original.
 4. **`regime = "."`** significa "não informado" → vira nulo.
@@ -338,8 +347,8 @@ def gravar_bruto(nome, dados):
             with ENG.begin() as con:
                 con.execute(text("""insert into raw_api (data_carga, etapa, id_execucao, janela_inicio, janela_fim, registros, conteudo)
                                     values (:d, :e, :x, :i, :f, :n, cast(:c as jsonb))
-                                    on conflict (data_carga, etapa) do update set id_execucao = excluded.id_execucao,
-                                      janela_inicio = excluded.janela_inicio, janela_fim = excluded.janela_fim,
+                                    on conflict (data_carga, etapa, janela_inicio) do update set id_execucao = excluded.id_execucao,
+                                      janela_fim = excluded.janela_fim,
                                       registros = excluded.registros, conteudo = excluded.conteudo, gravado_em = now()"""),
                             {"d": FIM, "e": nome, "x": EXEC_ID, "i": INICIO, "f": FIM, "n": len(dados),
                              "c": json.dumps(dados, ensure_ascii=False)})
@@ -425,14 +434,24 @@ deputados = etapa("deputados", lambda: get_paginado("/deputados", {"idLegislatur
 ("md", '''
 ## 5. Fato proposições (+ detalhe + autores)
 Filtramos os 5 tipos normativos na própria API (`siglaTipo=PL,PLP,...`) — menos dado trafegado, menos custo de IA depois.
+São duas buscas: as **apresentadas** na janela e as que **tramitaram** na janela, entre as apresentadas nos últimos 90 dias.
+Sem a segunda, a situação de uma proposição ficaria parada no dia em que ela entrou.
 '''),
 ("code", '''
-proposicoes = etapa("proposicoes", lambda: get_paginado("/proposicoes", {
-    "siglaTipo": ",".join(TIPOS_PROPOSICAO),
-    "dataApresentacaoInicio": INICIO.isoformat(),
-    "dataApresentacaoFim": FIM.isoformat(),
-    "ordem": "ASC", "ordenarPor": "id",
-}))
+def buscar_proposicoes():
+    comum = {"siglaTipo": ",".join(TIPOS_PROPOSICAO), "ordem": "ASC", "ordenarPor": "id"}
+    apresentadas = get_paginado("/proposicoes", {**comum, "dataApresentacaoInicio": INICIO.isoformat(),
+                                                 "dataApresentacaoFim": FIM.isoformat()})
+    # a API ignora o filtro de tramitação quando recebe os dois: o corte pela data de apresentação é feito aqui
+    tramitaram = get_paginado("/proposicoes", {**comum, "dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat()})
+    desde, ate = (FIM - timedelta(days=89)).isoformat(), FIM.isoformat()
+    tramitaram = [p for p in tramitaram if desde <= (p.get("dataApresentacao") or "")[:10] <= ate]
+    unicas = {p["id"]: p for p in tramitaram + apresentadas}
+    print(f"{len(apresentadas)} apresentadas na janela + {len(unicas) - len({p['id'] for p in apresentadas})} mais antigas que tramitaram")
+    return list(unicas.values())
+
+
+proposicoes = etapa("proposicoes", buscar_proposicoes)
 
 ids = sorted({p["id"] for p in proposicoes})
 etapa("proposicoes_detalhe", lambda: list(
@@ -444,8 +463,20 @@ etapa("proposicoes_autores", lambda: {str(k): v for k, v in
 ## 6. Fato votações do Plenário (+ votos nominais)
 '''),
 ("code", '''
-votacoes = etapa("votacoes", lambda: get_paginado("/votacoes", {
-    "dataInicio": INICIO.isoformat(), "dataFim": FIM.isoformat(), "idOrgao": ID_ORGAO_PLENARIO}))
+def buscar_votacoes():
+    # dataFim não inclui o último dia (pedir 10/12 a 10/12 devolve zero): pedimos um dia a mais e cortamos o excesso
+    lista = get_paginado("/votacoes", {"dataInicio": INICIO.isoformat(), "dataFim": (FIM + timedelta(days=1)).isoformat(),
+                                       "idOrgao": ID_ORGAO_PLENARIO})
+    return [v for v in lista if (v.get("data") or "")[:10] <= FIM.isoformat()]
+
+
+votacoes = etapa("votacoes", buscar_votacoes)
+# O prefixo do id da votação é o id da proposição votada. A tramitação delas diz se a matéria já saiu da Câmara:
+# a "situação" da API mostra só o último ato administrativo e pode dizer "Pronta para Pauta" depois da aprovação.
+votadas = sorted({v["id"].split("-")[0] for v in votacoes if v["id"].split("-")[0].isdigit()})
+etapa("proposicoes_tramitacoes", lambda: em_paralelo(
+    lambda i: [{k: t.get(k) for k in ("dataHora", "sequencia", "despacho")} for t in get_todas_paginas(f"{API_BASE}/proposicoes/{i}/tramitacoes")],
+    votadas, "tramitações das votadas"))
 
 
 def buscar_votos():
@@ -461,6 +492,10 @@ print(f"{len(votos)} de {len(votacoes)} votações são nominais")
 ## 7. Fato despesas (cota parlamentar)
 A API organiza despesas por **deputado × mês**. Geramos a lista de meses da janela e buscamos para **cada deputado da legislatura**
 (a mesma lista da dimensão): um suplente que exerceu e gastou na janela, mas já saiu, também entra. Quem não gastou devolve lista vazia.
+
+**Notas que chegam atrasadas:** o deputado tem até 90 dias para apresentar a nota, então um mês continua mudando depois de acabar
+(em outubro/2026, 28% do valor veio em documentos com data de novembro em diante). Por isso toda carga busca também o **mês anterior**
+e, às **segundas-feiras**, os **três meses anteriores**.
 '''),
 ("code", '''
 def meses_entre(inicio, fim):
@@ -471,9 +506,17 @@ def meses_entre(inicio, fim):
     return meses
 
 
+def meses_de_despesa(inicio, fim):
+    """Meses da janela mais os anteriores que ainda recebem notas: 1 mês nos dias comuns, 3 às segundas-feiras."""
+    primeiro = date(inicio.year, inicio.month, 1)
+    for _ in range(3 if fim.weekday() == 0 else 1):
+        primeiro = (primeiro - timedelta(days=1)).replace(day=1)
+    return meses_entre(primeiro, fim)
+
+
 def buscar_despesas():
     # legislatura inteira (não só quem está em exercício hoje): cobre suplentes e licenciados que gastaram na janela
-    tarefas = [(d["id"], ano, mes) for d in deputados for ano, mes in meses_entre(INICIO, FIM)]
+    tarefas = [(d["id"], ano, mes) for d in deputados for ano, mes in meses_de_despesa(INICIO, FIM)]
     despesas = em_paralelo(lambda t: get_paginado(f"/deputados/{t[0]}/despesas", {"ano": t[1], "mes": t[2]}),
                            tarefas, "despesas")
     # deputado × mês que vieram com TODAS as páginas: só esses podem substituir o que está no banco (notebook 03)
@@ -532,6 +575,7 @@ Toda linha descartada é **contada e gravada** na tabela `dq_rejeicoes` — qual
 ("code", '''
 %run ./00_config.ipynb
 import hashlib
+import re
 import numpy as np
 import pandas as pd
 from sqlalchemy import MetaData, Table, text
@@ -620,7 +664,7 @@ def id_da_uri(serie):
 '''),
 ("code", '''
 partidos = normalizar(ler("partidos"), ["id", "sigla", "nome"]).rename(columns={"id": "id_partido"})[["id_partido", "sigla", "nome"]]
-partidos = obrigatorios("partidos", partidos, ["id_partido", "sigla"])
+partidos = obrigatorios("partidos", partidos, ["id_partido", "sigla", "nome"])
 partidos = deduplicar("partidos", partidos, ["id_partido"])
 partidos.head()
 '''),
@@ -662,15 +706,16 @@ proposicoes = proposicoes[["id_proposicao", "sigla_tipo", "numero", "ano", "emen
 proposicoes = proposicoes.merge(detalhe, on="id_proposicao", how="left")       # LEFT: não perde proposição sem detalhe
 # Detalhe que FALHOU na extração não é o mesmo que campo nulo na API: para essas proposições a carga só atualiza a listagem,
 # e situação, regime e palavras-chave já gravados ficam como estão (a próxima execução busca o detalhe de novo).
-COLUNAS_DETALHE = [c for c in detalhe.columns if c != "id_proposicao"]
+COLUNAS_DETALHE = [c for c in detalhe.columns if c != "id_proposicao"] + ["situacao_api"]
 SEM_DETALHE = set(proposicoes["id_proposicao"]) - set(detalhe["id_proposicao"])
 print(len(SEM_DETALHE), "proposições sem detalhe nesta extração (detalhe preservado no banco)")
 
 proposicoes["data_apresentacao"] = pd.to_datetime(proposicoes["data_apresentacao"], errors="coerce")
 proposicoes["ementa"] = proposicoes["ementa"].astype("string").str.strip().str.replace(r"\\s+", " ", regex=True)
 proposicoes["regime"] = proposicoes["regime"].replace({".": None})
+proposicoes["situacao_api"] = proposicoes["situacao"]      # `situacao` é ajustada na seção 9 para o que já saiu da Câmara
 
-proposicoes = obrigatorios("proposicoes", proposicoes, ["id_proposicao", "sigla_tipo", "ementa", "data_apresentacao"])
+proposicoes = obrigatorios("proposicoes", proposicoes, ["id_proposicao", "sigla_tipo", "numero", "ano", "ementa", "data_apresentacao"])
 proposicoes = datas_validas("proposicoes", proposicoes, "data_apresentacao")
 proposicoes = deduplicar("proposicoes", proposicoes, ["id_proposicao"])
 print(len(proposicoes), "proposições")
@@ -707,19 +752,21 @@ votacoes = normalizar(ler("votacoes"), ["id", "data", "dataHoraRegistro", "sigla
     "id": "id_votacao", "dataHoraRegistro": "data_hora_registro", "siglaOrgao": "sigla_orgao",
     "proposicaoObjeto": "proposicao_objeto"})
 votacoes["id_proposicao_objeto"] = id_da_uri(votacoes["uriProposicaoObjeto"])
+votacoes["id_proposicao_votada"] = pd.to_numeric(votacoes["id_votacao"].astype("string").str.extract(r"^(\\d+)-")[0],
+                                                 errors="coerce").astype("Int64")       # prefixo do id = proposição votada
 votacoes["data"] = pd.to_datetime(votacoes["data"], errors="coerce")
 votacoes["data_hora_registro"] = pd.to_datetime(votacoes["data_hora_registro"], errors="coerce")
 votacoes["aprovacao"] = pd.to_numeric(votacoes["aprovacao"], errors="coerce").astype("Int64")
 votacoes = votacoes[["id_votacao", "data", "data_hora_registro", "sigla_orgao", "descricao", "aprovacao",
-                     "proposicao_objeto", "id_proposicao_objeto"]]
+                     "proposicao_objeto", "id_proposicao_objeto", "id_proposicao_votada"]]
 votacoes = obrigatorios("votacoes", votacoes, ["id_votacao", "data"])
 votacoes = datas_validas("votacoes", votacoes, "data")
 votacoes = deduplicar("votacoes", votacoes, ["id_votacao"])
 votacoes["data"] = votacoes["data"].dt.date
 
 votos = pd.DataFrame(
-    [{"id_votacao": id_vot, "id_deputado": v["deputado_"]["id"], "tipo_voto": v.get("tipoVoto"),
-      "sigla_partido": v["deputado_"].get("siglaPartido"), "data_registro": v.get("dataRegistroVoto")}
+    [{"id_votacao": id_vot, "id_deputado": (v.get("deputado_") or {}).get("id"), "tipo_voto": v.get("tipoVoto"),
+      "sigla_partido": (v.get("deputado_") or {}).get("siglaPartido"), "data_registro": v.get("dataRegistroVoto")}
      for id_vot, lista in ler("votos").items() for v in lista],
     columns=["id_votacao", "id_deputado", "tipo_voto", "sigla_partido", "data_registro"])
 votos["data_registro"] = pd.to_datetime(votos["data_registro"], errors="coerce")
@@ -764,7 +811,11 @@ despesas["tipo_despesa"] = despesas["tipo_despesa"].str.strip().str.rstrip(".")
 # quantos lançamentos cada deputado × mês trouxe da API, ANTES das validações (usado na substituição do mês, seção 9)
 RECEBIDAS_POR_MES = despesas.groupby(["id_deputado", "ano", "mes"]).size()
 
-despesas = obrigatorios("despesas", despesas, ["id_deputado", "tipo_despesa", "valor_documento", "valor_liquido"])
+for c in ["ano", "mes", "valor_documento", "valor_liquido", "valor_glosa"]:      # texto não numérico vira nulo e cai na regra de obrigatório
+    despesas[c] = pd.to_numeric(despesas[c], errors="coerce")
+despesas = obrigatorios("despesas", despesas, ["id_deputado", "ano", "mes", "tipo_despesa", "valor_documento", "valor_liquido"])
+despesas = rejeitar("despesas", "mês fora do intervalo", ~despesas["mes"].between(1, 12), despesas)
+despesas[["ano", "mes"]] = despesas[["ano", "mes"]].astype("int64")
 negativos = (despesas["valor_liquido"] < 0).mean()
 print(f"valor_liquido negativo em {negativos:.0%} das linhas → convenção de sinal da API, não erro")
 despesas = rejeitar("despesas", "valor_documento = 0", despesas["valor_documento"] == 0, despesas)
@@ -814,6 +865,9 @@ despesas["id_despesa"] = ids_despesas(despesas)
 despesas = deduplicar("despesas", despesas, ["id_despesa"])
 despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
 despesas["data_documento"] = despesas["data_documento"].dt.date
+# fornecedor pessoa física: o CPF é público na Câmara, mas aqui a senha de leitura também é pública → grava mascarado (o id já foi calculado)
+doc = despesas["cnpj_cpf_fornecedor"].astype("string")
+despesas["cnpj_cpf_fornecedor"] = doc.where(~doc.str.fullmatch(r"\\d{11}").fillna(False), "***" + doc.str[3:9] + "**")
 despesas = despesas[["id_despesa", "id_deputado", "ano", "mes", "tipo_despesa", "tipo_lancamento", "data_documento", "valor_documento",
                      "valor_liquido", "valor_liquido_api", "valor_glosa", "nome_fornecedor", "cnpj_cpf_fornecedor", "url_documento"]]
 print(f"{len(despesas)} despesas | total líquido R$ {despesas['valor_liquido'].sum():,.2f}")
@@ -922,6 +976,35 @@ with eng.begin() as con:
                               where n.id_votacao = v.id_votacao and n.id_deputado = v.id_deputado)"""),
             {"vots": integras_vot, "ids": list(votos["id_votacao"]), "deps": [int(x) for x in votos["id_deputado"]]}).rowcount
 CARGA["votacoes_reconciliadas"] = len(integras_vot)
+
+
+def saida_da_camara(tramitacoes):
+    """(data, destino) do último despacho que manda a matéria para fora da Câmara, ou None se ela ainda está na Casa."""
+    for t in sorted(tramitacoes, key=lambda t: (t.get("dataHora") or "", t.get("sequencia") or 0), reverse=True):
+        m = re.search(r"mat[ée]ria vai (?:ao|à|a) (Senado|San[çc][ãa]o|Promulga[çc][ãa]o)", t.get("despacho") or "", re.I)
+        if m:
+            destino = {"s": "enviada ao Senado", "a": "enviada à sanção", "p": "enviada à promulgação"}
+            return (t["dataHora"] or "")[:10], destino["p" if m[1][0] in "Pp" else "a" if m[1][1] in "Aa" else "s"]
+    return None
+
+
+saidas = {int(k): s for k, v in (ler("proposicoes_tramitacoes") or {}).items() if (s := saida_da_camara(v))}
+with eng.begin() as con:
+    for id_prop, (dia, destino) in saidas.items():
+        con.execute(text("update proposicoes set saida_camara_em = :d, saida_camara_destino = :t where id_proposicao = :i"),
+                    {"d": dia, "t": destino, "i": id_prop})
+    # A situação que o cliente lê: a da API, exceto quando a matéria já saiu da Câmara e a API ainda mostra um ato interno.
+    CARGA["situacoes_corrigidas"] = con.execute(text("""
+        with nova as (
+          select id_proposicao,
+                 case when saida_camara_em is not null and coalesce(situacao_api, '') !~*
+                           '^(transformad|vetad|arquivad|aguardando (san|envio|promulga|aprecia[^ ]* pelo senado))'
+                      then 'Aprovada pela Câmara em ' || to_char(saida_camara_em, 'DD/MM/YYYY') || ' e ' || saida_camara_destino
+                      else situacao_api end as situacao
+          from proposicoes)
+        update proposicoes p set situacao = n.situacao from nova n
+        where n.id_proposicao = p.id_proposicao and p.situacao is distinct from n.situacao""")).rowcount
+print(len(saidas), "matérias votadas já saíram da Câmara")
 
 # proposições que entraram AGORA (criado_em depois do início desta execução) ganham o id desta execução.
 # O upsert nunca mexe nessa coluna, então ela guarda a 1ª carga: é a base do indicador de velocidade.
@@ -1187,9 +1270,10 @@ No teste com 10 proposições, um acordo internacional sobre serviços aéreos c
 o embedding ficou em dúvida entre temas quase empatados. Em vez de mandar **tudo** para o LLM (caro e menos consistente),
 usamos um modelo **híbrido**:
 - margem ≥ 0,03 → fica o tema do embedding (a maioria, custo ~zero);
-- margem < 0,03 → o LLM escolhe **entre os 3 temas mais próximos** (não pode inventar tema fora da taxonomia).
+- margem < 0,03 → o LLM escolhe **entre os 3 temas mais próximos** ou responde "nenhuma". Se nenhum servir, escolhe entre os
+  **15 temas** da taxonomia (nunca inventa tema).
 
-Se a resposta não for uma das opções, o LLM recebe as opções numeradas e tenta de novo. Se falhar outra vez, fica o tema mais
+Se nem a segunda resposta for uma das opções, fica o tema mais
 parecido e o caso é gravado como `desempate_invalido`. O método usado fica em `tema_metodo`, para auditar quantas foram decididas por cada caminho.
 '''),
 ("code", '''
@@ -1197,7 +1281,7 @@ MARGEM_AMBIGUA = 0.03
 
 
 def interpretar_desempate(resposta, candidatos):
-    """Tema escolhido pelo LLM, ou None se a resposta não for uma das opções (pelo nome ou pelo número, 1 a 3)."""
+    """Tema escolhido pelo LLM, ou None se a resposta não for uma das opções (pelo nome ou pelo número)."""
     r = resposta.strip().strip('."*').strip()
     if r.isdigit() and 1 <= int(r) <= len(candidatos):
         return candidatos[int(r) - 1]
@@ -1211,19 +1295,20 @@ if len(novas):
         candidatos = list(nomes[ordem[pos, :3]])                  # os 3 temas mais próximos
         pergunta = (f"Ementa de uma proposição legislativa brasileira:\\n{novas.at[pos, 'ementa']}\\n\\n"
                     f"Qual destes temas descreve melhor a proposição? Opções: {'; '.join(candidatos)}.\\n"
-                    "Responda APENAS com o nome exato de uma das opções.")
-        # 2ª tentativa, só se a 1ª resposta não for uma das opções: opções numeradas, responder com o número
+                    "Responda APENAS com o nome exato de uma das opções ou, se nenhuma descrever o assunto, NENHUMA.")
+        # 2ª pergunta, só se nenhuma das 3 servir (ou a resposta for inválida): a taxonomia inteira, numerada
+        todos = [nomes[j] for j in ordem[pos]]
         numerada = (f"Ementa de uma proposição legislativa brasileira:\\n{novas.at[pos, 'ementa']}\\n\\n"
-                    "Qual tema é o MENOS inadequado? Escolha obrigatoriamente um:\\n"
-                    + "\\n".join(f"{n}. {c}" for n, c in enumerate(candidatos, 1)) + "\\nResponda APENAS com o número.")
+                    "Qual tema descreve melhor o assunto principal? Escolha obrigatoriamente um:\\n"
+                    + "\\n".join(f"{n}. {c}" for n, c in enumerate(todos, 1)) + "\\nResponda APENAS com o número.")
         escolha = None
-        for texto in (pergunta, numerada):
+        for texto, opcoes in ((pergunta, candidatos), (numerada, todos)):
             resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0, max_tokens=20,
                                                    messages=[{"role": "user", "content": texto}])
             registrar_custo("desempate_tema", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
             tokens_in += resp.usage.prompt_tokens
             tokens_out += resp.usage.completion_tokens
-            escolha = interpretar_desempate(resp.choices[0].message.content or "", candidatos)
+            escolha = interpretar_desempate(resp.choices[0].message.content or "", opcoes)
             if escolha:
                 break
         if escolha is None:                                       # fica o tema mais parecido, mas marcado: não finge que houve desempate
@@ -1310,7 +1395,8 @@ Ementa: {ementa}"""
 # Checagem de fidelidade ANTES de publicar: um segundo chamado (temperatura 0) compara o resumo com a fonte.
 PROMPT_VERIFICA = """Você confere resumos antes de irem para clientes. Compare o RESUMO com a FONTE.
 Responda INVENTA: <o trecho> só se o resumo afirmar um FATO que a fonte não traz: número, valor, percentual, prazo, data,
-nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; ou se apontar como afetado um público
+nome de lei, órgão ou programa, ou um efeito concreto que a ementa não descreve; se trocar uma condição ou o alcance da
+ementa (ex.: a ementa fala de quem JÁ TEM imóvel herdado e o resumo fala do imóvel herdado em si); ou se apontar como afetado um público
 sem relação com o assunto da ementa.
 São permitidos e NÃO contam como invenção: inferir na linha "Quem é afetado" os públicos diretamente ligados ao assunto
 da ementa (ex.: ementa sobre jornada de trabalho → empregadores e trabalhadores), "não informado" e, na linha "Status",

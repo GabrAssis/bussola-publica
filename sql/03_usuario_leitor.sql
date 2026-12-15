@@ -16,7 +16,8 @@ begin
   alter role leitor set idle_session_timeout = '10min';                -- sessão parada é encerrada
   alter role leitor connection limit 3;
   -- A senha do leitor é publicada no README de propósito (acesso para avaliação). Ela é tratada como pública:
-  -- se houver abuso, troca-se com ALTER ROLE leitor PASSWORD '...' e atualiza-se o README.
+  -- qualquer usuário Postgres pode trocar a PRÓPRIA senha; por isso o pipeline.py regrava a senha publicada e estes
+  -- limites a cada execução. Nada do projeto depende do leitor (o n8n usa a role n8n_bussola).
 
   -- Menor privilégio: o leitor vê o modelo (tabelas do dicionário) e as views; NÃO vê a camada bruta raw_api
   -- (JSON grande, consulta cara e sem valor para quem avalia o modelo). Tabela nova não entra sozinha: precisa estar na lista.

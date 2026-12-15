@@ -33,7 +33,11 @@ comment on column proposicoes.ano is 'Ano de apresentação.';
 comment on column proposicoes.identificacao is 'Calculada: "TIPO número/ano" (ex.: PL 6155/2026).';
 comment on column proposicoes.ementa is 'Resumo oficial do conteúdo da proposição (texto que a IA lê).';
 comment on column proposicoes.data_apresentacao is 'Data e hora em que foi apresentada.';
-comment on column proposicoes.situacao is 'Situação atual na tramitação (ex.: Aguardando Despacho).';
+comment on column proposicoes.situacao is 'Situação mostrada ao cliente: a da API (situacao_api), exceto quando a matéria já saiu da Câmara e a API ainda mostra um ato interno.';
+comment on column proposicoes.situacao_api is 'Situação exatamente como a API informa (reflete o último ato administrativo).';
+comment on column proposicoes.saida_camara_em is 'Data do último despacho de Plenário que mandou a matéria ao Senado, à sanção ou à promulgação.';
+comment on column proposicoes.saida_camara_destino is 'Para onde a matéria foi: enviada ao Senado, à sanção ou à promulgação.';
+comment on column votacoes.id_proposicao_votada is 'Proposição em votação (prefixo do id da votação). Sem FK: a maioria é de anos anteriores, fora do escopo do banco.';
 comment on column proposicoes.orgao_atual is 'Sigla do órgão onde está agora (comissão, Plenário...).';
 comment on column proposicoes.regime is 'Regime de tramitação (Urgência, Ordinário...). Urgência soma pontos na relevância.';
 comment on column proposicoes.apreciacao is 'Quem aprecia: Plenário ou conclusiva nas comissões.';
@@ -165,3 +169,46 @@ comment on column alertas.id_proposicao is 'PK e FK para proposicoes: garante um
 comment on column alertas.id_execucao is 'Execução que colocou a proposição no lote.';
 comment on column alertas.criado_em is 'Quando entrou na fila.';
 comment on column alertas.enviado_em is 'Quando o n8n confirmou o envio por e-mail. Nulo = pendente (sai no próximo envio com sucesso).';
+
+comment on column proposicoes.criado_em is 'Quando a proposição entrou no banco pela primeira vez.';
+comment on column proposicoes.tema_taxonomia is 'Versão da taxonomia (md5 dos temas) usada na classificação. Se os temas mudarem, a proposição é reclassificada.';
+comment on column temas.embedding_modelo is 'Modelo que gerou o vetor do tema.';
+
+-- Colunas das views: descrição comum por nome; o que faltar herda o comentário da coluna de mesmo nome nas tabelas.
+do $$
+declare r record;
+begin
+  for r in
+    with d(coluna, texto) as (values
+      ('periodo', 'Janela em dias: 30 ou 90.'), ('tema', 'Tema atribuído pela IA.'), ('nome', 'Nome do deputado.'),
+      ('partido', 'Sigla do partido.'), ('uf', 'Estado do deputado.'), ('qtd', 'Quantidade de proposições no período.'),
+      ('qtd_7d', 'Quantidade de proposições nos últimos 7 dias.'), ('link', 'Página da proposição no site da Câmara.'),
+      ('data', 'Data de apresentação.'), ('semana', 'Segunda-feira que inicia a semana.'), ('critico', 'Tema crítico para os clientes?'),
+      ('coesao', 'Percentual médio dos votos iguais à maioria do próprio partido.'), ('votos', 'Votos nominais no período.'),
+      ('votacoes', 'Votações do Plenário no período.'), ('pct_sim', 'Percentual de votos Sim.'), ('pct_nao', 'Percentual de votos Não.'),
+      ('votos_registrados', 'Votos nominais do partido.'), ('votacoes_participou', 'Votações nominais com voto do partido.'),
+      ('proposicoes', 'Quantidade de proposições.'), ('despesas', 'Quantidade de lançamentos da cota.'), ('gasto_cota', 'Soma líquida da cota parlamentar, em R$.'),
+      ('total', 'Soma líquida em R$, já com os estornos.'), ('documentos', 'Documentos de despesa, sem os estornos.'),
+      ('criticas', 'Proposições de tema crítico.'), ('todas', 'Proposições de qualquer tema.'), ('resumos_ia', 'Resumos publicados: verificados e em dia com a fonte.'),
+      ('custo_ia_usd', 'Custo total da IA, em US$.'), ('custo_ia_total_usd', 'Custo total da IA, em US$.'), ('custo_por_proposicao_usd', 'Custo da IA por proposição classificada, em US$.'),
+      ('ultima_execucao_status', 'Resultado da última execução do pipeline.'), ('ultima_execucao_em', 'Quando a última execução terminou.'),
+      ('ordem', 'Etapa da tramitação, de 1 a 6.'), ('etapa', 'Etapa (da tramitação ou da camada de IA).'), ('origem', 'De onde vem: tipo de autor ou forma de disparo.'),
+      ('segundos', 'Duração em segundos.'), ('falhas_api', 'Chamadas da API que falharam (acima de 0: carga parcial).'),
+      ('latencia_mediana_h', 'Mediana de horas entre a apresentação e a entrada no banco, só em cargas automáticas.'), ('latencia_amostra', 'Proposições na conta da latência.'),
+      ('triadas', 'Proposições classificadas no período.'), ('minutos_por_leitura', 'Premissa: minutos de leitura por proposição.'), ('horas_poupadas', 'Estimativa: triadas × minutos por leitura.'),
+      ('pct_desempate_llm', 'Percentual de temas decididos no desempate por LLM.'), ('desempate_llm', 'Temas decididos no desempate por LLM.'),
+      ('margem', 'Diferença de similaridade entre os dois temas mais próximos.'), ('margem_media', 'Margem média no período.'), ('margem_baixa', 'Proposições com margem abaixo de 0,03.'),
+      ('metodo', 'Como o tema foi decidido (ver proposicoes.tema_metodo).'), ('similaridade_media', 'Similaridade média com o tema.'),
+      ('execucoes', 'Execuções automáticas concluídas.'), ('pct_sucesso', 'Percentual de execuções automáticas completas.'), ('execucoes_parciais', 'Execuções automáticas com falha em parte da API.'),
+      ('execucoes_manuais', 'Testes e cargas manuais.'), ('duracao_media_s', 'Duração média das automáticas com sucesso, em segundos.'), ('horas_desde_ultima_carga', 'Horas desde a última carga com sucesso.'),
+      ('proposicoes_autor', 'Proposições em que é autor.'), ('votos_plenario', 'Votos nominais do deputado.'), ('desde', 'Primeiro instante da janela.'), ('ate', 'Fim da janela (aberto).'))
+    select v.relname, a.attname, coalesce(d.texto,
+             (select min(col_description(t.oid, ta.attnum)) from pg_class t join pg_attribute ta on ta.attrelid = t.oid
+               where t.relnamespace = v.relnamespace and t.relkind = 'r' and ta.attname = a.attname)) as texto
+    from pg_class v join pg_attribute a on a.attrelid = v.oid and a.attnum > 0 and not a.attisdropped
+    left join d on d.coluna = a.attname
+    where v.relnamespace = 'public'::regnamespace and v.relkind = 'v'
+  loop
+    if r.texto is not null then execute format('comment on column %I.%I is %L', r.relname, r.attname, r.texto); end if;
+  end loop;
+end $$;
