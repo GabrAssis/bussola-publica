@@ -319,7 +319,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 ## 8. Limitações conhecidas
 
 - A IA lê a **ementa**, não o inteiro teor (PDF). Ementas vagas geram resumos com "não informado", e isso é intencional: o prompt proíbe inventar.
-- A classificação não foi auditada manualmente em amostra grande. As de margem baixa (`tema_margem`) são o ponto de partida para revisão humana.
+- A classificação não foi auditada manualmente em amostra grande. As de margem baixa (`tema_margem`), já decididas pelo LLM, são o ponto de partida para uma conferência por amostragem.
 - A execução diária reprocessa 3 dias: mudança de situação em proposição mais antiga só entra numa recarga maior.
 - **Votações × proposições:** a tabela `votacoes` guarda as votações do Plenário no período, mas a API não liga cada votação a uma proposição de forma simples. Por isso não há chave estrangeira entre as duas e o projeto não responde "como cada partido votou na proposição X".
 - As despesas seguem o mês de competência da cota, e não a data do documento.
