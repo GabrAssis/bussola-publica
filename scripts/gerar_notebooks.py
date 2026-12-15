@@ -937,7 +937,7 @@ def registrar_custo(etapa, modelo, itens, tokens_in, tokens_out=0, con=None):
     with LOG_CHAMADAS.open("a", encoding="utf-8") as f:
         f.write(json.dumps({"em": datetime.now().isoformat(timespec="seconds"), "execucao": EXEC_ID, "etapa": etapa,
                             "modelo": modelo, "itens": itens, "tokens_entrada": tokens_in, "tokens_saida": tokens_out,
-                            "custo_usd": round(custo, 8)}) + "\n")
+                            "custo_usd": round(custo, 8)}) + "\\n")
     sql = text("""insert into ia_custos (id_execucao, etapa, modelo, itens, tokens_entrada, tokens_saida, custo_usd)
                   values (:e, :et, :m, :i, :ti, :to, :c)""")
     params = {"e": EXEC_ID, "et": etapa, "m": modelo, "i": itens, "ti": tokens_in, "to": tokens_out, "c": custo}
