@@ -19,6 +19,7 @@ import os
 import re
 import sys
 import traceback
+from datetime import timedelta
 from pathlib import Path
 
 import nbformat
@@ -55,6 +56,8 @@ def aplicar_schema(eng) -> None:
 
 
 AUTOMATICA = "(origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))"   # cron de segurança ou disparo com o id gerado pelo n8n
+COMPLETA = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0"     # nenhuma chamada da API falhou
+PARCIAL = "status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) > 0"
 
 
 def main() -> int:
@@ -98,25 +101,38 @@ def main() -> int:
                                erro = 'interrompida: não finalizou em 2 horas (processo encerrado antes do fim)'
                              where status = 'rodando' and iniciado_em < now() - interval '2 hours'"""))
         if a.se_nao_rodou_hoje:
-            # só conta execução AUTOMÁTICA (n8n ou o próprio cron): um teste manual não substitui a carga diária
-            ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where status = 'sucesso'
-                and (origem = 'agendado' or (origem = 'n8n' and disparo like 'n8n-%'))
+            # só conta execução AUTOMÁTICA e COMPLETA: teste manual não substitui a carga diária, e carga parcial
+            # (algumas chamadas da API falharam) faz o cron rodar de novo
+            ja_rodou = con.execute(text("""select count(*) from pipeline_execucoes where """ + COMPLETA + """
+                and """ + AUTOMATICA + """
                 and (iniciado_em at time zone 'America/Sao_Paulo')::date = (now() at time zone 'America/Sao_Paulo')::date""")).scalar()
             if ja_rodou:
-                print("A carga automática de hoje já rodou com sucesso (n8n ou cron). Nada a fazer.")
+                print("A carga automática de hoje já rodou completa (n8n ou cron). Nada a fazer.")
                 return 0
-        # Lacuna: se a última carga automática bem-sucedida terminou há mais dias que a janela pedida (n8n e cron fora do ar),
-        # esta execução automática amplia a janela até cobrir o buraco (no máximo 90 dias). Nada fica sem extrair.
+        # Recuperação automática (só nas execuções automáticas; um teste manual respeita o --dias pedido):
+        #  - cobertura = fim da última carga COMPLETA de qualquer origem (um teste manual completo também cobre o período);
+        #  - carga PARCIAL ainda não coberta por uma carga completa posterior que contenha a janela dela volta a ser buscada;
+        #  - a janela começa no ponto mais antigo pendente. Se passar de 90 dias, processa os 90 mais antigos primeiro e as
+        #    execuções seguintes continuam de onde esta parou (janelas sucessivas, nada fica para trás).
         if a.origem in ("n8n", "agendado"):
-            # carga COMPLETA: sucesso e nenhuma chamada da API falhou. Uma carga parcial (falhas abaixo de 5%) não conta,
-            # então a próxima automática busca de novo a janela dela e recupera o que faltou.
-            ultimo_fim = con.execute(text("""select max(janela_fim) from pipeline_execucoes
-                where status = 'sucesso' and coalesce((linhas ->> 'falhas_api')::int, 0) = 0 and """ + AUTOMATICA)).scalar()
-            if ultimo_fim:
-                hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date")).scalar()
-                necessarios = min(90, (hoje - ultimo_fim).days + 1)
-                if necessarios > (a.dias or 3):
-                    print(f"Lacuna desde {ultimo_fim}: janela ampliada de {a.dias or 3} para {necessarios} dias")
+            hoje = con.execute(text("select (now() at time zone 'America/Sao_Paulo')::date")).scalar()
+            cobertura = con.execute(text("select max(janela_fim) from pipeline_execucoes where " + COMPLETA)).scalar()
+            parcial = con.execute(text("""select min(p.janela_inicio) from pipeline_execucoes p
+                where """ + PARCIAL.replace("status", "p.status").replace("(linhas", "(p.linhas") + """
+                  and not exists (select 1 from pipeline_execucoes c
+                                  where """ + COMPLETA.replace("status", "c.status").replace("(linhas", "(c.linhas") + """
+                                    and c.id > p.id and c.janela_inicio <= p.janela_inicio and c.janela_fim >= p.janela_fim)""")).scalar()
+            inicio = min([d for d in (cobertura, parcial) if d], default=None)
+            if inicio:
+                pedidos = a.dias or 3
+                necessarios = (hoje - inicio).days + 1
+                if necessarios > 90:
+                    fim = inicio + timedelta(days=89)
+                    print(f"Lacuna longa desde {inicio}: esta execução cobre {inicio} a {fim}; as próximas seguem até hoje")
+                    a.dias = 90
+                    os.environ["DIAS"], os.environ["DATA_FIM"] = "90", fim.isoformat()
+                elif necessarios > pedidos:
+                    print(f"Pendente desde {inicio}: janela ampliada de {pedidos} para {necessarios} dias")
                     a.dias = necessarios
                     os.environ["DIAS"] = str(necessarios)
         os.environ["ORIGEM"] = a.origem

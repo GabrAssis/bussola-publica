@@ -1037,7 +1037,7 @@ footer{font-size:12.5px}
           <div class="passo" data-passo="3"><div class="n">ETAPA 04 / 07</div><h3>Qualidade medida</h3><p>Datas válidas, chaves únicas, valores coerentes. Cada regra conta o que barrou em <code>dq_rejeicoes</code>. Passagem cancelada entra como estorno, com valor negativo.</p></div>
           <div class="passo" data-passo="4"><div class="n">ETAPA 05 / 07</div><h3>Um banco de verdade</h3><p>Modelo estrela no Postgres do Supabase, com carga idempotente sobre chaves estáveis. Rodar de novo não duplica nada.</p></div>
           <div class="passo" data-passo="5"><div class="n">ETAPA 06 / 07</div><h3>IA onde muda a decisão</h3><p>Embeddings classificam o tema, um LLM desempata só quando há dúvida e resume só o que vai para o cliente.</p></div>
-          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Às 6h o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal.</p></div>
+          <div class="passo" data-passo="6"><div class="n">ETAPA 07 / 07</div><h3>O cliente recebe</h3><p>Agendado para as 6h: o n8n dispara o pipeline, confere se deu certo e envia o alerta de tema crítico. Toda segunda, o radar semanal. Testado em 14/12/2026; a operação agendada começa em 15/12/2026.</p></div>
         </div>
       </div>
     </div>
@@ -1067,7 +1067,7 @@ footer{font-size:12.5px}
       <div class="revela" id="revelaFoto">
         <img src="https://images.unsplash.com/photo-1749092042994-618ea2d25c87?auto=format&fit=crop&w=2000&q=75" alt="Congresso Nacional, em Brasília" loading="lazy">
         <div class="veu"></div>
-        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>com carga diária agendada.</h2><p>Dados reais da Câmara. O n8n dispara a carga todo dia às 6h.</p></div>
+        <div class="txt"><span class="linha-br"></span><h2>O banco está no ar<br>com carga diária agendada.</h2><p>Dados reais da Câmara. Agendada no n8n (6h) e no GitHub Actions (6h30): testada em 14/12/2026, primeira execução agendada em 15/12/2026.</p></div>
       </div>
       <figcaption class="credito" style="text-align:center">Foto: <a href="https://unsplash.com/@fabian_lp" target="_blank" rel="noopener">Fabian Lozano</a> / Unsplash</figcaption>
     </figure>
@@ -1078,7 +1078,7 @@ footer{font-size:12.5px}
       <div class="ind-grid" id="indHome"></div>
       <div class="galeria" id="galeria">
         <figure data-zoom="img/dashboard.png" data-leg="Dashboard lendo o banco" tabindex="0" role="button" aria-label="Ampliar: Dashboard lendo o banco" class="reveal d1"><img src="img/dashboard.png" alt="Dashboard lendo o banco" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>Dashboard lendo o banco</figcaption></figure>
-        <figure data-zoom="img/n8n-workflow.png" data-leg="n8n: pipeline diário executado" tabindex="0" role="button" aria-label="Ampliar: n8n: pipeline diário executado" class="reveal d2"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado com sucesso" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>n8n: pipeline diário executado</figcaption></figure>
+        <figure data-zoom="img/n8n-workflow.png" data-leg="n8n: pipeline diário (teste de 14/12)" tabindex="0" role="button" aria-label="Ampliar: n8n: pipeline diário (teste de 14/12)" class="reveal d2"><img src="img/n8n-workflow.png" alt="Workflow do n8n executado com sucesso" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>n8n: pipeline diário (teste de 14/12)</figcaption></figure>
         <figure data-zoom="img/email-radar.png" data-leg="E-mail do radar semanal recebido" tabindex="0" role="button" aria-label="Ampliar: E-mail do radar semanal recebido" class="reveal d3"><img src="img/email-radar.png" alt="E-mail do radar semanal recebido" loading="lazy"><span class="ver-mais"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Clique aqui para ver mais</span><figcaption>E-mail do radar semanal recebido</figcaption></figure>
       </div>
     </div>
@@ -1330,7 +1330,7 @@ footer{font-size:12.5px}
 
       <section id="d-calculos">
         <h2>Como calculamos os indicadores</h2>
-        <p>Todo número do portal vem de uma <i>view</i> do banco (<code>sql/04_dashboard_publico.sql</code>), recalculada a cada carga diária. O período é contado a partir da data de apresentação na Câmara: últimos 30 ou 90 dias, no horário de Brasília. Em cada indicador, gráfico e métrica do portal, o botão <span class="info info-demo" aria-hidden="true">i</span> mostra a mesma explicação desta tabela.</p>
+        <p>Todo número do portal vem de uma <i>view</i> do banco (<code>sql/04_dashboard_publico.sql</code>), recalculada a cada carga diária. O período é contado a partir da data de apresentação na Câmara: as últimas 30 ou 90 datas civis no horário de Brasília, hoje incluído (de 00:00 do primeiro dia até 23:59:59 de hoje). Votações usam a data da sessão. Despesas da cota seguem o <b>mês de competência</b>: entram os meses que tocam o período, então o gasto cobre meses inteiros. Em cada indicador, gráfico e métrica do portal, o botão <span class="info info-demo" aria-hidden="true">i</span> mostra a mesma explicação desta tabela.</p>
         <div id="calcTabelas"></div>
       </section>
 
@@ -1394,7 +1394,7 @@ Ementa: {ementa}</pre>
         <h3>Travas antes de publicar um resumo</h3>
         <p>(1) <b>Formato:</b> exatamente 3 linhas com os rótulos, nesta ordem. (2) <b>Fidelidade:</b> um segundo chamado (temperatura 0) compara o resumo com a fonte e barra fato concreto que a ementa não traz (número, prazo, órgão, efeito específico) ou público afetado sem relação com o assunto. Barrado não é gravado: o painel e os e-mails mostram a ementa e a proposição volta na próxima execução. Os resumos publicados antes dessa trava passaram por ela uma vez.</p>
         <h3>Controle de custo</h3>
-        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, o total registrado era <b>US$ 0,039</b> em 14/12/2026 (o valor atualizado aparece no dashboard). A execução diária custa frações de centavo.</p>
+        <p>A primeira execução usou <code>--amostra 10</code> e custou US$ 0,0008. Projetado para ~530 proposições, o custo era desprezível, então liberamos. Cada chamada grava tokens e custo em <code>ia_custos</code>. A primeira carga de 30 dias custou <b>US$ 0,011</b>. Somando a carga de 3 meses e os reprocessamentos, com a checagem de fidelidade dos resumos, o total registrado era <b>US$ 0,061</b> em 14/12/2026 (o valor atualizado aparece no dashboard; a avaliação por LLM juiz, US$ 0,015, é medida à parte). A execução diária custa frações de centavo.</p>
       </section>
 
       <section id="d-auto">

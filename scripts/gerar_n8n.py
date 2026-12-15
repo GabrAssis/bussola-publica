@@ -42,9 +42,10 @@ CSS = ("font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c")
 JS_ID = r"""// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo
 return [{ json: { disparo: `n8n-${$execution.id}-${Date.now()}` } }];"""
 
-SQL_STATUS = """select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao
+SQL_STATUS = """select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao,
+       coalesce((e.linhas ->> 'falhas_api')::int, 0) as falhas_api   -- > 0: carga parcial
 from (select 1) x
-left join lateral (select id, status from pipeline_execucoes where disparo = $1 order by id desc limit 1) e on true;"""
+left join lateral (select id, status, linhas from pipeline_execucoes where disparo = $1 order by id desc limit 1) e on true;"""
 
 JS_DECIDE = r"""// Decide o próximo passo olhando o status da execução deste disparo
 const MAX = 15;                                   // 15 consultas × 3 min = 45 min (timeout do job no Actions)
@@ -71,7 +72,9 @@ JS_ALERTA = r"""// Monta o HTML do alerta com TODAS as proposições críticas d
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));   // texto da API nunca vira HTML
 const link = v => /^https:\/\/www\.camara\.leg\.br\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara
 const itens = $input.all().map(i => i.json).filter(r => r.identificacao);
-if (itens.length === 0) return [];           // nada crítico novo → não envia e-mail
+const falhas = Number($('Decide').last().json.falhas_api || 0);   // carga parcial: algumas chamadas da API falharam
+if (itens.length === 0 && falhas === 0) return [];   // nada crítico novo e carga completa → não envia e-mail
+const aviso = falhas ? `<p style="background:#fffbea;border:1px solid #f6e05e;padding:8px;font-size:13px">⚠️ Carga parcial: ${falhas} chamada(s) à API da Câmara falharam hoje. O que faltou é buscado de novo na próxima execução; esta lista pode estar incompleta.</p>` : '';
 const linhas = itens.map(r => `
   <tr><td style="padding:12px;border-bottom:1px solid #e2e8f0">
     <div style="font-size:12px;color:#c53030;font-weight:bold">${esc(String(r.tema).toUpperCase())} · relevância ${esc(r.relevancia)}</div>
@@ -82,9 +85,11 @@ const linhas = itens.map(r => `
 const html = `<div style="CSS">
   <h2 style="margin-bottom:0">🧭 Bússola Pública — Alerta de tema crítico</h2>
   <p style="color:#718096;margin-top:4px">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>
+  ${aviso}
   <table style="width:100%;border-collapse:collapse">${linhas}</table>
   <p style="font-size:12px;color:#a0aec0">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;
-return [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html,
+const assunto = itens.length ? `🚨 ${itens.length} proposição(ões) em tema crítico` : '⚠️ Carga parcial, sem proposição crítica nova';
+return [{ json: { assunto: `${assunto} — ${new Date().toLocaleDateString('pt-BR')}`, html,
                   ids: itens.map(r => String(r.id_proposicao)).join(',') } }];""".replace("CSS", CSS)
 
 SQL_MARCA = """-- E-mail enviado: marca como entregues exatamente as proposições que foram nele
@@ -140,7 +145,7 @@ n_marca = node("Marca alertas como enviados", "n8n-nodes-base.postgres", [2240, 
 n_falha = node("Avisa falha do pipeline", "n8n-nodes-base.gmail", [1640, 520], {
     "sendTo": "SEU_EMAIL@exemplo.com",
     "subject": "⚠️ Bússola Pública — pipeline das 06h não terminou com sucesso",
-    "message": "=Motivo: {{ $json.status }}<br>Os alertas desta manhã não foram enviados; eles ficam na fila e saem no próximo envio com sucesso.<br>Logs: https://github.com/" + REPO + "/actions",
+    "message": "=Motivo: {{ String($json.status ?? '').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}<br>Os alertas desta manhã não foram enviados; eles ficam na fila e saem no próximo envio com sucesso.<br>Logs: https://github.com/" + REPO + "/actions",
     "options": {"appendAttribution": False}}, 2.1, GMAIL)
 
 con = liga(("Todo dia 06:00", "Gera id do disparo"),

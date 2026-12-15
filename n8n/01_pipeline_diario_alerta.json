@@ -12,7 +12,7 @@
           ]
         }
       },
-      "id": "f4184ae2-fa36-4eef-8b3c-e4266c0e83df",
+      "id": "27a8d9a9-9047-4af5-b9b1-25e36dc5ec57",
       "name": "Todo dia 06:00",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -25,7 +25,7 @@
       "parameters": {
         "jsCode": "// Um id por disparo: o pipeline grava esse id em pipeline_execucoes.disparo\nreturn [{ json: { disparo: `n8n-${$execution.id}-${Date.now()}` } }];"
       },
-      "id": "47dd9a13-4169-499a-a842-45c1c7e7e20e",
+      "id": "c12cbb9b-f3a9-4e61-bcfd-59ef3e07daea",
       "name": "Gera id do disparo",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -54,7 +54,7 @@
         "jsonBody": "={{ JSON.stringify({ ref: \"main\", inputs: { dias: \"3\", disparo: $json.disparo } }) }}",
         "options": {}
       },
-      "id": "4bfe75c7-2385-4363-b331-e1b813f14edc",
+      "id": "da52f241-0e92-4837-af59-e50c678fa135",
       "name": "Dispara pipeline (GitHub Actions)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -74,7 +74,7 @@
       "parameters": {
         "jsCode": "// O GitHub recusou o disparo (token, permissão, indisponibilidade)\nreturn [{ json: { status: 'o GitHub recusou o disparo do pipeline: ' + ($json.error?.message ?? 'erro desconhecido') } }];"
       },
-      "id": "63a3952e-c7f6-495e-87c8-703263382537",
+      "id": "9238b65b-e410-4883-b371-58fe3102d0db",
       "name": "Disparo recusado",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -88,7 +88,7 @@
         "amount": 3,
         "unit": "minutes"
       },
-      "id": "43d10773-e83b-4855-b471-0af6c542d3ca",
+      "id": "11531e84-9c8e-4817-b7d6-de0f84ca7738",
       "name": "Espera 3 min",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
@@ -100,12 +100,12 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao\nfrom (select 1) x\nleft join lateral (select id, status from pipeline_execucoes where disparo = $1 order by id desc limit 1) e on true;",
+        "query": "select coalesce(e.status, 'nao_iniciada') as status, e.id as id_execucao,\n       coalesce((e.linhas ->> 'falhas_api')::int, 0) as falhas_api   -- > 0: carga parcial\nfrom (select 1) x\nleft join lateral (select id, status, linhas from pipeline_execucoes where disparo = $1 order by id desc limit 1) e on true;",
         "options": {
           "queryReplacement": "={{ $('Gera id do disparo').first().json.disparo }}"
         }
       },
-      "id": "a73b1a83-cfd4-4516-ab4c-0a3d52a2eb56",
+      "id": "6b1e1a9f-3b1e-49e5-8706-4808bc2222e5",
       "name": "Status deste disparo",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -124,7 +124,7 @@
       "parameters": {
         "jsCode": "// Decide o próximo passo olhando o status da execução deste disparo\nconst MAX = 15;                                   // 15 consultas × 3 min = 45 min (timeout do job no Actions)\nconst r = $input.first().json;\nconst tentativa = $runIndex + 1;\nlet decisao = 'esperar';\nif (r.status === 'sucesso') decisao = 'ok';\nelse if (r.status === 'erro') decisao = 'falha';\nelse if (tentativa >= MAX) decisao = 'falha';\nconst motivo = decisao === 'falha' && r.status !== 'erro'\n  ? `sem resposta depois de ${tentativa * 3} min (status: ${r.status})` : r.status;\nreturn [{ json: { ...r, tentativa, decisao, status: motivo } }];"
       },
-      "id": "0302fa51-6d03-49f7-b2b8-0222b10e440b",
+      "id": "2b919908-a1db-43c4-b588-d402bda43f23",
       "name": "Decide",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -154,7 +154,7 @@
         },
         "options": {}
       },
-      "id": "ee6b2127-4dd5-4830-9453-53749d0ebb7a",
+      "id": "90d12fe1-121e-4d5e-924e-d3ec012c5aa0",
       "name": "Pipeline OK?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -184,7 +184,7 @@
         },
         "options": {}
       },
-      "id": "a3c7b339-59d0-4531-a004-bd0c7f0288c5",
+      "id": "b899e0b9-87d4-4c3c-b7e1-43d12458b3cd",
       "name": "Ainda rodando?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -201,7 +201,7 @@
           "queryReplacement": "={{ $json.id_execucao }}"
         }
       },
-      "id": "7061f49b-f858-4791-956c-c1e4ff732b44",
+      "id": "ef07aecf-c01f-45f0-b913-4bf1af7f0552",
       "name": "Busca alertas pendentes",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -219,9 +219,9 @@
     },
     {
       "parameters": {
-        "jsCode": "// Monta o HTML do alerta com TODAS as proposições críticas dos lotes pendentes\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nif (itens.length === 0) return [];           // nada crítico novo → não envia e-mail\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${esc(String(r.tema).toUpperCase())} · relevância ${esc(r.relevancia)}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${esc(r.situacao || 'não informada')}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nreturn [{ json: { assunto: `🚨 ${itens.length} proposição(ões) em tema crítico — ${new Date().toLocaleDateString('pt-BR')}`, html,\n                  ids: itens.map(r => String(r.id_proposicao)).join(',') } }];"
+        "jsCode": "// Monta o HTML do alerta com TODAS as proposições críticas dos lotes pendentes\nconst esc = v => String(v ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));   // texto da API nunca vira HTML\nconst link = v => /^https:\\/\\/www\\.camara\\.leg\\.br\\//.test(String(v)) ? esc(v) : '#';   // só link da Câmara\nconst itens = $input.all().map(i => i.json).filter(r => r.identificacao);\nconst falhas = Number($('Decide').last().json.falhas_api || 0);   // carga parcial: algumas chamadas da API falharam\nif (itens.length === 0 && falhas === 0) return [];   // nada crítico novo e carga completa → não envia e-mail\nconst aviso = falhas ? `<p style=\"background:#fffbea;border:1px solid #f6e05e;padding:8px;font-size:13px\">⚠️ Carga parcial: ${falhas} chamada(s) à API da Câmara falharam hoje. O que faltou é buscado de novo na próxima execução; esta lista pode estar incompleta.</p>` : '';\nconst linhas = itens.map(r => `\n  <tr><td style=\"padding:12px;border-bottom:1px solid #e2e8f0\">\n    <div style=\"font-size:12px;color:#c53030;font-weight:bold\">${esc(String(r.tema).toUpperCase())} · relevância ${esc(r.relevancia)}</div>\n    <div style=\"font-size:16px;font-weight:bold;margin:4px 0\"><a href=\"${link(r.link)}\">${esc(r.identificacao)}</a></div>\n    <div style=\"white-space:pre-line;font-size:14px\">${esc(r.texto)}</div>\n    <div style=\"font-size:12px;color:#718096;margin-top:4px\">Situação: ${esc(r.situacao || 'não informada')}</div>\n  </td></tr>`).join('');\nconst html = `<div style=\"font-family:Arial,sans-serif;max-width:680px;margin:auto;color:#1a202c\">\n  <h2 style=\"margin-bottom:0\">🧭 Bússola Pública — Alerta de tema crítico</h2>\n  <p style=\"color:#718096;margin-top:4px\">${itens.length} proposição(ões) nova(s) em temas críticos, classificadas e resumidas por IA.</p>\n  ${aviso}\n  <table style=\"width:100%;border-collapse:collapse\">${linhas}</table>\n  <p style=\"font-size:12px;color:#a0aec0\">Gerado automaticamente pelo pipeline das 06h · fonte: API de Dados Abertos da Câmara</p></div>`;\nconst assunto = itens.length ? `🚨 ${itens.length} proposição(ões) em tema crítico` : '⚠️ Carga parcial, sem proposição crítica nova';\nreturn [{ json: { assunto: `${assunto} — ${new Date().toLocaleDateString('pt-BR')}`, html,\n                  ids: itens.map(r => String(r.id_proposicao)).join(',') } }];"
       },
-      "id": "5bcbfbe8-7063-45ca-bf8d-c1117d35bbf0",
+      "id": "3800ef7e-5e93-48e2-a495-91f2d8bc8978",
       "name": "Monta e-mail de alerta",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -239,7 +239,7 @@
           "appendAttribution": false
         }
       },
-      "id": "e652da41-69cc-41ac-bf4b-f22f53007a04",
+      "id": "c640a734-ba0c-4062-bbe0-af6337674c25",
       "name": "Envia alerta",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
@@ -262,7 +262,7 @@
           "queryReplacement": "={{ $('Monta e-mail de alerta').first().json.ids }}"
         }
       },
-      "id": "f849bac9-9c3e-4cd0-a718-fca3417abd3d",
+      "id": "064f6a75-c301-467a-91e6-c7087b05e6d1",
       "name": "Marca alertas como enviados",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
@@ -281,12 +281,12 @@
       "parameters": {
         "sendTo": "SEU_EMAIL@exemplo.com",
         "subject": "⚠️ Bússola Pública — pipeline das 06h não terminou com sucesso",
-        "message": "=Motivo: {{ $json.status }}<br>Os alertas desta manhã não foram enviados; eles ficam na fila e saem no próximo envio com sucesso.<br>Logs: https://github.com/GabrAssis/bussola-publica/actions",
+        "message": "=Motivo: {{ String($json.status ?? '').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';') }}<br>Os alertas desta manhã não foram enviados; eles ficam na fila e saem no próximo envio com sucesso.<br>Logs: https://github.com/GabrAssis/bussola-publica/actions",
         "options": {
           "appendAttribution": false
         }
       },
-      "id": "1cfd2bae-90e5-4319-985c-8319b5253e87",
+      "id": "5f2e474e-0aad-48ab-b011-c6857a7b1a10",
       "name": "Avisa falha do pipeline",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,

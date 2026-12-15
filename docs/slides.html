@@ -66,7 +66,7 @@ a{color:var(--azul)}
     <div class="grade">
       <div class="card"><h3>Dado confiável</h3><p>Paginação até o fim, novas tentativas, limite de 5% de falhas e cada rejeição contada em <code>dq_rejeicoes</code>.</p></div>
       <div class="card"><h3>Modelo de verdade</h3><p>Fatos de proposições, votações, votos e despesas; dimensões de deputados, partidos e temas; carga idempotente.</p></div>
-      <div class="card"><h3>Automação</h3><p>O n8n dispara o GitHub Actions às 6h, acompanha aquela execução e envia o alerta. Cron de segurança às 6h30.</p></div>
+      <div class="card"><h3>Automação</h3><p>Agendado: o n8n dispara o GitHub Actions às 6h, acompanha aquela execução e envia o alerta; cron de segurança às 6h30. Testado em 14/12; 1ª execução agendada em 15/12/2026.</p></div>
     </div>
   </section>
 
@@ -76,7 +76,7 @@ a{color:var(--azul)}
     <div class="grade">
       <div class="card"><div class="n">68%</div><div class="t">dos temas saem direto dos embeddings (similaridade de cosseno com 15 temas oficiais)</div></div>
       <div class="card"><div class="n">3 linhas</div><div class="t">de resumo executivo por LLM nas de tema crítico e nas 20 mais relevantes da semana</div></div>
-      <div class="card"><div class="n">US$ 0,04</div><div class="t">de IA em todas as cargas, medido pelos tokens reais em <code>ia_custos</code></div></div>
+      <div class="card"><div class="n">US$ 0,06</div><div class="t">de IA em todas as cargas, medido pelos tokens reais em <code>ia_custos</code></div></div>
     </div>
     <p class="lead">Nos quase empates entre dois temas, um LLM escolhe entre os 3 mais próximos, sem poder inventar tema. Testei com 10 proposições antes de liberar para todas.</p>
   </section>

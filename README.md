@@ -7,14 +7,14 @@
 Stack: Python · requests · Pandas · PostgreSQL (Supabase + pgvector) · OpenAI · n8n · GitHub Actions
 
 **🌐 Portal do projeto: https://gabrassis.github.io/bussola-publica/**
-Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados reais), dashboard lendo o banco (carga diária às 6h) com recorte de **30 dias e 3 meses** e indicadores que apoiam a tomada de decisão, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
+Apresentação executiva em **6 capítulos** (abertura, problema, solução, IA, resultados e impacto: o equivalente aos 6 slides, em rolagem e com dados reais), dashboard lendo o banco (carga diária agendada para as 6h) com recorte de **30 dias e 3 meses** e indicadores que apoiam a tomada de decisão, documentação técnica, dicionário de todas as tabelas e glossário para quem não é técnico.
 
 > **Para quem vai avaliar, os atalhos:**
 > [apresentação executiva em 6 slides](https://gabrassis.github.io/bussola-publica/slides.html) ·
 > [relatório](https://gabrassis.github.io/bussola-publica/#apresentacao) ·
 > [dashboard](https://gabrassis.github.io/bussola-publica/#dashboard) ·
 > [como acessar o banco (somente leitura)](#-como-acessar-o-banco-somente-leitura) ·
-> [workflows do n8n](n8n/) e [prints da execução](#automação-rodando-n8n-14122026) ·
+> [workflows do n8n](n8n/) e [prints do teste](#automação-testada-n8n-14122026) ·
 > [diagrama, modelo, decisões e prompts](#2-a-solução)
 
 ---
@@ -69,7 +69,7 @@ flowchart LR
 | 2 · Extração | `requests`, paginação seguindo `links.next` num `while`, retry com backoff, 404 tratado, JSON bruto salvo **antes** do transform | [`notebooks/02_extracao.ipynb`](notebooks/02_extracao.ipynb) |
 | 3 · Transformação e carga | `pd.json_normalize`, validações (obrigatórios, datas, valores, duplicados), upsert idempotente no Postgres | [`notebooks/03_transformacao_carga.ipynb`](notebooks/03_transformacao_carga.ipynb) |
 | 4 · IA | Tema por embeddings + similaridade de cosseno, desempate por LLM nos casos ambíguos, score de relevância, resumo executivo, custo medido | [`notebooks/04_camada_ia.ipynb`](notebooks/04_camada_ia.ipynb) |
-| 5 · Automação | n8n dispara o pipeline às 06h, alerta tema crítico e envia o radar semanal | [`n8n/`](n8n/) · [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) |
+| 5 · Automação | Agendado: n8n dispara o pipeline às 06h, alerta tema crítico e envia o radar semanal; cron do Actions às 06h30 (testado em 14/12; 1ª execução agendada em 15/12/2026) | [`n8n/`](n8n/) · [`.github/workflows/pipeline.yml`](.github/workflows/pipeline.yml) |
 | Indicadores | Proposições por tema/semana, partidos, deputados mais ativos, cota parlamentar | [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb) |
 
 Todo o código Python está em **notebooks comentados**: cada bloco de código tem antes uma célula explicando o que faz e por quê.
@@ -161,13 +161,14 @@ select etapa, sum(custo_usd) from ia_custos group by 1;       -- quanto a IA cus
 
 O bruto de cada etapa da extração fica na tabela `raw_api` (10 etapas, cerca de 2,4 MB na carga de 3 meses).
 
-**Custo total da camada de IA: US$ 0,039** (cerca de 21 centavos de real), somando a carga de 30 dias, a de 3 meses e os reprocessamentos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos`:
+**Custo total da camada de IA: US$ 0,061 em 14/12/2026** (cerca de 33 centavos de real), somando a carga de 30 dias, a de 3 meses, os reprocessamentos e a checagem de fidelidade dos resumos. A primeira carga de 30 dias, sozinha, custou US$ 0,011. Medido na tabela `ia_custos` (o valor atualizado aparece no dashboard). A avaliação de qualidade por LLM juiz (`scripts/avaliar_ia.py`, US$ 0,015) é medida à parte e não entra nessa soma:
 
 | Etapa | Itens | Custo (US$) |
 |---|---:|---:|
-| Embeddings das proposições (`text-embedding-3-small`) | 1.794 | 0,0050 |
-| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 567 | 0,0137 |
-| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 | 235 | 0,0198 |
+| Embeddings das proposições (`text-embedding-3-small`) | 1.802 | 0,0050 |
+| Desempate de tema por LLM (`gpt-4o-mini`), só nos casos ambíguos | 569 | 0,0138 |
+| Resumo executivo (`gpt-4o-mini`), só em tema crítico e top 20 (inclui refeitos) | 341 | 0,0288 |
+| Checagem de fidelidade dos resumos (`gpt-4o-mini`) | 262 | 0,0135 |
 
 > Seguindo a regra do guia, rodei primeiro **com 10 proposições** (US$ 0,0008), projetei o custo e só então liberei para todas.
 > Esse teste também mostrou um erro sistemático de classificação: acordos internacionais caíam em "Trabalho".
@@ -192,9 +193,9 @@ Esse é exatamente o tipo de leitura que hoje consome horas dos analistas.
 
 Mais indicadores (partidos nas votações, deputados mais ativos, cota parlamentar por tipo) estão em [`notebooks/05_indicadores.ipynb`](notebooks/05_indicadores.ipynb).
 
-### Automação rodando (n8n, 14/12/2026)
+### Automação testada (n8n, 14/12/2026)
 
-Execução manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar.
+Teste manual dos dois workflows no n8n Cloud. O diário disparou o GitHub Actions, esperou, confirmou `sucesso` em `pipeline_execucoes` e enviou o alerta; o semanal enviou o radar. Os prints são desse teste. A versão atual dos fluxos é a dos JSON em [`n8n/`](n8n/) (fila de alertas, id por disparo, aviso de carga parcial) e a operação agendada começa em 15/12/2026: veja **Status da operação** em Limitações.
 
 | Pipeline diário 06h + alerta crítico | Radar semanal (segunda 08h) |
 |---|---|
@@ -243,7 +244,7 @@ DDL completo: [`sql/01_schema.sql`](sql/01_schema.sql) · taxonomia e views: [`s
 | **Votações só do Plenário** | É onde se decide. Das 322 votações em 30 dias, só ~11% são nominais; as simbólicas respondem **404** em `/votos`, e isso é tratado como "sem dados", não como erro |
 | **Bruto salvo antes do tratamento, etapa por etapa** | Cada etapa da extração grava o JSON exatamente como veio assim que termina, em arquivo (`data/raw/<data>/`, que vira artefato do Actions mesmo se a execução falhar) e na tabela **`raw_api`** do Supabase (camada bruta permanente). Se der erro no meio, nada do que já foi baixado se perde: `pipeline.py --retomar` continua de onde parou e `--pular-extracao` refaz o tratamento sem chamar a API |
 | **Upsert idempotente** (`ON CONFLICT DO UPDATE`) | A execução diária reprocessa uma janela de 3 dias e atualiza a situação das proposições. Só funciona se a chave for **estável**: veja a linha abaixo |
-| **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro. Na carga de 3 meses apareceram poucos lançamentos legítimos que dividem essa combinação; eles recebem um sufixo de ordem estável (por competência, tipo, fornecedor e valor). As duplicatas foram apagadas e os 30 dias recarregados |
+| **Despesas: chave natural estável** (achado da auditoria) | A API não tem id de despesa. A 1ª versão fazia um hash com o valor e com colunas cujo tipo variava entre cargas (`1` × `1.0`), e **1.074 despesas foram gravadas duas vezes**. Corrigido: hash só de deputado + código do documento + parcela, normalizados como inteiro. Na carga de 3 meses apareceram poucos lançamentos legítimos que dividem essa combinação; por isso o id final é a chave base mais um hash do conteúdo do lançamento (todos os campos publicados), que não depende de nenhum outro lançamento. As duplicatas foram apagadas e os 30 dias recarregados |
 | **Despesas: valor absoluto + original guardado** | A regra "valores monetários positivos" pegou **98% das despesas**. Investigando, vimos que a API publica `valorLiquido = −valorDocumento` (convenção de sinal), e não dados inválidos. Normalizamos e mantivemos `valor_liquido_api` para auditoria |
 | **Despesas: estornos entram como estorno** (achado da carga de 3 meses) | Passagens aéreas canceladas vêm com `valorDocumento` negativo. Rejeitá-las inflava o gasto. Agora viram `tipo_lancamento = 'estorno'` com valor negativo (uma *check constraint* garante o sinal). Nos painéis, a **contagem** de documentos considera só as despesas e o **valor** é líquido (despesas menos estornos): **274 estornos, −R$ 342 mil** em 3 meses. Telefonia vem com código de documento 0; nesses casos a chave usa o número do documento. Cada mês recebido de um deputado substitui o anterior, então um lançamento que a Câmara corrigiu não fica duplicado |
 | **Partido na data do voto** no fato `votos` | Para analisar "como o partido X votou", vale o partido no dia, não o atual |
@@ -306,7 +307,7 @@ cp .env.example .env                                   # preencha DATABASE_URL e
 
 O banco nasce do repositório: o `pipeline.py` aplica `sql/*.sql` antes de registrar a execução (por isso até a primeira fica em `pipeline_execucoes`), e todos os scripts são idempotentes.
 
-**Automação:** importe os dois JSON de [`n8n/`](n8n/) no n8n e crie três credenciais: Postgres (Supabase), Gmail e Header Auth `Authorization: Bearer <token GitHub com Actions: write>`.
+**Automação:** rode `python scripts/criar_usuario_n8n.py` (cria o usuário `n8n_bussola`, senha só no `.env`), importe os dois JSON de [`n8n/`](n8n/) no n8n e crie as credenciais: Postgres com `n8n_bussola` (fluxo diário: lê e marca `alertas.enviado_em`), Postgres com `leitor` (radar semanal), Gmail e Header Auth `Authorization: Bearer <token GitHub fine-grained com Actions: write só neste repositório>`. Depois ative os dois fluxos.
 No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 
 **Geradores:** os notebooks e os fluxos do n8n são gerados por script, para manter as explicações e o código num só lugar. Para mudar um notebook, edite o gerador e rode de novo:
@@ -328,7 +329,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **Detalhe da proposição que falha:** situação, regime e palavras-chave já gravados são preservados (a carga não grava nulo por cima) e o detalhe é buscado de novo na execução seguinte.
 - **Resumo desatualizado:** quando situação, regime, ementa ou tema mudam depois do resumo, as views e os e-mails mostram a ementa no lugar dele até o resumo ser refeito.
 - **Custo da IA:** cada chamada paga vai primeiro para `execucoes/<id>/ia_chamadas.jsonl` (artefato do Actions) e depois para `ia_custos`. Se o banco falhar depois da chamada, o gasto continua no arquivo e pode ser conferido no painel da OpenAI.
-- **Chave das despesas:** o id usa o código do documento da Câmara; quando dois lançamentos colidem nessa chave, o sufixo é um hash do conteúdo (não a posição), então mudanças em outro lançamento não alteram o id. Se a própria Câmara corrigir um lançamento que colide, ele ganha id novo: num mês completo a substituição transacional remove a versão antiga; num mês incompleto as duas convivem até a próxima carga completa daquele mês.
+- **Chave das despesas:** o id é deputado + código do documento + parcela + um hash do conteúdo do próprio lançamento; surgir ou sumir outro lançamento com a mesma chave base não altera o id. Se a própria Câmara corrigir um lançamento que colide, ele ganha id novo: num mês completo a substituição transacional remove a versão antiga; num mês incompleto as duas convivem até a próxima carga completa daquele mês.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução completa fica como artefato do Actions por 14 dias.
 - **Indicador de velocidade:** mede só proposições que entraram por cargas de janela curta (até 4 datas civis, o formato diário); a amostra ainda é pequena e cresce com a operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions (6h30) garante a **carga**; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.

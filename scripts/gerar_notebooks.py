@@ -289,7 +289,7 @@ def get_todas_paginas(url, ausente_ok=False):
   2. **tabela `raw_api`** no Supabase (camada bruta permanente: o artefato do Actions some em 14 dias, o banco não).
 - Se a extração cair no meio, **nada do que já foi baixado se perde**. `python pipeline.py --retomar` reaproveita as etapas
   já salvas no dia e só chama a API para o que falta. `--pular-extracao` refaz o tratamento sem chamar a API.
-- `etapa(nome, buscar)` aplica essa regra: com `RETOMAR` e o arquivo já existente, lê do disco e **regrava em `raw_api`** (a queda pode ter sido justamente nessa gravação); senão, busca e salva.
+- `etapa(nome, buscar)` aplica essa regra: com `RETOMAR`, reaproveita só a etapa **marcada como concluída** em `_concluidas.json` (a marca é gravada por último, depois dos dados, das partições e de `raw_api`) e a regrava em `raw_api`; etapa que caiu no meio é refeita inteira. Os arquivos são escritos de forma atômica (temporário + troca de nome).
 - `em_paralelo` faz até **6 chamadas simultâneas** (detalhe de 500 proposições em segundos, não minutos) sem sobrecarregar a API pública.
   Se **uma** chamada falhar, registramos e seguimos: uma proposição com problema não derruba a ingestão inteira.
 '''),
@@ -305,10 +305,17 @@ except RuntimeError:
     ENG = None                         # sem banco configurado: o bruto fica só em arquivo
 
 
+def escrever(nome, dados):
+    """Escrita atômica: grava num temporário e troca de nome. Um arquivo nunca fica pela metade."""
+    PASTA.mkdir(parents=True, exist_ok=True)
+    tmp = PASTA / f".{nome}.json.tmp"
+    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, PASTA / f"{nome}.json")
+
+
 def salvar(nome, dados):
     # 1) arquivo primeiro: é o que o notebook 03 lê e não depende de rede
-    PASTA.mkdir(parents=True, exist_ok=True)
-    (PASTA / f"{nome}.json").write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")
+    escrever(nome, dados)
     log.info(f"Salvo {nome}.json ({len(dados)} registros)")
     gravar_bruto(nome, dados)
 
@@ -351,22 +358,32 @@ if RETOMAR and (anterior := ler_salvo("_janela")) is not None and anterior != JA
 # Falhas por etapa. Ao retomar, começa com as falhas registradas na tentativa anterior
 FALHAS = (ler_salvo("_falhas") or {}) if RETOMAR else {}
 ETAPA_ATUAL = None
+# Marcador de conclusão: uma etapa só entra aqui DEPOIS que todos os seus arquivos foram gravados (no disco e em raw_api).
+# A retomada só reaproveita etapa marcada; qualquer queda no meio (inclusive depois de salvar _falhas) refaz a etapa inteira.
+CONCLUIDAS = set(ler_salvo("_concluidas") or []) if RETOMAR else set()
+
+
+def marcar(nome, concluida):
+    (CONCLUIDAS.add if concluida else CONCLUIDAS.discard)(nome)
+    escrever("_concluidas", sorted(CONCLUIDAS))
 
 
 def etapa(nome, buscar):
-    """Retomada: reaproveita a etapa salva hoje SÓ se ela terminou sem nenhuma falha.
-    Etapa com falhas é buscada de novo inteira (as chamadas que falharam ganham nova tentativa)."""
+    """Retomada: reaproveita a etapa SÓ se ela foi marcada como concluída e terminou sem nenhuma falha.
+    Etapa com falhas, ou que caiu no meio, é buscada de novo inteira."""
     global ETAPA_ATUAL
     com_falha = any(f.get("etapa") == nome and f["falhas"] for f in FALHAS.values())
-    if RETOMAR and not com_falha and (salvo := ler_salvo(nome)) is not None:
+    if RETOMAR and nome in CONCLUIDAS and not com_falha and (salvo := ler_salvo(nome)) is not None:
         log.info(f"Retomada: {nome}.json reaproveitado ({len(salvo)} registros), sem chamar a API")
         gravar_bruto(nome, salvo)        # a tentativa anterior pode ter caído justamente ao gravar no banco
         return salvo
     if com_falha:
         log.info(f"Retomada: {nome} teve falhas na tentativa anterior; buscando de novo")
     ETAPA_ATUAL = nome
+    marcar(nome, False)                  # a partir daqui a etapa está "em andamento": se cair, a retomada refaz
     dados = buscar()
     salvar(nome, dados)
+    marcar(nome, True)                   # só agora: dados, partições e raw_api gravados
     return dados
 
 
@@ -750,7 +767,6 @@ cod = como_inteiro(despesas["codDocumento"])
 documento = cod.where(cod != "0", "num:" + como_inteiro(despesas["numDocumento"]))
 chave = (como_inteiro(despesas["id_deputado"]) + "|" + documento + "|" + como_inteiro(despesas["parcela"])
          + np.where(despesas["tipo_lancamento"] == "estorno", "|estorno", ""))
-# lançamentos legítimos com a mesma chave base: diferenciados pelo CONTEÚDO (abaixo), não pela posição
 centavos = (despesas["valor_documento"].abs() * 100).round().astype("int64").astype(str).str.zfill(12)
 # o conteúdo usa TODOS os campos que a origem publica (competência, lote, ressarcimento, data, CNPJ, URL, valores)
 ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) + "|" + despesas["tipo_despesa"]
@@ -760,12 +776,12 @@ ordem = (despesas["ano"].astype(str) + despesas["mes"].astype(str).str.zfill(2) 
          + "|" + despesas["url_documento"].astype("string").fillna("")
          + "|" + (despesas["valor_liquido_api"].abs() * 100).round().astype("int64").astype(str)
          + "|" + despesas["valor_glosa"].fillna(0).astype(str))
-# Só quem colide na chave base ganha sufixo, e o sufixo é um hash do conteúdo: incluir, retirar ou corrigir OUTRO
-# lançamento não muda o id deste. Só cópias idênticas em tudo (indistinguíveis entre si) são numeradas.
-colide = chave.duplicated(keep=False)
+# Identidade = chave base + hash do CONTEÚDO, para todo lançamento: o id não depende da presença de nenhum outro
+# (surgir ou sumir uma colisão não muda nada). Só cópias idênticas em tudo (indistinguíveis) são numeradas entre si.
+# Se a Câmara corrigir o PRÓPRIO lançamento, ele ganha id novo: a substituição do deputado × mês completo remove o antigo.
 conteudo = ordem.map(lambda s: hashlib.md5(s.encode()).hexdigest()[:12])
 copia = ordem.groupby(chave + "|" + conteudo).cumcount()
-chave = chave.where(~colide, chave + "|" + conteudo + np.where(copia > 0, "|" + copia.astype(str), ""))
+chave = chave + "|" + conteudo + np.where(copia > 0, "|" + copia.astype(str), "")
 despesas["id_despesa"] = chave.map(lambda s: hashlib.md5(s.encode()).hexdigest())
 despesas = deduplicar("despesas", despesas, ["id_despesa"])
 despesas = rejeitar("despesas", "deputado fora da dimensão", ~despesas["id_deputado"].isin(DEPUTADOS_VALIDOS), despesas)
@@ -1299,25 +1315,24 @@ for r in alvo.itertuples():
     resp = cliente.chat.completions.create(model=CHAT_MODEL, temperature=0.2, max_tokens=220,
                                            messages=[{"role": "system", "content": PROMPT_SISTEMA},
                                                      {"role": "user", "content": mensagem}])
+    # custo registrado JÁ (arquivo e banco), antes de qualquer validação ou do 2º chamado: chamada paga nunca fica de fora
+    registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
     tokens_in += resp.usage.prompt_tokens
     tokens_out += resp.usage.completion_tokens
-    resumo = "\\n".join(l.strip() for l in resp.choices[0].message.content.strip().splitlines() if l.strip())
-    if not formato_ok(resumo):                 # fora do formato: não publica (paga o custo, fica para a próxima execução)
+    resumo = "\\n".join(l.strip() for l in (resp.choices[0].message.content or "").strip().splitlines() if l.strip())
+    if not formato_ok(resumo):                 # fora do formato: não publica, fica para a próxima execução
         invalidos += 1
-        registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
         continue
     fiel, veredito = verificar(fonte_de(r), resumo)
     if not fiel:                                # afirmou algo que a fonte não diz: não publica (vai a ementa)
         infieis += 1
         log.info(f"{r.identificacao}: resumo barrado na checagem de fidelidade ({veredito[:120]})")
-        registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens)
         continue
-    with eng.begin() as con:                    # grava um a um, junto com o custo: se cair no meio, nada se perde
+    with eng.begin() as con:                    # grava um a um: se cair no meio, o que já foi publicado fica
         con.execute(text("""update proposicoes set resumo_executivo = :r, resumo_verificado = true,
                               resumo_hash = md5(ementa || '|' || coalesce(situacao, '') || '|' || coalesce(regime, '') || '|' || id_tema)
                             where id_proposicao = :i"""),
                     {"r": resumo, "i": int(r.id_proposicao)})
-        registrar_custo("resumo_executivo", CHAT_MODEL, 1, resp.usage.prompt_tokens, resp.usage.completion_tokens, con=con)
 print(f"[custo] resumos: {len(alvo)} · {tokens_in} tokens entrada · {tokens_out} saída · {invalidos} fora do formato · "
       f"{infieis} barrados na checagem de fidelidade (não publicados)")
 if EXEC_ID:

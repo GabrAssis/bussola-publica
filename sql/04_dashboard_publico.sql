@@ -12,23 +12,29 @@
 -- drop + create (e não "create or replace") porque a coluna periodo muda a forma das views; as permissões são refeitas no fim.
 drop view if exists dash_resumo, dash_temas, dash_tema_semana, dash_top, dash_partidos, dash_deputados, dash_despesas;
 
-create or replace view dash_janelas as   -- auxiliar (não é exposta): início de cada janela no horário de Brasília
-select j.periodo, (now() at time zone 'America/Sao_Paulo') - make_interval(days => j.periodo) as desde
+drop view if exists dash_janelas cascade;
+-- auxiliar (não é exposta): N datas civis no horário de Brasília, hoje incluído. Intervalo [desde, ate): início inclusivo,
+-- fim exclusivo (amanhã 00:00). Ex.: em 15/12, a janela de 30 dias vai de 16/11 00:00 até 15/12 23:59:59.
+-- Despesas seguem o MÊS DE COMPETÊNCIA da cota: entram os meses que tocam a janela (o painel rotula assim).
+create view dash_janelas as
+select j.periodo,
+       ((now() at time zone 'America/Sao_Paulo')::date - (j.periodo - 1))::timestamp as desde,
+       ((now() at time zone 'America/Sao_Paulo')::date + 1)::timestamp as ate
 from (values (30), (90)) as j (periodo);
 revoke all on dash_janelas from anon, authenticated;
 
 create view dash_resumo as
 select
   j.periodo,
-  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde)                         as proposicoes,
-  (select count(*) from votacoes v where v.data >= j.desde::date)                                   as votacoes,
-  (select count(*) from votos vo join votacoes v using (id_votacao) where v.data >= j.desde::date)  as votos,
-  (select count(*) from despesas d where d.tipo_lancamento = 'despesa' and make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde)) as despesas,
-  (select round(sum(valor_liquido)) from despesas d where make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde)) as gasto_cota,
-  (select count(*) from proposicoes p join temas t using (id_tema) where t.critico and p.data_apresentacao >= j.desde) as criticas,
-  (select count(*) from proposicoes p where p.resumo_executivo is not null and p.data_apresentacao >= j.desde) as resumos_ia,
+  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate)                         as proposicoes,
+  (select count(*) from votacoes v where v.data >= j.desde::date and v.data < j.ate::date)                                   as votacoes,
+  (select count(*) from votos vo join votacoes v using (id_votacao) where v.data >= j.desde::date and v.data < j.ate::date)  as votos,
+  (select count(*) from despesas d where d.tipo_lancamento = 'despesa' and make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde) and make_date(d.ano, d.mes, 1) < j.ate) as despesas,
+  (select round(sum(valor_liquido)) from despesas d where make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde) and make_date(d.ano, d.mes, 1) < j.ate) as gasto_cota,
+  (select count(*) from proposicoes p join temas t using (id_tema) where t.critico and p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as criticas,
+  (select count(*) from proposicoes p where p.resumo_executivo is not null and p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as resumos_ia,
   (select round(sum(custo_usd), 4) from ia_custos)                                                  as custo_ia_usd,
-  (select min(data_apresentacao)::date from proposicoes p where p.data_apresentacao >= j.desde)     as janela_inicio,
+  (select min(data_apresentacao)::date from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate)     as janela_inicio,
   (select max(data_apresentacao)::date from proposicoes)                                            as janela_fim,
   (select status from pipeline_execucoes order by id desc limit 1)                                  as ultima_execucao_status,
   (select finalizado_em from pipeline_execucoes order by id desc limit 1)                           as ultima_execucao_em
@@ -40,14 +46,14 @@ select j.periodo, t.nome as tema, t.critico, count(*) as qtd,
        round(avg(p.tema_similaridade), 3) as similaridade_media,
        sum((p.tema_metodo = 'llm_desempate')::int) as desempate_llm
 from dash_janelas j
-join proposicoes p on p.data_apresentacao >= j.desde
+join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join temas t using (id_tema)
 group by 1, 2, 3;
 
 create view dash_tema_semana as
 select j.periodo, date_trunc('week', p.data_apresentacao)::date as semana, t.nome as tema, count(*) as qtd
 from dash_janelas j
-join proposicoes p on p.data_apresentacao >= j.desde
+join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join temas t using (id_tema)
 group by 1, 2, 3;
 
@@ -61,7 +67,7 @@ from (
          'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link,
          row_number() over (partition by j.periodo order by p.relevancia desc nulls last, p.data_apresentacao desc) as posicao
   from dash_janelas j
-  join proposicoes p on p.data_apresentacao >= j.desde
+  join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
   join temas t using (id_tema)
 ) r
 where posicao <= 30;
@@ -71,7 +77,7 @@ select j.periodo, vo.sigla_partido as partido, count(*) as votos,
        round(100.0 * avg((vo.tipo_voto = 'Sim')::int), 1) as pct_sim,
        round(100.0 * avg((vo.tipo_voto = 'Não')::int), 1) as pct_nao
 from dash_janelas j
-join votacoes v on v.data >= j.desde::date
+join votacoes v on v.data >= j.desde::date and v.data < j.ate::date
 join votos vo using (id_votacao)
 group by 1, 2 having count(*) >= 100;
 
@@ -82,7 +88,7 @@ from (
          count(distinct a.id_proposicao) as proposicoes,
          row_number() over (partition by j.periodo order by count(distinct a.id_proposicao) desc, d.nome) as posicao
   from dash_janelas j
-  join proposicoes p on p.data_apresentacao >= j.desde
+  join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
   join proposicao_autores a using (id_proposicao)
   join deputados d on d.id_deputado = a.id_deputado
   group by 1, 2, 3, 4, 5
@@ -92,7 +98,7 @@ where posicao <= 10;
 create view dash_despesas as
 select j.periodo, d.tipo_despesa, round(sum(d.valor_liquido)) as total, count(*) filter (where d.tipo_lancamento = 'despesa') as documentos
 from dash_janelas j
-join despesas d on make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde)
+join despesas d on make_date(d.ano, d.mes, 1) >= date_trunc('month', j.desde) and make_date(d.ano, d.mes, 1) < j.ate
 group by 1, 2;
 
 create or replace view dash_execucoes as
@@ -133,7 +139,7 @@ select j.periodo, e.ordem,
        count(*) as todas,
        count(*) filter (where t.critico) as criticas
 from dash_janelas j
-join proposicoes p on p.data_apresentacao >= j.desde
+join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join dash_etapa e using (id_proposicao)
 left join temas t using (id_tema)
 group by 1, 2, 3;
@@ -144,7 +150,7 @@ select j.periodo, p.identificacao, t.nome as tema, p.regime, p.situacao, p.data_
        round(p.relevancia) as relevancia,
        'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link
 from dash_janelas j
-join proposicoes p on p.data_apresentacao >= j.desde
+join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join temas t using (id_tema)
 where t.critico and (p.regime ilike '%urg%' or p.regime ilike '%priorid%');
 
@@ -156,7 +162,7 @@ from (
          count(distinct p.id_proposicao) as qtd,
          row_number() over (partition by j.periodo, t.nome order by count(distinct p.id_proposicao) desc, d.nome) as posicao
   from dash_janelas j
-  join proposicoes p on p.data_apresentacao >= j.desde
+  join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
   join temas t on t.id_tema = p.id_tema and t.critico
   join proposicao_autores a on a.id_proposicao = p.id_proposicao and a.proponente
   join deputados d on d.id_deputado = a.id_deputado
@@ -173,7 +179,7 @@ select j.periodo,
             else 'Outros órgãos' end as origem,
        count(distinct p.id_proposicao) as qtd
 from dash_janelas j
-join proposicoes p on p.data_apresentacao >= j.desde
+join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
 join proposicao_autores a on a.id_proposicao = p.id_proposicao and a.ordem = 1
 group by 1, 2;
 
@@ -191,7 +197,7 @@ with por_votacao as (
 select j.periodo, m.sigla_partido as partido, count(*) as votacoes, sum(m.total) as votos,
        round(100.0 * sum(m.alinhados) / sum(m.total), 1) as coesao
 from dash_janelas j
-join maioria m on m.data >= j.desde::date
+join maioria m on m.data >= j.desde::date and m.data < j.ate::date
 group by 1, 2
 having sum(m.total) >= 100;
 
@@ -203,7 +209,7 @@ from (
          'https://www.camara.leg.br/propostas-legislativas/' || p.id_proposicao as link,
          row_number() over (partition by j.periodo order by p.tema_margem nulls last, p.relevancia desc) as posicao
   from dash_janelas j
-  join proposicoes p on p.data_apresentacao >= j.desde
+  join proposicoes p on p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
   join temas t using (id_tema)
   where t.critico
 ) r
@@ -219,25 +225,25 @@ select
   (select round(percentile_cont(0.5) within group (order by
           extract(epoch from p.criado_em - (p.data_apresentacao at time zone 'America/Sao_Paulo')) / 3600)::numeric, 1)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
-    where p.data_apresentacao >= j.desde
+    where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
       and e.janela_fim - e.janela_inicio <= 3
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_mediana_h,
   (select count(*)
      from proposicoes p join pipeline_execucoes e on e.id = p.id_execucao_criacao
-    where p.data_apresentacao >= j.desde
+    where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate
       and e.janela_fim - e.janela_inicio <= 3
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_amostra,
   -- escala (dor: "cada cliente novo exige mais horas de analista"): ESTIMATIVA com a premissa de 6 min de leitura
   -- por proposição; não é tempo medido
-  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.id_tema is not null) as triadas,
+  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.id_tema is not null) as triadas,
   6 as minutos_por_leitura,
-  (select round(count(*) * 6 / 60.0) from proposicoes p where p.data_apresentacao >= j.desde and p.id_tema is not null) as horas_poupadas,
+  (select round(count(*) * 6 / 60.0) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.id_tema is not null) as horas_poupadas,
   (select round(sum(custo_usd), 4) from ia_custos) as custo_ia_total_usd,
   (select round(sum(custo_usd) / nullif((select count(*) from proposicoes where id_tema is not null), 0), 6) from ia_custos) as custo_por_proposicao_usd,
   -- classificação da IA (dor: "posso confiar na classificação?")
-  (select round(100.0 * avg((p.tema_metodo = 'llm_desempate')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde) as pct_desempate_llm,
-  (select round(avg(p.tema_margem), 3) from proposicoes p where p.data_apresentacao >= j.desde) as margem_media,
-  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.tema_margem < 0.03) as margem_baixa,
+  (select round(100.0 * avg((p.tema_metodo = 'llm_desempate')::int), 1) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as pct_desempate_llm,
+  (select round(avg(p.tema_margem), 3) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate) as margem_media,
+  (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.tema_margem < 0.03) as margem_baixa,
   -- saúde da automação (dor: "não chegou alerta porque não houve nada ou porque quebrou?")
   -- conta só as execuções automáticas: cron de segurança ou disparo com o id que o n8n gera (n8n-...).
   -- Testes manuais, inclusive os disparados à mão pelo caminho do Actions, ficam fora
