@@ -2137,13 +2137,16 @@ function indicadoresDe(V, todos){
   const coes = V.dash_coesao || [], votosC = coes.reduce((s, c) => s + +c.votos, 0);
   const coesMed = votosC ? coes.reduce((s, c) => s + c.coesao * c.votos, 0) / votosC : 0;
   const maisCoeso = [...coes].sort((a, b) => b.coesao - a.coesao)[0] || {};
+  const medida = +I.latencia_amostra >= AMOSTRA_MINIMA, estimada = !medida && I.espera_estimada_h != null;   // a medição real substitui a estimativa sozinha
   return [
-    {rot:"Velocidade", v: +I.latencia_amostra >= AMOSTRA_MINIMA ? fmt(I.latencia_mediana_h, 1) : "—", u: +I.latencia_amostra >= AMOSTRA_MINIMA ? "h" : "em medição",
-     d: +I.latencia_amostra >= AMOSTRA_MINIMA ? "mediana da apresentação na Câmara até a entrada no banco" : `aparece com ${AMOSTRA_MINIMA} proposições trazidas pela carga das 6h (hoje: ${fmt(+I.latencia_amostra || 0)})`,
+    {rot: estimada ? "Velocidade (estimativa)" : "Velocidade", v: medida ? fmt(I.latencia_mediana_h, 1) : estimada ? "~" + fmt(I.espera_estimada_h) : "—", u: medida ? "h" : estimada ? "h até o banco" : "em medição",
+     d: medida ? "mediana da apresentação na Câmara até a entrada no banco"
+       : estimada ? `estimativa: do horário real de ${fmt(I.espera_amostra)} proposições até a carga das 6h · o valor medido entra com ${AMOSTRA_MINIMA} proposições da carga da manhã (hoje: ${fmt(+I.latencia_amostra || 0)})`
+       : `aparece com ${AMOSTRA_MINIMA} proposições trazidas pela carga das 6h (hoje: ${fmt(+I.latencia_amostra || 0)})`,
      dor:"O projeto da sexta à noite chegava ao cliente pelo jornal de segunda.",
-     info: "i_velocidade", nota: +I.latencia_amostra >= AMOSTRA_MINIMA
+     info: "i_velocidade", nota: medida
        ? `Amostra: ${fmt(I.latencia_amostra)} proposições que entraram pela carga automática diária. Cargas históricas e testes manuais ficam fora. O número ganha peso a cada dia de operação.`
-       : "Ainda sem amostra suficiente: o indicador conta só proposições que entraram pela carga automática da manhã, e não testes manuais, cargas em outro horário nem cargas históricas. Com a carga às 6h, a espera esperada é de cerca de 14 h (mediana)."},
+       : "Por enquanto é uma estimativa, e não uma medição: a mediana do tempo entre o horário de cada apresentação e a próxima carga das 6h, mais 10 minutos de execução. Supõe carga todos os dias e a API da Câmara sem atraso. A medição conta só proposições que entraram pela carga automática da manhã, e não testes manuais, cargas em outro horário nem cargas históricas."},
     {rot:"Volume crítico", info:"i_volume", v: S.ult ? fmt(S.qtd) : "—", u:"na última semana completa",
      d: S.varPct == null ? "poucas semanas completas para comparar" : `${S.varPct >= 0 ? "+" : ""}${S.varPct}% contra a média das ${S.n} semanas anteriores`,
      dor:"Ninguém sabia quantas proposições por tema entram por semana."},
@@ -2422,7 +2425,7 @@ if (window.CENA_DADOS) iniciar(); else addEventListener("dados-prontos", iniciar
 /* ───────── O "i" de cada indicador, gráfico e métrica: uma fonte só, usada no popover e na documentação ───────── */
 const INFO = {
   // indicadores (Relatório)
-  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos. Só entram proposições trazidas pela carga automática da manhã, e o número só aparece a partir de 30 delas.", f:"dash_indicadores.latencia_mediana_h"},
+  i_velocidade:{g:"Indicadores", t:"Velocidade", c:"Para cada proposição, contamos as horas entre a apresentação na Câmara e a entrada no nosso banco. Mostramos a mediana: o valor do meio, que não é puxado por casos extremos. Só entram na medição proposições trazidas pela carga automática da manhã, e ela só aparece a partir de 30 delas. Até lá, o cartão mostra uma estimativa, com esse nome.", f:"dash_indicadores.latencia_mediana_h · espera_estimada_h"},
   i_volume:{g:"Indicadores", t:"Volume crítico", c:"Soma das proposições dos temas críticos (Tributário, Tecnologia e Trabalho) na última semana completa (segunda a domingo), comparada com a média das 4 semanas completas anteriores. A base é sempre a mesma, qualquer que seja o período escolhido.", f:"dash_tema_semana"},
   i_urgencia:{g:"Indicadores", t:"Urgência", c:"Quantas proposições dos temas críticos estão em regime de urgência ou prioridade e ainda tramitam na Câmara. As já aprovadas, encerradas ou arquivadas ficam fora.", f:"dash_urgentes"},
   i_tramitacao:{g:"Indicadores", t:"Tramitação", c:"A situação informada pela Câmara é agrupada em 6 etapas. \"Pronta para votar\" reúne \"Pronta para Pauta\" e \"Aguardando Deliberação\". O número mostra quantas proposições críticas estão nessa etapa.", f:"dash_funil"},

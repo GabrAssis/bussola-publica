@@ -244,6 +244,14 @@ select
       and e.janela_fim - e.janela_inicio <= 3 and (e.origem = 'agendado' or (e.origem = 'n8n' and e.disparo like 'n8n-%'))
       and extract(hour from e.iniciado_em at time zone 'America/Sao_Paulo') between 5 and 11
       and p.criado_em >= (p.data_apresentacao at time zone 'America/Sao_Paulo')) as latencia_amostra,
+  -- enquanto a amostra medida é pequena, o cartão mostra uma ESTIMATIVA: do horário real de cada apresentação até a próxima
+  -- carga das 6h, mais 10 min de execução. Supõe carga todo dia e API sem atraso. Apresentação sem hora (00:00) fica fora
+  (select round(percentile_cont(0.5) within group (order by
+          extract(epoch from date_trunc('day', p.data_apresentacao - interval '6 hours') + interval '1 day 6 hours 10 minutes' - p.data_apresentacao) / 3600)::numeric, 1)
+     from proposicoes p
+    where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.data_apresentacao::time <> '00:00') as espera_estimada_h,
+  (select count(*) from proposicoes p
+    where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.data_apresentacao::time <> '00:00') as espera_amostra,
   -- escala (dor: "cada cliente novo exige mais horas de analista"): ESTIMATIVA com a premissa de 6 min de leitura
   -- por proposição; não é tempo medido
   (select count(*) from proposicoes p where p.data_apresentacao >= j.desde and p.data_apresentacao < j.ate and p.id_tema is not null) as triadas,

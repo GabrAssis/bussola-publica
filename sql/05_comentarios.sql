@@ -205,6 +205,7 @@ begin
       ('ordem', 'Etapa da tramitação, de 1 a 6.'), ('etapa', 'Etapa (da tramitação ou da camada de IA).'), ('origem', 'De onde vem: tipo de autor ou forma de disparo.'),
       ('segundos', 'Duração em segundos.'), ('falhas_api', 'Consultas à API que falharam ou vieram vazias sem explicação (acima de 0: carga parcial).'),
       ('latencia_mediana_h', 'Mediana de horas entre a apresentação e a entrada no banco, só em cargas automáticas.'), ('latencia_amostra', 'Proposições na conta da latência.'),
+      ('espera_estimada_h', 'ESTIMATIVA, não medição: mediana de horas entre a apresentação e a próxima carga das 6h, mais 10 min de execução. Supõe carga todo dia e API sem atraso.'), ('espera_amostra', 'Proposições na conta da espera estimada (as sem hora de apresentação ficam fora).'),
       ('triadas', 'Proposições classificadas no período.'), ('minutos_por_leitura', 'Premissa: minutos de leitura por proposição.'), ('horas_poupadas', 'Estimativa: triadas × minutos por leitura.'),
       ('pct_desempate_llm', 'Percentual de temas que não saíram direto do embedding: passaram por LLM (tema crítico ou desempate), grupo ou regra fixa.'), ('desempate_llm', 'Temas decididos por LLM.'),
       ('margem', 'Diferença de similaridade entre os dois temas mais próximos.'), ('margem_media', 'Margem média no período.'), ('margem_baixa', 'Proposições com margem abaixo de 0,03.'),

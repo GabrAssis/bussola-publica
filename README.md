@@ -85,7 +85,7 @@ Um botão troca o recorte entre **últimos 30 dias** e **últimos 3 meses**, e o
 
 | Indicador | Dor que responde |
 |---|---|
-| Velocidade (horas da apresentação na Câmara até o banco) | "O projeto da sexta chegava ao cliente pelo jornal de segunda" |
+| Velocidade (horas da apresentação na Câmara até o banco; estimativa até haver 30 proposições medidas) | "O projeto da sexta chegava ao cliente pelo jornal de segunda" |
 | Volume crítico da semana × média | "Ninguém sabia quantas proposições por tema entram por semana" |
 | Urgência em tema crítico | "O que pode ser votado rápido e precisa ser lido primeiro?" |
 | Funil de tramitação | "Em que pé está?" |
@@ -452,7 +452,7 @@ No GitHub, cadastre os Secrets `DATABASE_URL` e `OPENAI_API_KEY`.
 - **API que responde "vazio" ou com lista velha:** acontece com sucesso (HTTP 200) e fica presa ao **endereço exato** da consulta. Por isso uma lista menor que o esperado é pedida de novo em outras duas URLs, e fica a maior (`get_paginado`, notebook 02). Se ainda assim o mês vier vazio ou com menos da metade do que já existe, nada é apagado; com mais de 5 casos, a carga fica parcial. A história desse incidente está em [`docs/qa.md`](docs/qa.md).
 - **Rejeições de qualidade:** linha com campo obrigatório vazio, data impossível ou deputado desconhecido não entra, aparece em `dq_rejeicoes` com até 20 ids e conta em `rejeitadas_revisar` na execução. Não reabre a janela, porque buscar de novo traria o mesmo dado inválido.
 - **Camada bruta:** `raw_api` guarda os registros (campo `dados` de todas as páginas, juntados), não os envelopes de paginação, e é consolidada por dia: reexecutar no mesmo dia substitui. Cada execução fica como artefato do Actions por 14 dias, menos o bruto das despesas (grande; está em `raw_api`).
-- **Indicador de velocidade:** mede só proposições trazidas pela carga automática da manhã, com janela curta (até 4 datas civis). O cartão só mostra o número a partir de 30 proposições; ainda **não há amostra suficiente**, e ela se forma com os dias de operação. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
+- **Indicador de velocidade:** mede só proposições trazidas pela carga automática da manhã, com janela curta (até 4 datas civis). O valor medido só aparece a partir de 30 proposições; ainda **não há amostra suficiente**, e ela se forma com os dias de operação. Até lá, o cartão mostra uma **estimativa**, identificada como tal: a mediana entre o horário real de cada apresentação e a próxima carga das 6h, mais 10 minutos de execução. Ela supõe carga todos os dias e a API sem atraso. As "horas de leitura poupadas" são **estimativa** (premissa de 6 min por proposição), não tempo medido.
 - **Cron de segurança:** se o n8n estiver fora do ar às 6h, o cron do Actions cobre a **carga**, com três horários (6h30, 9h07 e 10h30; com a carga do dia completa, não fazem nada). O GitHub não garante esses horários: pode atrasar ou descartar o disparo. Se nenhum rodar, a próxima carga automática busca o período que faltou; os alertas ficam na fila (`enviado_em` nulo) e saem na próxima execução do n8n com sucesso.
 - **Status da operação (15/12/2026, 17h):** os dois fluxos estão **importados e ativos** no n8n Cloud (diário às 6h, radar às segundas 8h). Cargas pelo relógio do n8n até agora, todas em 15/12/2026:
   - **42, às 6h:** sucesso em 3 minutos, mas **parcial** (20 chamadas da API com resposta vazia). A causa foi corrigida no mesmo dia.

@@ -50,7 +50,7 @@ O projeto passou por rodadas sucessivas de auditoria de código, dados, IA, auto
 | A linha Status, escrita pelo LLM, dava próximos passos errados ("acompanhar para sanção" num projeto recém-apresentado) | Linha montada por regra fixa, com teste, e recalculada em toda carga |
 | O usuário público podia gravar objetos grandes, por funções que o Supabase libera para todos | O que ele criar é apagado a cada minuto |
 | O e-mail de falha dizia só "erro" | A 1ª linha do erro vai no e-mail, com teste |
-| O cartão Velocidade mostrava 1,2 h com 5 proposições, de cargas em horário de verificação | Conta só a carga da manhã e aparece a partir de 30 proposições |
+| O cartão Velocidade mostrava 1,2 h com 5 proposições, de cargas em horário de verificação | A medição conta só a carga da manhã e aparece a partir de 30 proposições; até lá, o cartão mostra uma estimativa, com esse nome |
 | Alguns resumos trocavam o sentido da ementa (quem recebe o crédito, "regulamenta" por "altera") | Instrução nova no prompt e na checagem, regra fixa para condição da ementa que some, segunda tentativa com o motivo da recusa e todos os resumos refeitos |
 | "Recém-apresentada" em projeto de até 3 meses | A linha Status traz a data em que a proposição chegou à Câmara |
 | 37 de 660 proposições com situação desatualizada: a Câmara muda o texto sem registrar tramitação | A carga diária confere todas as dos últimos 30 dias; às segundas, as dos últimos 90 |

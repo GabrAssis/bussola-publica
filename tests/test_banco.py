@@ -104,6 +104,9 @@ class BancoVazio(unittest.TestCase):
         self.assertEqual(self.um("select min(cnpj_cpf_fornecedor) from despesas"), "***456789**")
         self.assertEqual(self.um("select situacao from proposicoes where id_proposicao = 100"), "Aprovada pela Câmara em 02/12/2026 e enviada à sanção")
 
+        espera = self.um("select espera_estimada_h from dash_indicadores where periodo = 90")                         # apresentadas às 10h de 01/12
+        self.assertIn(None if espera is None else float(espera), (20.2, None))          # até 6h10 de 02/12; None quando a data sai dos 90 dias
+
         self.carregar(dados)                                                            # a mesma carga de novo não duplica nada
         self.assertEqual(self.contar(), esperado)
 
